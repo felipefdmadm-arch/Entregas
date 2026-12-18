@@ -220,6 +220,32 @@
   .bar{height:8px;background:var(--brand-soft);border-radius:6px;margin:6px 0 4px;overflow:hidden}
   .bar i{display:block;height:100%;background:var(--brand);border-radius:6px}
   .rk2{font-size:13px;color:var(--ink-2)}
+
+  /* Carteiras por entregador */
+  select{width:100%;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;margin:0 0 14px}
+  .macro{display:flex;gap:10px;margin:10px 0}
+  .macro div{flex:1;background:var(--paper);border-radius:10px;padding:8px 10px}
+  .macro small{display:block;font-size:13px;color:var(--ink-2)}
+  .macro b{font-size:18px;color:var(--brand)}
+  .wk.in{margin:8px 0 0}
+  .wk.in summary{padding:10px 12px}
+  .wk.in summary b{font-size:16px}
+  .nxl{list-style:none;margin:10px 0 0;padding:0}
+  .nxl li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.22);font-size:15px;color:#EBD3D5}
+
+  /* Entrega resumida, complemento e saída da loja */
+  textarea{width:100%;font-size:16px;font-family:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;margin:0 0 14px;resize:vertical}
+  details.item{padding:0}
+  details.item summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;cursor:pointer;min-height:48px}
+  details.item summary::-webkit-details-marker{display:none}
+  details.item summary .fin{margin-left:auto;font-size:14px;color:var(--ok);font-weight:500;white-space:nowrap}
+  details.item summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:rotate(45deg);margin:0 4px 3px 4px;flex:none}
+  details.item[open] summary::after{transform:rotate(-135deg);margin-bottom:-3px}
+  .ibody{padding:0 12px 12px;border-top:1px solid var(--line)}
+  .ibody > :first-child{margin-top:10px}
+  .tag.go{background:var(--brand-soft);color:var(--brand)}
+  .where.compl{color:var(--ink);background:var(--gold-soft);border-radius:8px;padding:4px 8px;margin-top:4px}
+  .btn.saida{min-height:44px}
 </style>
 </head>
 <body>
@@ -325,6 +351,8 @@
         <input id="f_frete" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
       </div>
     </div>
+    <label for="f_compl">Complemento e instruções (opcional)</label>
+    <textarea id="f_compl" rows="2" placeholder="Bloco, AP, ramal, empresa, setor ou recado para a entrega"></textarea>
     <p id="hint" class="hint" hidden></p>
     <p id="hint2" class="hint warn" hidden></p>
     <label class="check" id="flagWrap" hidden>
@@ -335,6 +363,19 @@
     <div class="actions">
       <button class="btn ghost" type="button" id="cancelar">Cancelar</button>
       <button class="btn" type="submit" id="salvar">Salvar entrega</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgQuem">
+  <form class="sheet" id="formQuem" method="dialog" novalidate>
+    <h2 id="quemTitulo">Quem fez esta entrega?</h2>
+    <p class="pnote">O frete vai para a carteira da pessoa escolhida.</p>
+    <label for="selQuem">Entregador</label>
+    <select id="selQuem"></select>
+    <div class="actions">
+      <button class="btn ghost" type="button" id="quemCancelar">Cancelar</button>
+      <button class="btn" type="submit">Confirmar</button>
     </div>
   </form>
 </dialog>
@@ -352,6 +393,7 @@
   const LIMITE = 2;                  // vagas por bloco de 30 min
   const CIDADE_BASE = "Hortolândia"; // fora dela, a entrega ocupa as 2 vagas
   const TOLERANCIA_MIN = 30;         // no horário = check até 30 min depois do horário (fim do bloco)
+  const TEMPO_MAX_MIN = 240;         // tempos de entrega acima disso são tratados como esquecimento de marcar
   const AVISO_MIN = 60;              // lembrete no calendário, minutos antes
 
   /* ---- Logo ---- */
@@ -367,7 +409,7 @@
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   const $ = (id) => document.getElementById(id);
-  const state = { date: hojeISO(), items: [], editing: null, slot: null, logged: false, isOwner: true, view: "agenda" };
+  const state = { date: hojeISO(), items: [], editing: null, slot: null, logged: false, isOwner: true, view: "agenda", userId: null, perfis: {} };
 
   const SLOTS = [];
   for (let m = HORA_INICIO * 60; m < HORA_FIM * 60; m += 30) {
@@ -463,6 +505,9 @@
     $("app").hidden = false;
     const { data, error } = await db.rpc("sou_dono");
     state.isOwner = error ? true : data === true;
+    const ses = await db.auth.getSession();
+    state.userId = ses.data.session ? ses.data.session.user.id : null;
+    await carregarPerfis();
     $("papel").textContent = state.isOwner ? "Agenda de entregas" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -530,10 +575,73 @@
     desenhar();
   }
 
-  async function marcar(id, valor) {
-    const { error } = await db.rpc("marcar_entregue", { p_id: id, p_valor: valor });
+  async function marcar(id, valor, por) {
+    const { error } = await db.rpc("marcar_entregue", { p_id: id, p_valor: valor, p_por: por || null });
     if (error) return toast("Não consegui atualizar. Tente de novo.");
     toast(valor ? "Entrega marcada como feita." : "Entrega voltou para pendente.");
+    carregarDia();
+  }
+
+  /* ---- Quem entregou ---- */
+  function nomeDe(id) {
+    const p = state.perfis[id];
+    return p ? p.nome : "Entregador";
+  }
+  // id do entregador que recebe por esta entrega; null se não gera pagamento (sem check, ou feita pelo dono)
+  function recebedor(x) {
+    if (!x.entregue || !x.entregue_por) return null;
+    const p = state.perfis[x.entregue_por];
+    if (p && p.papel === "dono") return null;
+    return x.entregue_por;
+  }
+  function quemTxt(it) {
+    if (!it.entregue_por) return "";
+    if (it.entregue_por === state.userId) return " por você";
+    const p = state.perfis[it.entregue_por];
+    return p ? " por " + p.nome : "";
+  }
+  async function carregarPerfis() {
+    const { data, error } = await db.from("perfis").select("id,nome,papel");
+    state.perfis = {};
+    if (!error && data) data.forEach((p) => { state.perfis[p.id] = p; });
+  }
+  async function atribuir(id, por) {
+    const { error } = await db.rpc("atribuir_entrega", { p_id: id, p_por: por });
+    if (error) return toast("Não consegui trocar o entregador. Tente de novo.");
+    toast("Entregador atualizado.");
+    carregarDia();
+  }
+  let quemCtx = null;
+  function escolherQuem(it, modo) {
+    const cs = Object.values(state.perfis).filter((p) => p.papel === "entregador");
+    if (modo === "marcar" && !cs.length) return marcar(it.id, true, null);
+    quemCtx = { it, modo };
+    $("quemTitulo").textContent = modo === "marcar" ? "Quem fez esta entrega?" : "Trocar quem entregou";
+    $("selQuem").innerHTML = '<option value="eu">Eu mesmo, sem frete a pagar</option>' +
+      cs.map((c) => '<option value="' + c.id + '">' + esc(c.nome) + "</option>").join("");
+    if (modo === "trocar" && it.entregue_por && cs.some((c) => c.id === it.entregue_por)) $("selQuem").value = it.entregue_por;
+    $("dlgQuem").showModal();
+  }
+  $("quemCancelar").addEventListener("click", () => $("dlgQuem").close());
+  $("formQuem").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = $("selQuem").value;
+    const por = v === "eu" ? state.userId : v;
+    $("dlgQuem").close();
+    if (!quemCtx) return;
+    if (quemCtx.modo === "marcar") marcar(quemCtx.it.id, true, por);
+    else atribuir(quemCtx.it.id, por);
+  });
+
+  function tempoEntrega(it) {
+    if (!it.entregue || !it.entregue_em || !it.saiu_em) return null;
+    const m = (new Date(it.entregue_em) - new Date(it.saiu_em)) / 60000;
+    return m >= 0 && m <= TEMPO_MAX_MIN ? m : null;
+  }
+  async function saida(ids, valor) {
+    const { error } = await db.rpc("marcar_saida", { p_ids: ids, p_valor: valor });
+    if (error) return toast("Não consegui registrar a saída. Tente de novo.");
+    toast(valor ? "Saída registrada. Boa entrega!" : "Saída desfeita.");
     carregarDia();
   }
 
@@ -568,7 +676,7 @@
         "DTEND:" + dia + "T" + p2(Math.floor(fimMin / 60)) + p2(fimMin % 60) + "00",
         "SUMMARY:" + t("Entrega: " + (it.produto || "pedido") + " (" + it.cliente + ")"),
         "LOCATION:" + t(it.rua + ", " + it.numero + " - " + it.bairro + ", " + (it.cidade || CIDADE_BASE)),
-        "DESCRIPTION:" + t("Cliente: " + it.cliente + "\nContato: " + (it.telefone || "") + "\nProduto: " + (it.produto || "")),
+        "DESCRIPTION:" + t("Cliente: " + it.cliente + "\nContato: " + (it.telefone || "") + "\nProduto: " + (it.produto || "") + "\nComplemento: " + (it.complemento || "")),
         "BEGIN:VALARM",
         "ACTION:DISPLAY",
         "DESCRIPTION:Entrega em 1 hora",
@@ -662,36 +770,56 @@
       }
 
       let itens = "";
+      const semSaida = lista.filter((i) => !i.entregue && !i.saiu_em);
+      if (state.date === hojeISO() && semSaida.length) {
+        itens += '<button class="btn ghost full saida" type="button" data-act="saida" data-slot="' + h + '">Saí da loja' +
+          (semSaida.length > 1 ? " com " + semSaida.length + " entregas" : "") + "</button>";
+      }
       lista.forEach((it) => {
         const fora = peso(it.cidade) === 2;
         const tel = digitos(it.telefone);
         const zap = linkZap(it);
-        itens +=
-          '<div class="item' + (it.entregue ? " done" : "") + '">' +
-          '<div class="who">' + esc(it.cliente) + "</div>" +
+        const tempo = tempoEntrega(it);
+        const tags =
+          (it.entregue ? '<span class="tag done">Entregue às ' + horaLocal(it.entregue_em) + esc(quemTxt(it)) + "</span>" : "") +
+          (!it.entregue && it.saiu_em ? '<span class="tag go">Em rota desde ' + horaLocal(it.saiu_em) + "</span>" : "") +
+          (tempo != null ? '<span class="tag go">Tempo de entrega: ' + dur(tempo) + "</span>" : "") +
+          (fora ? '<span class="tag warn">Fora de ' + esc(CIDADE_BASE) + ", ocupa 2 vagas</span>" : "") +
+          (it.mesmo_itinerario ? '<span class="tag">Encaixe no itinerário</span>' : "");
+        const podeAcao = !it.entregue || dono || it.entregue_por === state.userId;
+        const detalhes =
           (it.produto ? '<div class="prod">' + esc(it.produto) + "</div>" : "") +
           '<div class="where">' + esc(it.rua) + ", " + esc(it.numero) + " - " + esc(it.bairro) + ", " + esc(it.cidade || CIDADE_BASE) + "</div>" +
+          (it.complemento ? '<div class="where compl">' + esc(it.complemento) + "</div>" : "") +
           (it.telefone ? '<div class="where">Contato: ' + esc(it.telefone) + "</div>" : "") +
-          '<div class="frete">Frete ' + brl(it.frete) + "</div>" +
-          (it.entregue ? '<span class="tag done">Entregue às ' + horaLocal(it.entregue_em) + "</span>" : "") +
-          (fora ? '<span class="tag warn">Fora de ' + esc(CIDADE_BASE) + ", ocupa 2 vagas</span>" : "") +
-          (it.mesmo_itinerario ? '<span class="tag">Encaixe no itinerário</span>' : "") +
+          '<div class="frete">Frete ' + brl(it.frete) + "</div>" + tags +
           '<div class="acts grid">' +
           '<a class="pill" href="' + linkMapa(it) + '" target="_blank" rel="noopener">Mapa</a>' +
           (tel ? '<a class="pill" href="tel:+' + numeroBR(it.telefone) + '">Ligar</a>' : "") +
           (zap ? '<a class="pill" href="' + zap + '" target="_blank" rel="noopener">WhatsApp</a>' : "") +
-          (it.entregue ? "" : '<button class="pill" type="button" data-act="ics" data-id="' + it.id + '">Lembrete</button>') +
+          (it.entregue
+            ? (dono ? '<button class="pill" type="button" data-act="troca" data-id="' + it.id + '">Quem entregou</button>' : "")
+            : (it.saiu_em
+              ? '<button class="pill" type="button" data-act="desfsaida" data-id="' + it.id + '">Desfazer saída</button>'
+              : '<button class="pill" type="button" data-act="ics" data-id="' + it.id + '">Lembrete</button>')) +
           "</div>" +
-          '<div class="acts">' +
-          '<button class="pill ok' + (it.entregue ? " undo" : "") + '" data-act="done" data-id="' + it.id + '" data-val="' + (it.entregue ? "0" : "1") + '">' +
-          (it.entregue ? "Desfazer" : "Marcar entregue") + "</button>" +
-          (dono
-            ? '<button class="icon" data-act="edit" data-id="' + it.id + '" aria-label="Editar entrega de ' + esc(it.cliente) + '">' +
-              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>' +
-              '<button class="icon" data-act="del" data-id="' + it.id + '" aria-label="Remover entrega de ' + esc(it.cliente) + '">' +
-              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg></button>'
-            : "") +
-          "</div></div>";
+          (podeAcao
+            ? '<div class="acts"><button class="pill ok' + (it.entregue ? " undo" : "") + '" data-act="done" data-id="' + it.id + '" data-val="' + (it.entregue ? "0" : "1") + '">' +
+              (it.entregue ? "Desfazer" : "Marcar entregue") + "</button>" +
+              (dono
+                ? '<button class="icon" data-act="edit" data-id="' + it.id + '" aria-label="Editar entrega de ' + esc(it.cliente) + '">' +
+                  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>' +
+                  '<button class="icon" data-act="del" data-id="' + it.id + '" aria-label="Remover entrega de ' + esc(it.cliente) + '">' +
+                  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg></button>'
+                : "") +
+              "</div>"
+            : "");
+        if (it.entregue) {
+          itens += '<details class="item done"><summary><span class="who">' + esc(it.cliente) + '</span><span class="fin">Entregue às ' + horaLocal(it.entregue_em) +
+            '</span></summary><div class="ibody">' + detalhes + "</div></details>";
+        } else {
+          itens += '<div class="item"><div class="who">' + esc(it.cliente) + "</div>" + detalhes + "</div>";
+        }
       });
 
       html +=
@@ -723,16 +851,24 @@
   }
 
   /* ---- Recebíveis por semana (fecha sábado, paga na quarta seguinte) ---- */
+  function linhaReceb(x) {
+    return '<div class="rrow"><div><div class="who">' + esc(x.cliente) + "</div>" +
+      '<div class="sub">' + ddmm(x.data) + ", " + String(x.horario).slice(0, 5) + ", " + esc(x.bairro) + "</div></div>" +
+      '<div class="rv"><b>' + brl(x.frete) + "</b>" +
+      (x.entregue ? '<span class="st ok">Entregue</span>' : '<span class="st pen">Pendente</span>') + "</div></div>";
+  }
+
   async function carregarReceb() {
     const box = $("receb");
     box.innerHTML = '<p class="loading">Carregando…</p>';
+    const dono = state.isOwner;
     const hoje = hojeISO();
     const iniAtual = inicioSemana(hoje);
     const ini = somaDias(iniAtual, -49);
     const fim = somaDias(iniAtual, 6);
     const { data, error } = await db
       .from("entregas")
-      .select("id,data,horario,cliente,bairro,cidade,frete,entregue,entregue_em")
+      .select("id,data,horario,cliente,bairro,cidade,frete,entregue,entregue_em,entregue_por,saiu_em")
       .gte("data", ini)
       .lte("data", fim)
       .order("data", { ascending: false })
@@ -742,60 +878,110 @@
       return;
     }
 
+    // o entregador só enxerga o que ele mesmo marcou como entregue
+    const base = dono ? data : data.filter((x) => x.entregue && x.entregue_por === state.userId);
+    const soma = (l) => l.reduce((s, x) => s + Number(x.frete || 0), 0);
+    const nEnt = (n) => n + (n === 1 ? " entrega" : " entregas");
+
     const semanas = {};
-    data.forEach((x) => {
+    base.forEach((x) => {
       const k = inicioSemana(x.data);
       (semanas[k] = semanas[k] || []).push(x);
     });
     const chaves = Object.keys(semanas).sort().reverse();
-    if (!chaves.length) {
-      box.innerHTML = '<p class="empty">Ainda não há entregas nas últimas semanas.</p>';
-      return;
-    }
 
-    const soma = (l) => l.reduce((s, x) => s + Number(x.frete || 0), 0);
-    const rotuloProx = state.isOwner ? "Próximo pagamento" : "Próximo recebimento";
-    let proxo = null;
+    const rotuloProx = dono ? "Próximo pagamento" : "Próximo recebimento";
+    let prox = null;
     chaves.forEach((k) => {
       const sab = somaDias(k, 6), pag = somaDias(k, 10);
       if (hoje > sab && pag >= hoje) {
-        const v = soma(semanas[k].filter((x) => x.entregue));
-        if (v > 0) proxo = { pag, v };
+        const por = {};
+        let total = 0;
+        semanas[k].forEach((x) => {
+          const id = dono ? recebedor(x) : x.entregue_por;
+          if (!id) return;
+          const v = Number(x.frete || 0);
+          por[id] = (por[id] || 0) + v;
+          total += v;
+        });
+        if (total > 0) prox = { pag, total, por };
       }
     });
 
-    let html = proxo
-      ? '<div class="next"><small>' + rotuloProx + ", quarta " + ddmm(proxo.pag) + "</small><b>" + brl(proxo.v) + "</b></div>"
-      : '<div class="next"><small>' + rotuloProx + "</small><b>Nada pendente</b></div>";
+    let html;
+    if (prox) {
+      html = '<div class="next"><small>' + rotuloProx + ", quarta " + ddmm(prox.pag) + "</small><b>" + brl(prox.total) + "</b>";
+      const ids = Object.keys(prox.por).sort((a, b) => prox.por[b] - prox.por[a]);
+      if (dono && ids.length) {
+        html += '<ul class="nxl">' + ids.map((id) => "<li><span>" + esc(nomeDe(id)) + "</span><span>" + brl(prox.por[id]) + "</span></li>").join("") + "</ul>";
+      }
+      html += "</div>";
+    } else {
+      html = '<div class="next"><small>' + rotuloProx + "</small><b>Nada pendente</b></div>";
+    }
+
+    if (!chaves.length) html += '<p class="empty">Ainda não há entregas nas últimas semanas.</p>';
 
     chaves.forEach((k, idx) => {
       const sab = somaDias(k, 6), pag = somaDias(k, 10);
       const lista = semanas[k];
+      const aberta = hoje <= sab;
+      const cab = "Semana de " + ddmm(k) + " a " + ddmm(sab);
+      const sub = (aberta ? "Aberta, fecha sábado " : "Fechada em sábado ") + ddmm(sab) + ", pagamento quarta " + ddmm(pag);
+
+      if (!dono) {
+        html += '<details class="wk"' + (idx === 0 ? " open" : "") + "><summary><span>" + cab + "<small>" + sub + "</small></span><b>" + brl(soma(lista)) +
+          '</b></summary><div class="wkb">' + lista.map(linhaReceb).join("") + "</div></details>";
+        return;
+      }
+
       const feitas = lista.filter((x) => x.entregue);
       const pend = lista.filter((x) => !x.entregue);
-      const aberta = hoje <= sab;
+      const pagaveis = feitas.filter((x) => recebedor(x));
+      const semEnt = feitas.filter((x) => !recebedor(x));
+      const grupos = {};
+      pagaveis.forEach((x) => { (grupos[x.entregue_por] = grupos[x.entregue_por] || []).push(x); });
+      const ordem = Object.keys(grupos).sort((a, b) => soma(grupos[b]) - soma(grupos[a]));
 
-      let linhas = "";
-      lista.forEach((x) => {
-        linhas +=
-          '<div class="rrow"><div><div class="who">' + esc(x.cliente) + "</div>" +
-          '<div class="sub">' + ddmm(x.data) + ", " + String(x.horario).slice(0, 5) + ", " + esc(x.bairro) + "</div></div>" +
-          '<div class="rv"><b>' + brl(x.frete) + "</b>" +
-          (x.entregue ? '<span class="st ok">Entregue</span>' : '<span class="st pen">Pendente</span>') +
-          "</div></div>";
+      let corpo = '<div class="macro"><div><small>Total concluído</small><b>' + brl(soma(feitas)) + '</b></div><div><small>A pagar</small><b>' + brl(soma(pagaveis)) + "</b></div></div>";
+      ordem.forEach((id) => {
+        const g = grupos[id];
+        corpo += '<details class="wk in"><summary><span>' + esc(nomeDe(id)) + "<small>" + nEnt(g.length) + "</small></span><b>" + brl(soma(g)) +
+          '</b></summary><div class="wkb">' + g.map(linhaReceb).join("") + "</div></details>";
       });
+      if (semEnt.length) {
+        corpo += '<details class="wk in"><summary><span>Sem entregador<small>' + nEnt(semEnt.length) + ", marcadas por você, não geram pagamento</small></span><b>" + brl(soma(semEnt)) +
+          '</b></summary><div class="wkb">' + semEnt.map(linhaReceb).join("") + "</div></details>";
+      }
+      if (pend.length) corpo += '<div class="wkpend">A confirmar: ' + brl(soma(pend)) + " em " + nEnt(pend.length) + " ainda sem check</div>";
 
-      html +=
-        '<details class="wk"' + (idx === 0 ? " open" : "") + "><summary><span>Semana de " + ddmm(k) + " a " + ddmm(sab) +
-        "<small>" + (aberta ? "Aberta, fecha sábado " : "Fechada em sábado ") + ddmm(sab) + ", pagamento quarta " + ddmm(pag) + "</small></span>" +
-        "<b>" + brl(soma(feitas)) + "</b></summary>" +
-        '<div class="wkb">' +
-        (pend.length ? '<div class="wkpend">A confirmar: ' + brl(soma(pend)) + " em " + pend.length + (pend.length === 1 ? " entrega" : " entregas") + " ainda sem check</div>" : "") +
-        linhas + "</div></details>";
+      html += '<details class="wk"' + (idx === 0 ? " open" : "") + "><summary><span>" + cab + "<small>" + sub + "</small></span><b>" + brl(soma(pagaveis)) +
+        '</b></summary><div class="wkb">' + corpo + "</div></details>";
     });
 
+    if (dono) {
+      const cs = Object.values(state.perfis).filter((p) => p.papel === "entregador");
+      html += '<div class="rkhead"><h2>Entregadores</h2></div>';
+      html += cs.length
+        ? '<ol class="rank">' + cs.map((c) => '<li><div class="rk1"><span class="nm">' + esc(c.nome) + '</span><button type="button" class="pill" data-ren="' + c.id + '">Renomear</button></div></li>').join("") + "</ol>"
+        : '<p class="pnote">Nenhum entregador cadastrado ainda.</p>';
+      html += '<p class="pnote">Para cadastrar um entregador novo, crie o login dele no Supabase. Ele aparece aqui sozinho.</p>';
+    }
     box.innerHTML = html;
   }
+  $("receb").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-ren]");
+    if (!b) return;
+    const id = b.dataset.ren;
+    const atual = nomeDe(id);
+    const novo = prompt("Nome do entregador:", atual);
+    if (novo == null || !novo.trim() || novo.trim() === atual) return;
+    const { error } = await db.from("perfis").update({ nome: novo.trim() }).eq("id", id);
+    if (error) return toast("Não consegui renomear. Tente de novo.");
+    await carregarPerfis();
+    toast("Nome atualizado.");
+    carregarReceb();
+  });
 
   /* ---- Painel (só o dono) ---- */
   state.periodo = "mes";
@@ -834,7 +1020,7 @@
     while (true) {
       const { data, error } = await db
         .from("entregas")
-        .select("id,data,horario,cliente,bairro,cidade,frete,entregue,entregue_em")
+        .select("id,data,horario,cliente,bairro,cidade,frete,entregue,entregue_em,entregue_por,saiu_em")
         .gte("data", ini)
         .lte("data", fim)
         .order("data", { ascending: true })
@@ -857,7 +1043,7 @@
   }
   function calcularPainel(lista) {
     const agora = new Date();
-    const c = { total: lista.length, concl: 0, noHor: 0, atras: [], somaAtraso: 0, freteConcl: 0, fretePend: 0, pend: 0, vencidas: 0, bairros: new Map(), cidades: new Map() };
+    const c = { total: lista.length, concl: 0, noHor: 0, atras: [], somaAtraso: 0, freteConcl: 0, fretePend: 0, pend: 0, vencidas: 0, bairros: new Map(), cidades: new Map(), ent: new Map(), tempos: [] };
     lista.forEach((it) => {
       const h = String(it.horario).slice(0, 5);
       const limite = new Date(new Date(it.data + "T" + h + ":00").getTime() + TOLERANCIA_MIN * 60000);
@@ -865,11 +1051,18 @@
       if (it.entregue) {
         c.concl++;
         c.freteConcl += frete;
+        const idE = recebedor(it) || "_sem";
+        const eN = c.ent.get(idE) || { nome: idE === "_sem" ? "Sem entregador" : nomeDe(idE), concl: 0, noHor: 0, atras: 0, frete: 0, tempos: [] };
+        eN.concl++;
+        eN.frete += frete;
+        const tp = tempoEntrega(it);
+        if (tp != null) { c.tempos.push(tp); eN.tempos.push(tp); }
         if (it.entregue_em) {
           const atraso = Math.round((new Date(it.entregue_em) - limite) / 60000);
-          if (atraso > 0) { c.atras.push({ ...it, horario: h, atraso }); c.somaAtraso += atraso; }
-          else c.noHor++;
+          if (atraso > 0) { c.atras.push({ ...it, horario: h, atraso }); c.somaAtraso += atraso; eN.atras++; }
+          else { c.noHor++; eN.noHor++; }
         }
+        c.ent.set(idE, eN);
       } else {
         c.pend++;
         c.fretePend += frete;
@@ -930,13 +1123,14 @@
       kpi("Frete concluído", brl(c.freteConcl), c.concl + (c.concl === 1 ? " entrega com check" : " entregas com check")) +
       kpi("A confirmar", brl(c.fretePend), c.pend + (c.pend === 1 ? " entrega sem check" : " entregas sem check")) +
       kpi("Frete médio", c.concl ? brl(c.freteConcl / c.concl) : "–", "por entrega concluída") +
+      kpi("Tempo médio de entrega", c.tempos.length ? dur(c.tempos.reduce((a, b) => a + b, 0) / c.tempos.length) : "–", c.tempos.length ? "em " + c.tempos.length + (c.tempos.length === 1 ? " entrega" : " entregas") + " com saída registrada" : "Sem saída da loja registrada") +
       "</div>";
 
     if (c.vencidas > 0) {
       html += '<p class="pwarn">' + c.vencidas + (c.vencidas === 1 ? " entrega já passou" : " entregas já passaram") +
         " do horário e continuam sem check. Elas não entram na porcentagem.</p>";
     }
-    html += '<p class="pnote">No horário: o check foi feito até ' + TOLERANCIA_MIN + " min depois do horário agendado. Vale a hora em que a entrega foi marcada como entregue.</p>";
+    html += '<p class="pnote">No horário: o check foi feito até ' + TOLERANCIA_MIN + " min depois do horário agendado. Vale a hora em que a entrega foi marcada como entregue. Tempo de entrega: da saída da loja até o check, desconsiderando tempos acima de " + TEMPO_MAX_MIN + " min, que costumam ser esquecimento de marcar. Quando sai com mais de uma entrega, o tempo da segunda inclui a primeira.</p>";
 
     if (c.atras.length) {
       const top = c.atras.slice().sort((a, b) => b.atraso - a.atraso).slice(0, 10);
@@ -945,6 +1139,15 @@
           '<div class="rrow"><div><div class="who">' + esc(x.cliente) + '</div><div class="sub">' + ddmm(x.data) + ", " + x.horario + ", " + esc(x.bairro) +
           '</div></div><div class="rv"><b>' + dur(x.atraso) + '</b><span class="st pen">de atraso</span></div></div>'
         ).join("") + "</div></details>";
+    }
+
+    if (c.ent.size) {
+      const arr = [...c.ent.values()].sort((a, b) => b.frete - a.frete);
+      html += '<div class="rkhead"><h2>Por entregador</h2></div><ol class="rank">' + arr.map((e) => {
+        const bs = e.noHor + e.atras;
+        return '<li><div class="rk1"><span class="nm">' + esc(e.nome) + '</span><span class="rv2">' + brl(e.frete) + '</span></div>' +
+          '<div class="rk2">' + e.concl + (e.concl === 1 ? " entrega" : " entregas") + ", " + (bs ? Math.round(e.noHor / bs * 100) + "% no horário" : "sem medição de horário") + (e.tempos.length ? ", tempo médio " + dur(e.tempos.reduce((a, b) => a + b, 0) / e.tempos.length) : "") + "</div></li>";
+      }).join("") + "</ol>";
     }
 
     html += '<div class="rkhead"><h2>Rankings</h2><div class="chips sm" role="group" aria-label="Ordenar por">' +
@@ -980,7 +1183,22 @@
     if (!b) return;
     const act = b.dataset.act;
     if (act === "add") abrirForm(b.dataset.slot, null);
-    if (act === "done") marcar(b.dataset.id, b.dataset.val === "1");
+    if (act === "done") {
+      const it = state.items.find((i) => i.id === b.dataset.id);
+      if (it) {
+        if (b.dataset.val === "1" && state.isOwner) escolherQuem(it, "marcar");
+        else marcar(it.id, b.dataset.val === "1", null);
+      }
+    }
+    if (act === "saida") {
+      const ids = state.items.filter((i) => i.horario === b.dataset.slot && !i.entregue && !i.saiu_em).map((i) => i.id);
+      if (ids.length) saida(ids, true);
+    }
+    if (act === "desfsaida") saida([b.dataset.id], false);
+    if (act === "troca") {
+      const it = state.items.find((i) => i.id === b.dataset.id);
+      if (it) escolherQuem(it, "trocar");
+    }
     if (act === "ics") {
       const it = state.items.find((i) => i.id === b.dataset.id);
       if (it) baixarIcs([it], "entrega-" + it.data + "-" + it.horario.replace(":", "") + ".ics");
@@ -1019,6 +1237,7 @@
     $("f_numero").value = item ? item.numero : "";
     $("f_bairro").value = item ? item.bairro : "";
     $("f_cidade").value = item ? (item.cidade || CIDADE_BASE) : CIDADE_BASE;
+    $("f_compl").value = item ? (item.complemento || "") : "";
     $("f_frete").value = item ? Number(item.frete || 0).toFixed(2).replace(".", ",") : "";
     $("f_flag").checked = false;
     $("formErr").hidden = true;
@@ -1082,6 +1301,7 @@
     const numero = $("f_numero").value.trim();
     const bairro = $("f_bairro").value.trim();
     const cidade = $("f_cidade").value.trim();
+    const complemento = $("f_compl").value.trim();
     const frete = lerFrete($("f_frete").value);
 
     const falha = (msg) => { err.textContent = msg; err.hidden = false; };
@@ -1093,7 +1313,7 @@
     if (!$("flagWrap").hidden && !$("f_flag").checked) return falha("Este horário não tem vagas suficientes. Marque que é no mesmo itinerário para encaixar.");
 
     $("salvar").disabled = true;
-    const campos = { cliente, telefone, produto, rua, numero, bairro, cidade, frete };
+    const campos = { cliente, telefone, produto, rua, numero, bairro, cidade, complemento, frete };
     let res;
     if (state.editing) {
       res = await db.from("entregas").update(campos).eq("id", state.editing.id);
