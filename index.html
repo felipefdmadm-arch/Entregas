@@ -189,6 +189,37 @@
 
   .loading,.empty{color:var(--ink-2);text-align:center;padding:20px 0}
   .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--brand-dark);color:#fff;padding:11px 16px;border-radius:12px;font-size:15px;max-width:90%;z-index:50;border:1px solid var(--gold-line)}
+
+  /* Painel */
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:500;color:var(--ink-2);min-height:40px}
+  .chip[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+  .chips.sm{margin:0}
+  .chips.sm .chip{padding:6px 12px;min-height:36px;font-size:13px}
+  .pnote{font-size:13px;color:var(--ink-2);margin:0 0 12px}
+  .pwarn{font-size:14px;color:var(--gold-ink);background:var(--gold-soft);border-radius:10px;padding:9px 12px;margin:0 0 12px}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;min-width:0}
+  .kpi small{display:block;font-size:13px;color:var(--ink-2)}
+  .kpi b{display:block;font-size:26px;line-height:1.15;font-weight:700;color:var(--brand);overflow-wrap:anywhere}
+  .kpi span{font-size:13px;color:var(--ink-2)}
+  .kpi.hi{background:var(--brand);border-color:var(--brand);grid-column:1 / -1}
+  .kpi.hi small{color:var(--gold)}
+  .kpi.hi b{color:#fff;font-size:42px}
+  .kpi.hi span{color:#EBD3D5}
+  .rkhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 6px}
+  .rkhead h2{font-size:18px;margin:0;color:var(--brand)}
+  h3.rkt{font-size:15px;margin:14px 0 6px;color:var(--ink)}
+  .rank{list-style:none;margin:0 0 6px;padding:0;background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
+  .rank li{padding:10px 14px;border-bottom:1px solid var(--line)}
+  .rank li:last-child{border-bottom:0}
+  .rk1{display:flex;align-items:baseline;gap:10px}
+  .pos{font-weight:700;color:var(--gold-line);width:18px;flex:none}
+  .nm{flex:1;font-weight:500;min-width:0;overflow-wrap:anywhere}
+  .rv2{font-weight:700;white-space:nowrap;color:var(--brand)}
+  .bar{height:8px;background:var(--brand-soft);border-radius:6px;margin:6px 0 4px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--brand);border-radius:6px}
+  .rk2{font-size:13px;color:var(--ink-2)}
 </style>
 </head>
 <body>
@@ -225,6 +256,7 @@
     <nav class="tabs" aria-label="Seções">
       <button type="button" id="tabAgenda" aria-current="page">Agenda</button>
       <button type="button" id="tabReceb" aria-current="false">Recebíveis</button>
+      <button type="button" id="tabPainel" aria-current="false" hidden>Painel</button>
     </nav>
 
     <section id="viewAgenda">
@@ -254,6 +286,10 @@
 
     <section id="viewReceb" hidden>
       <div id="receb"><p class="loading">Carregando…</p></div>
+    </section>
+
+    <section id="viewPainel" hidden>
+      <div id="painel"><p class="loading">Carregando…</p></div>
     </section>
   </main>
 </div>
@@ -315,6 +351,7 @@
   const HORA_FIM = 18;
   const LIMITE = 2;                  // vagas por bloco de 30 min
   const CIDADE_BASE = "Hortolândia"; // fora dela, a entrega ocupa as 2 vagas
+  const TOLERANCIA_MIN = 30;         // no horário = check até 30 min depois do horário (fim do bloco)
   const AVISO_MIN = 60;              // lembrete no calendário, minutos antes
 
   /* ---- Logo ---- */
@@ -428,6 +465,7 @@
     state.isOwner = error ? true : data === true;
     $("papel").textContent = state.isOwner ? "Agenda de entregas" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
+    $("tabPainel").hidden = !state.isOwner;
     setView("agenda");
     carregarDia();
   }
@@ -464,12 +502,16 @@
     state.view = v;
     $("viewAgenda").hidden = v !== "agenda";
     $("viewReceb").hidden = v !== "receb";
+    $("viewPainel").hidden = v !== "painel";
     $("tabAgenda").setAttribute("aria-current", v === "agenda" ? "page" : "false");
     $("tabReceb").setAttribute("aria-current", v === "receb" ? "page" : "false");
+    $("tabPainel").setAttribute("aria-current", v === "painel" ? "page" : "false");
     if (v === "receb") carregarReceb();
+    if (v === "painel") carregarPainel();
   }
   $("tabAgenda").addEventListener("click", () => { setView("agenda"); carregarDia(); });
   $("tabReceb").addEventListener("click", () => setView("receb"));
+  $("tabPainel").addEventListener("click", () => setView("painel"));
 
   /* ---- Agenda: dados ---- */
   async function carregarDia() {
@@ -754,6 +796,172 @@
 
     box.innerHTML = html;
   }
+
+  /* ---- Painel (só o dono) ---- */
+  state.periodo = "mes";
+  state.rank = "qtd";
+  state.painel = null;
+  const PERIODOS = [["mes", "Este mês"], ["mesant", "Mês passado"], ["7", "7 dias"], ["30", "30 dias"], ["90", "90 dias"]];
+
+  function faixa(k) {
+    const hoje = hojeISO();
+    const d = new Date(hoje + "T12:00:00");
+    if (k === "7") return [somaDias(hoje, -6), hoje];
+    if (k === "30") return [somaDias(hoje, -29), hoje];
+    if (k === "90") return [somaDias(hoje, -89), hoje];
+    if (k === "mesant") return [fmtISO(new Date(d.getFullYear(), d.getMonth() - 1, 1)), fmtISO(new Date(d.getFullYear(), d.getMonth(), 0))];
+    return [fmtISO(new Date(d.getFullYear(), d.getMonth(), 1)), hoje];
+  }
+  function bonito(s) {
+    const peq = ["de", "da", "do", "das", "dos", "e"];
+    return String(s || "").trim().toLowerCase().split(/\s+/).map((w, i) => (i > 0 && peq.includes(w)) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  }
+  function dur(min) {
+    const m = Math.round(min);
+    if (m < 60) return m + " min";
+    const h = Math.floor(m / 60), r = m % 60;
+    return h + " h" + (r ? " " + String(r).padStart(2, "0") + " min" : "");
+  }
+  function chipsPeriodo() {
+    return '<div class="chips" role="group" aria-label="Período">' +
+      PERIODOS.map(([k, r]) => '<button type="button" class="chip" data-per="' + k + '" aria-pressed="' + (state.periodo === k) + '">' + r + "</button>").join("") +
+      "</div>";
+  }
+  async function buscarPeriodo(ini, fim) {
+    const todos = [];
+    const passo = 1000;
+    let de = 0;
+    while (true) {
+      const { data, error } = await db
+        .from("entregas")
+        .select("id,data,horario,cliente,bairro,cidade,frete,entregue,entregue_em")
+        .gte("data", ini)
+        .lte("data", fim)
+        .order("data", { ascending: true })
+        .order("horario", { ascending: true })
+        .order("id", { ascending: true })
+        .range(de, de + passo - 1);
+      if (error) return { error };
+      todos.push(...data);
+      if (data.length < passo) break;
+      de += passo;
+    }
+    return { data: todos };
+  }
+  function somar(mapa, nome, frete) {
+    const k = normTxt(nome) || "sem informacao";
+    const e = mapa.get(k) || { nome: bonito(nome) || "Sem informação", qtd: 0, valor: 0 };
+    e.qtd++;
+    e.valor += frete;
+    mapa.set(k, e);
+  }
+  function calcularPainel(lista) {
+    const agora = new Date();
+    const c = { total: lista.length, concl: 0, noHor: 0, atras: [], somaAtraso: 0, freteConcl: 0, fretePend: 0, pend: 0, vencidas: 0, bairros: new Map(), cidades: new Map() };
+    lista.forEach((it) => {
+      const h = String(it.horario).slice(0, 5);
+      const limite = new Date(new Date(it.data + "T" + h + ":00").getTime() + TOLERANCIA_MIN * 60000);
+      const frete = Number(it.frete || 0);
+      if (it.entregue) {
+        c.concl++;
+        c.freteConcl += frete;
+        if (it.entregue_em) {
+          const atraso = Math.round((new Date(it.entregue_em) - limite) / 60000);
+          if (atraso > 0) { c.atras.push({ ...it, horario: h, atraso }); c.somaAtraso += atraso; }
+          else c.noHor++;
+        }
+      } else {
+        c.pend++;
+        c.fretePend += frete;
+        if (limite < agora) c.vencidas++;
+      }
+      somar(c.bairros, it.bairro, frete);
+      somar(c.cidades, it.cidade || CIDADE_BASE, frete);
+    });
+    return c;
+  }
+  function kpi(rot, val, sub, dest) {
+    return '<div class="kpi' + (dest ? " hi" : "") + '"><small>' + rot + "</small><b>" + val + "</b><span>" + sub + "</span></div>";
+  }
+  function barras(mapa, modo, total) {
+    const arr = [...mapa.values()]
+      .sort((a, b) => modo === "valor" ? (b.valor - a.valor || b.qtd - a.qtd) : (b.qtd - a.qtd || b.valor - a.valor))
+      .slice(0, 8);
+    const max = Math.max(...arr.map((e) => (modo === "valor" ? e.valor : e.qtd)), 1);
+    const qtdTxt = (n) => n + (n === 1 ? " entrega" : " entregas");
+    return '<ol class="rank">' + arr.map((e, i) => {
+      const v = modo === "valor" ? e.valor : e.qtd;
+      return '<li><div class="rk1"><span class="pos">' + (i + 1) + '</span><span class="nm">' + esc(e.nome) + '</span><span class="rv2">' +
+        (modo === "valor" ? brl(e.valor) : qtdTxt(e.qtd)) + "</span></div>" +
+        '<div class="bar"><i style="width:' + Math.max(4, Math.round(v / max * 100)) + '%"></i></div>' +
+        '<div class="rk2">' + (modo === "valor" ? qtdTxt(e.qtd) : brl(e.valor)) + ", " + Math.round(e.qtd / total * 100) + "% das entregas</div></li>";
+    }).join("") + "</ol>";
+  }
+
+  async function carregarPainel() {
+    const box = $("painel");
+    box.innerHTML = chipsPeriodo() + '<p class="loading">Carregando…</p>';
+    const [ini, fim] = faixa(state.periodo);
+    const r = await buscarPeriodo(ini, fim);
+    if (r.error) {
+      box.innerHTML = chipsPeriodo() + '<p class="empty">Não consegui carregar. Confira a internet e toque no período de novo.</p>';
+      return;
+    }
+    state.painel = calcularPainel(r.data);
+    desenharPainel();
+  }
+
+  function desenharPainel() {
+    const box = $("painel");
+    const c = state.painel;
+    const [ini, fim] = faixa(state.periodo);
+    let html = chipsPeriodo() + '<p class="pnote">De ' + ddmm(ini) + " a " + ddmm(fim) + "</p>";
+    if (!c || c.total === 0) {
+      box.innerHTML = html + '<p class="empty">Nenhuma entrega neste período.</p>';
+      return;
+    }
+
+    const base = c.noHor + c.atras.length;
+    const pct = base ? Math.round(c.noHor / base * 100) : null;
+    html += '<div class="kpis">' +
+      kpi("Entregas no horário", pct == null ? "–" : pct + "%", base ? c.noHor + " de " + base + " entregas concluídas" : "Ainda sem entregas concluídas", true) +
+      kpi("Atrasadas", String(c.atras.length), c.atras.length ? "Atraso médio de " + dur(c.somaAtraso / c.atras.length) : "Nenhum atraso") +
+      kpi("Concluídas", c.concl + " de " + c.total, Math.round(c.concl / c.total * 100) + "% do período") +
+      kpi("Frete concluído", brl(c.freteConcl), c.concl + (c.concl === 1 ? " entrega com check" : " entregas com check")) +
+      kpi("A confirmar", brl(c.fretePend), c.pend + (c.pend === 1 ? " entrega sem check" : " entregas sem check")) +
+      kpi("Frete médio", c.concl ? brl(c.freteConcl / c.concl) : "–", "por entrega concluída") +
+      "</div>";
+
+    if (c.vencidas > 0) {
+      html += '<p class="pwarn">' + c.vencidas + (c.vencidas === 1 ? " entrega já passou" : " entregas já passaram") +
+        " do horário e continuam sem check. Elas não entram na porcentagem.</p>";
+    }
+    html += '<p class="pnote">No horário: o check foi feito até ' + TOLERANCIA_MIN + " min depois do horário agendado. Vale a hora em que a entrega foi marcada como entregue.</p>";
+
+    if (c.atras.length) {
+      const top = c.atras.slice().sort((a, b) => b.atraso - a.atraso).slice(0, 10);
+      html += '<details class="wk"><summary><span>Entregas atrasadas<small>As 10 com maior atraso</small></span><b>' + c.atras.length + "</b></summary><div class=\"wkb\">" +
+        top.map((x) =>
+          '<div class="rrow"><div><div class="who">' + esc(x.cliente) + '</div><div class="sub">' + ddmm(x.data) + ", " + x.horario + ", " + esc(x.bairro) +
+          '</div></div><div class="rv"><b>' + dur(x.atraso) + '</b><span class="st pen">de atraso</span></div></div>'
+        ).join("") + "</div></details>";
+    }
+
+    html += '<div class="rkhead"><h2>Rankings</h2><div class="chips sm" role="group" aria-label="Ordenar por">' +
+      '<button type="button" class="chip" data-rank="qtd" aria-pressed="' + (state.rank === "qtd") + '">Entregas</button>' +
+      '<button type="button" class="chip" data-rank="valor" aria-pressed="' + (state.rank === "valor") + '">Valor</button></div></div>' +
+      '<h3 class="rkt">Bairros</h3>' + barras(c.bairros, state.rank, c.total) +
+      '<h3 class="rkt">Cidades</h3>' + barras(c.cidades, state.rank, c.total) +
+      '<p class="pnote">Os rankings contam todas as entregas agendadas no período, com ou sem check.</p>';
+
+    box.innerHTML = html;
+  }
+  $("painel").addEventListener("click", (e) => {
+    const p = e.target.closest("[data-per]");
+    if (p) { state.periodo = p.dataset.per; carregarPainel(); return; }
+    const r = e.target.closest("[data-rank]");
+    if (r) { state.rank = r.dataset.rank; desenharPainel(); }
+  });
 
   /* ---- Navegação entre dias ---- */
   function irPara(iso) {
