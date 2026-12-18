@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6B0F1A">
+<title>Flor de Maria, entregas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+  :root{
+    --brand:#6B0F1A;
+    --brand-dark:#4A0A12;
+    --brand-soft:#F4E4E5;
+    --gold:#E3C27A;
+    --gold-soft:#F7EBCB;
+    --gold-line:#C9A24A;
+    --gold-ink:#6B4F0E;
+    --ok:#2F6B4F;
+    --ok-soft:#DCEBDD;
+    --paper:#FAF5F2;
+    --card:#FFFFFF;
+    --ink:#2B1A1D;
+    --ink-2:#6A5659;
+    --line:#E8D9D6;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    font-size:16px;
+    line-height:1.4;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:3px solid var(--gold-line);outline-offset:2px}
+  .wrap{max-width:640px;margin:0 auto;padding:0 16px 48px}
+  [hidden]{display:none !important}
+
+  .logo{display:block;flex:none;border-radius:50%;background-color:var(--brand-dark);background-image:var(--logo);background-size:cover}
+  .logo.sm{width:46px;height:46px}
+  .logo.big{width:128px;height:128px;margin:0 auto 18px}
+
+  /* Entrada */
+  .login-wrap{min-height:100vh;background:linear-gradient(180deg,var(--brand-dark),var(--brand));display:flex;padding:env(safe-area-inset-top) 0 0}
+  .login{margin:auto;width:100%;max-width:380px;padding:28px 22px}
+  .login h1{font-size:32px;line-height:1.05;margin:0 0 4px;font-weight:700;letter-spacing:-0.02em;color:var(--gold);text-align:center}
+  .login p.sub{margin:0 0 26px;color:#EBD3D5;text-align:center}
+  .login label{color:#EBD3D5}
+  .login input[type=email],.login input[type=password]{border:0}
+  .login .btn{background:var(--gold);color:var(--brand-dark);font-weight:700}
+  label{display:block;font-size:14px;color:var(--ink-2);margin:0 0 4px}
+  input[type=text],input[type=email],input[type=password],input[type=date],input[type=tel]{
+    width:100%;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;margin:0 0 14px;
+  }
+  .btn{border:0;border-radius:12px;padding:13px 18px;font-weight:500;background:var(--brand);color:#fff}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:transparent;color:var(--brand);border:1px solid var(--brand)}
+  .btn.full{width:100%}
+  .err{color:var(--brand-dark);background:var(--brand-soft);border:1px solid #E2BFC2;border-radius:10px;padding:10px 12px;font-size:14px;margin:0 0 14px}
+
+  /* Cabeçalho */
+  header.top{background:var(--brand);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 12px;border-bottom:3px solid var(--gold-line)}
+  header.top .inner{max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .brand strong{display:block;font-size:19px;font-weight:700;letter-spacing:-0.01em;color:#fff}
+  .brand small{display:block;font-size:13px;color:var(--gold)}
+  .link{background:none;border:0;color:#EBD3D5;text-decoration:underline;padding:8px 0}
+
+  .tabs{display:flex;background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px;margin:14px 0;gap:4px}
+  .tabs button{flex:1;border:0;background:transparent;border-radius:9px;padding:10px;font-weight:500;color:var(--ink-2)}
+  .tabs button[aria-current="page"]{background:var(--brand);color:#fff}
+
+  .datebar{display:flex;align-items:center;gap:8px;margin:0 0 14px}
+  .datebar .nav{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none;color:var(--brand)}
+  .datebar .center{flex:1;text-align:center;min-width:0}
+  .datebar .wd{font-size:13px;color:var(--ink-2);text-transform:capitalize}
+  .datebar .dm{font-size:22px;font-weight:700;letter-spacing:-0.01em;color:var(--brand)}
+  .datetools{display:flex;gap:8px;align-items:center;margin:0 0 14px}
+  .datetools input{margin:0;flex:1}
+  .datetools .btn{padding:11px 14px}
+
+  .prox{background:var(--gold-soft);border:1px solid var(--gold-line);border-radius:var(--radius);padding:12px 14px;margin:0 0 14px}
+  .prox small{display:block;font-size:13px;color:var(--gold-ink)}
+  .prox b{display:block;font-size:20px;line-height:1.2;margin:2px 0;color:var(--brand-dark)}
+  .prox span{font-size:14px;color:var(--ink-2)}
+  .prox.urgente{background:var(--brand);border-color:var(--brand);color:#fff}
+  .prox.urgente small{color:var(--gold)}
+  .prox.urgente b{color:#fff}
+  .prox.urgente span{color:#EBD3D5}
+
+  .strip{display:flex;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin:0 0 14px}
+  .strip div{flex:1;padding:12px 14px}
+  .strip div + div{border-left:1px solid var(--line)}
+  .strip b{display:block;font-size:26px;line-height:1.1;font-weight:700;color:var(--brand)}
+  .strip span{font-size:13px;color:var(--ink-2)}
+  #btnLembretes{margin:0 0 16px}
+
+  /* Blocos de horário */
+  .slot{display:grid;grid-template-columns:56px 1fr;gap:10px;margin:0 0 10px}
+  .time{font-size:17px;font-weight:500;padding-top:12px;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+  .card{border-radius:var(--radius);border:1px solid var(--line);border-left-width:6px;background:var(--card);padding:10px 12px}
+  .card.free{border-left-color:var(--ok);background:#fff}
+  .card.one{border-left-color:var(--gold-line);background:var(--gold-soft)}
+  .card.full{border-left-color:var(--brand);background:var(--brand-soft)}
+  .head{display:flex;align-items:center;gap:10px}
+  .dots{display:flex;gap:5px;flex:none}
+  .dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink-2);opacity:.55}
+  .dot.on{background:var(--ink);border-color:var(--ink);opacity:1}
+  .dot.extra{border-radius:3px;border-color:var(--brand);opacity:1}
+  .dot.extra.on{background:var(--brand)}
+  .status{flex:1;font-size:14px;min-width:0}
+  .card.free .status{color:var(--ok)}
+  .card.one .status{color:var(--gold-ink)}
+  .card.full .status{color:var(--brand)}
+  .add{border:1px solid currentColor;background:transparent;border-radius:10px;padding:7px 12px;font-size:14px;font-weight:500;flex:none}
+  .card.free .add{color:var(--ok)}
+  .card.one .add{color:var(--gold-ink)}
+  .card.full .add{color:var(--brand)}
+
+  .items{margin:8px 0 0;display:flex;flex-direction:column;gap:8px}
+  .item{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+  .item.done{background:#F3F8F3}
+  .item .who{font-weight:700;font-size:16px}
+  .item .prod{font-weight:500;color:var(--brand)}
+  .item .where{font-size:14px;color:var(--ink-2);overflow-wrap:anywhere}
+  .item .frete{font-size:14px;font-weight:500;margin-top:2px}
+  .tag{display:inline-block;font-size:12px;font-weight:500;border-radius:8px;padding:2px 8px;margin:6px 6px 0 0;background:var(--brand-soft);color:var(--brand)}
+  .tag.done{background:var(--ok-soft);color:#1d4a35}
+  .tag.warn{background:var(--gold-soft);color:var(--gold-ink)}
+  .acts{display:flex;gap:8px;align-items:center;margin-top:10px}
+  .acts.grid{flex-wrap:wrap}
+  .acts.grid .pill{flex:1 1 calc(50% - 4px)}
+  .pill{border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 12px;font-size:14px;font-weight:500;text-decoration:none;color:var(--brand);display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+  .pill.ok{background:var(--brand);color:#fff;border-color:var(--brand);flex:1}
+  .pill.ok.undo{background:#fff;color:var(--brand)}
+  .icon{width:44px;height:44px;border-radius:10px;border:0;background:transparent;display:grid;place-items:center;color:var(--ink-2);flex:none}
+  .icon:hover{background:var(--brand-soft)}
+  .icon svg{width:19px;height:19px}
+
+  /* Recebíveis */
+  .next{background:var(--brand);color:#fff;border-radius:var(--radius);padding:16px;margin:0 0 14px;border-bottom:4px solid var(--gold-line)}
+  .next small{display:block;font-size:14px;color:var(--gold)}
+  .next b{display:block;font-size:32px;line-height:1.15;font-weight:700;margin-top:2px}
+  .wk{background:#fff;border:1px solid var(--line);border-radius:var(--radius);margin:0 0 10px}
+  .wk summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;cursor:pointer}
+  .wk summary::-webkit-details-marker{display:none}
+  .wk summary small{display:block;font-size:13px;color:var(--ink-2);font-weight:400}
+  .wk summary b{font-size:19px;white-space:nowrap;color:var(--brand)}
+  .wkb{border-top:1px solid var(--line);padding:6px 14px 12px}
+  .wkpend{font-size:14px;color:var(--gold-ink);background:var(--gold-soft);border-radius:8px;padding:6px 10px;margin:8px 0}
+  .rrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .rrow:last-child{border-bottom:0}
+  .rrow .who{font-weight:500}
+  .rrow .sub{font-size:14px;color:var(--ink-2)}
+  .rrow .rv{text-align:right;flex:none}
+  .rrow .rv b{display:block;font-size:15px}
+  .st{font-size:12px;font-weight:500}
+  .st.ok{color:var(--ok)}
+  .st.pen{color:var(--gold-ink)}
+
+  /* Janela de cadastro */
+  dialog{
+    border:0;padding:0;background:var(--card);color:var(--ink);
+    width:100%;max-width:100%;margin:auto 0 0 0;
+    border-radius:20px 20px 0 0;
+    max-height:92vh;overflow-y:auto;
+  }
+  dialog::backdrop{background:rgba(40,8,12,.55)}
+  @media (min-width:600px){dialog{width:440px;margin:auto;border-radius:20px}}
+  .sheet{padding:20px 18px calc(18px + env(safe-area-inset-bottom))}
+  .sheet h2{font-size:20px;margin:0 0 14px;font-weight:700;color:var(--brand)}
+  .row{display:grid;grid-template-columns:1fr 120px;gap:10px}
+  .check{display:flex;align-items:flex-start;gap:10px;margin:0 0 12px}
+  .check input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--brand)}
+  .check span{font-size:15px}
+  .hint{font-size:14px;border-radius:10px;padding:9px 12px;margin:0 0 12px}
+  .hint.ok{background:var(--ok-soft);color:#1d4a35}
+  .hint.warn{background:var(--gold-soft);color:var(--gold-ink)}
+  .actions{display:flex;gap:10px;margin-top:6px}
+  .actions .btn{flex:1}
+
+  .loading,.empty{color:var(--ink-2);text-align:center;padding:20px 0}
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--brand-dark);color:#fff;padding:11px 16px;border-radius:12px;font-size:15px;max-width:90%;z-index:50;border:1px solid var(--gold-line)}
+</style>
+</head>
+<body>
+
+<div class="login-wrap" id="login" hidden>
+  <section class="login">
+    <span class="logo big" role="img" aria-label="Logo Flor de Maria"></span>
+    <h1>Flor de Maria</h1>
+    <p class="sub">Agenda de entregas. Entre com o e-mail e a senha que você criou.</p>
+    <form id="loginForm" novalidate>
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="username" inputmode="email" required>
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" autocomplete="current-password" required>
+      <label class="check" style="margin:-6px 0 14px"><input type="checkbox" id="verSenha"><span>Mostrar senha</span></label>
+      <p id="loginErr" class="err" hidden></p>
+      <button class="btn full" type="submit" id="loginBtn">Entrar</button>
+    </form>
+  </section>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="inner">
+      <div class="brand">
+        <span class="logo sm" role="img" aria-label="Logo Flor de Maria"></span>
+        <div><strong>Flor de Maria</strong><small id="papel">Agenda de entregas</small></div>
+      </div>
+      <button class="link" id="sair" type="button">Sair</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <nav class="tabs" aria-label="Seções">
+      <button type="button" id="tabAgenda" aria-current="page">Agenda</button>
+      <button type="button" id="tabReceb" aria-current="false">Recebíveis</button>
+    </nav>
+
+    <section id="viewAgenda">
+      <div class="datebar">
+        <button class="nav" id="prev" type="button" aria-label="Dia anterior">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="center">
+          <div class="wd" id="wd"></div>
+          <div class="dm" id="dm"></div>
+        </div>
+        <button class="nav" id="next" type="button" aria-label="Próximo dia">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+
+      <div class="datetools">
+        <input type="date" id="dateInput" aria-label="Ir para a data">
+        <button class="btn ghost" id="hoje" type="button">Hoje</button>
+      </div>
+
+      <div id="prox"></div>
+      <div class="strip" id="strip"></div>
+      <button class="btn ghost full" id="btnLembretes" type="button" hidden>Adicionar lembretes do dia ao calendário</button>
+      <div id="lista"><p class="loading">Carregando…</p></div>
+    </section>
+
+    <section id="viewReceb" hidden>
+      <div id="receb"><p class="loading">Carregando…</p></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <form class="sheet" id="form" method="dialog" novalidate>
+    <h2 id="dlgTitle">Nova entrega</h2>
+    <label for="f_cliente">Cliente</label>
+    <input id="f_cliente" type="text" autocomplete="off">
+    <label for="f_telefone">Telefone do cliente</label>
+    <input id="f_telefone" type="tel" inputmode="tel" autocomplete="off" placeholder="(19) 99999-9999">
+    <label for="f_produto">Produto a entregar</label>
+    <input id="f_produto" type="text" autocomplete="off" placeholder="Ex.: buquê de rosas vermelhas">
+    <label for="f_rua">Rua</label>
+    <input id="f_rua" type="text" autocomplete="off">
+    <div class="row">
+      <div>
+        <label for="f_bairro">Bairro</label>
+        <input id="f_bairro" type="text" autocomplete="off">
+      </div>
+      <div>
+        <label for="f_numero">Número</label>
+        <input id="f_numero" type="text" autocomplete="off">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="f_cidade">Cidade</label>
+        <input id="f_cidade" type="text" autocomplete="off">
+      </div>
+      <div>
+        <label for="f_frete">Frete (R$)</label>
+        <input id="f_frete" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+      </div>
+    </div>
+    <p id="hint" class="hint" hidden></p>
+    <p id="hint2" class="hint warn" hidden></p>
+    <label class="check" id="flagWrap" hidden>
+      <input type="checkbox" id="f_flag">
+      <span>Este horário não tem vagas suficientes. Encaixar porque é no mesmo itinerário.</span>
+    </label>
+    <p id="formErr" class="err" hidden></p>
+    <div class="actions">
+      <button class="btn ghost" type="button" id="cancelar">Cancelar</button>
+      <button class="btn" type="submit" id="salvar">Salvar entrega</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+  /* ---- Conexão com o seu banco (Supabase) ---- */
+  const SUPABASE_URL = "https://ofwcntzsaoxwpliycffi.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_QIHzhLdW4MJxVrN7XB5XTQ_pOuYJ_hq";
+
+  /* ---- Regras da agenda ---- */
+  const HORA_INICIO = 8;
+  const HORA_FIM = 18;
+  const LIMITE = 2;                  // vagas por bloco de 30 min
+  const CIDADE_BASE = "Hortolândia"; // fora dela, a entrega ocupa as 2 vagas
+  const AVISO_MIN = 60;              // lembrete no calendário, minutos antes
+
+  /* ---- Logo ---- */
+  const LOGO = "data:image/jpeg;base64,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";
+  document.documentElement.style.setProperty("--logo", 'url("' + LOGO + '")');
+  ["icon", "apple-touch-icon"].forEach((rel) => {
+    const l = document.createElement("link");
+    l.rel = rel;
+    l.href = LOGO;
+    document.head.appendChild(l);
+  });
+
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const $ = (id) => document.getElementById(id);
+  const state = { date: hojeISO(), items: [], editing: null, slot: null, logged: false, isOwner: true, view: "agenda" };
+
+  const SLOTS = [];
+  for (let m = HORA_INICIO * 60; m < HORA_FIM * 60; m += 30) {
+    SLOTS.push(String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"));
+  }
+
+  /* ---- Utilidades ---- */
+  function fmtISO(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function hojeISO() { return fmtISO(new Date()); }
+  function somaDias(iso, n) {
+    const d = new Date(iso + "T12:00:00");
+    d.setDate(d.getDate() + n);
+    return fmtISO(d);
+  }
+  function inicioSemana(iso) {
+    const d = new Date(iso + "T12:00:00");
+    d.setDate(d.getDate() - d.getDay());
+    return fmtISO(d);
+  }
+  function ddmm(iso) {
+    return new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  }
+  function esc(s) {
+    const d = document.createElement("div");
+    d.textContent = s == null ? "" : String(s);
+    return d.innerHTML;
+  }
+  function normTxt(s) {
+    return (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+  }
+  function normRua(s) {
+    return (s || "")
+      .toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/\./g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^(rua|r|avenida|av|travessa|tv|alameda|al|estrada|est)\s+/, "");
+  }
+  function brl(v) {
+    return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  }
+  function horaLocal(iso) {
+    return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  }
+  function peso(cidade) {
+    return normTxt(cidade || CIDADE_BASE) === normTxt(CIDADE_BASE) ? 1 : 2;
+  }
+  function usado(lista) {
+    return lista.reduce((s, i) => s + peso(i.cidade), 0);
+  }
+  function lerFrete(txt) {
+    let t = String(txt || "").trim().replace(/[R$\s]/g, "");
+    if (t === "") return null;
+    if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+    const v = Number(t);
+    return isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : NaN;
+  }
+  function digitos(s) { return String(s || "").replace(/\D/g, ""); }
+  function numeroBR(t) {
+    const d = digitos(t);
+    if (!d) return "";
+    return d.length <= 11 ? "55" + d : d;
+  }
+  let toastTimer;
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 3600);
+  }
+
+  /* ---- Entrada e saída ---- */
+  async function iniciar() {
+    const { data } = await db.auth.getSession();
+    data.session ? mostrarApp() : mostrarLogin();
+    db.auth.onAuthStateChange((_evento, sessao) => {
+      if (sessao && !state.logged) setTimeout(mostrarApp, 0);
+      if (!sessao && state.logged) mostrarLogin();
+    });
+  }
+  function mostrarLogin() {
+    state.logged = false;
+    $("app").hidden = true;
+    $("login").hidden = false;
+  }
+  async function mostrarApp() {
+    state.logged = true;
+    $("login").hidden = true;
+    $("app").hidden = false;
+    const { data, error } = await db.rpc("sou_dono");
+    state.isOwner = error ? true : data === true;
+    $("papel").textContent = state.isOwner ? "Agenda de entregas" : "Entregador";
+    $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
+    setView("agenda");
+    carregarDia();
+  }
+
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = $("loginErr");
+    err.hidden = true;
+    const email = $("email").value.trim().toLowerCase();
+    const senha = $("senha").value;
+    if (!email || !senha) {
+      err.textContent = "Preencha o e-mail e a senha.";
+      err.hidden = false;
+      return;
+    }
+    $("loginBtn").disabled = true;
+    const { error } = await db.auth.signInWithPassword({ email, password: senha });
+    $("loginBtn").disabled = false;
+    if (error) {
+      const m = (error.message || "").toLowerCase();
+      if (m.includes("invalid login")) err.textContent = "E-mail ou senha incorretos. Toque em Mostrar senha e confira.";
+      else if (m.includes("not confirmed")) err.textContent = "Este usuário ainda não foi confirmado no Supabase.";
+      else err.textContent = "Não consegui entrar: " + error.message;
+      err.hidden = false;
+    }
+  });
+  $("sair").addEventListener("click", () => db.auth.signOut());
+  $("verSenha").addEventListener("change", (e) => {
+    $("senha").type = e.target.checked ? "text" : "password";
+  });
+
+  /* ---- Abas ---- */
+  function setView(v) {
+    state.view = v;
+    $("viewAgenda").hidden = v !== "agenda";
+    $("viewReceb").hidden = v !== "receb";
+    $("tabAgenda").setAttribute("aria-current", v === "agenda" ? "page" : "false");
+    $("tabReceb").setAttribute("aria-current", v === "receb" ? "page" : "false");
+    if (v === "receb") carregarReceb();
+  }
+  $("tabAgenda").addEventListener("click", () => { setView("agenda"); carregarDia(); });
+  $("tabReceb").addEventListener("click", () => setView("receb"));
+
+  /* ---- Agenda: dados ---- */
+  async function carregarDia() {
+    $("lista").innerHTML = '<p class="loading">Carregando…</p>';
+    const { data, error } = await db
+      .from("entregas")
+      .select("*")
+      .eq("data", state.date)
+      .order("horario", { ascending: true })
+      .order("criado_em", { ascending: true });
+    if (error) {
+      $("lista").innerHTML = '<p class="empty">Não consegui carregar as entregas. Confira a internet e toque em Hoje para tentar de novo.</p>';
+      return;
+    }
+    state.items = data.map((x) => ({ ...x, horario: String(x.horario).slice(0, 5) }));
+    desenhar();
+  }
+
+  async function marcar(id, valor) {
+    const { error } = await db.rpc("marcar_entregue", { p_id: id, p_valor: valor });
+    if (error) return toast("Não consegui atualizar. Tente de novo.");
+    toast(valor ? "Entrega marcada como feita." : "Entrega voltou para pendente.");
+    carregarDia();
+  }
+
+  function linkMapa(it) {
+    const q = it.rua + ", " + it.numero + " - " + it.bairro + ", " + (it.cidade || CIDADE_BASE);
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
+  }
+  function linkZap(it) {
+    const n = numeroBR(it.telefone);
+    if (!n) return "";
+    const msg = "Olá! Sou da entrega da Flor de Maria e estou a caminho com o seu pedido.";
+    return "https://wa.me/" + n + "?text=" + encodeURIComponent(msg);
+  }
+
+  /* ---- Lembretes no calendário (arquivo .ics com aviso 1 hora antes) ---- */
+  function gerarIcs(itens) {
+    const p2 = (n) => String(n).padStart(2, "0");
+    const agora = new Date();
+    const stamp = agora.getUTCFullYear() + p2(agora.getUTCMonth() + 1) + p2(agora.getUTCDate()) + "T" +
+      p2(agora.getUTCHours()) + p2(agora.getUTCMinutes()) + p2(agora.getUTCSeconds()) + "Z";
+    const t = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+    const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Flor de Maria//Entregas//PT", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+    itens.forEach((it) => {
+      const dia = String(it.data).replace(/-/g, "");
+      const hh = Number(it.horario.slice(0, 2)), mm = Number(it.horario.slice(3, 5));
+      const fimMin = hh * 60 + mm + 30;
+      L.push(
+        "BEGIN:VEVENT",
+        "UID:" + it.id + "@flordemaria",
+        "DTSTAMP:" + stamp,
+        "DTSTART:" + dia + "T" + p2(hh) + p2(mm) + "00",
+        "DTEND:" + dia + "T" + p2(Math.floor(fimMin / 60)) + p2(fimMin % 60) + "00",
+        "SUMMARY:" + t("Entrega: " + (it.produto || "pedido") + " (" + it.cliente + ")"),
+        "LOCATION:" + t(it.rua + ", " + it.numero + " - " + it.bairro + ", " + (it.cidade || CIDADE_BASE)),
+        "DESCRIPTION:" + t("Cliente: " + it.cliente + "\nContato: " + (it.telefone || "") + "\nProduto: " + (it.produto || "")),
+        "BEGIN:VALARM",
+        "ACTION:DISPLAY",
+        "DESCRIPTION:Entrega em 1 hora",
+        "TRIGGER:-PT" + AVISO_MIN + "M",
+        "END:VALARM",
+        "END:VEVENT"
+      );
+    });
+    L.push("END:VCALENDAR");
+    return L.join("\r\n");
+  }
+  function baixarIcs(itens, nome) {
+    const blob = new Blob([gerarIcs(itens)], { type: "text/calendar;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    toast("Arquivo baixado. Abra para adicionar ao calendário.");
+  }
+  $("btnLembretes").addEventListener("click", () => {
+    const pend = state.items.filter((i) => !i.entregue);
+    if (pend.length) baixarIcs(pend, "entregas-" + state.date + ".ics");
+  });
+
+  /* ---- Próxima entrega (card no topo, só no dia de hoje) ---- */
+  function desenharProx() {
+    const el = $("prox");
+    if (state.date !== hojeISO()) { el.innerHTML = ""; return; }
+    const ag = new Date();
+    const min = ag.getHours() * 60 + ag.getMinutes();
+    const pend = state.items
+      .filter((i) => !i.entregue)
+      .map((i) => ({ it: i, m: Number(i.horario.slice(0, 2)) * 60 + Number(i.horario.slice(3, 5)) }))
+      .filter((x) => x.m >= min - 30)
+      .sort((a, b) => a.m - b.m);
+    if (!pend.length) { el.innerHTML = ""; return; }
+    const { it, m } = pend[0];
+    const falta = m - min;
+    const urgente = falta <= AVISO_MIN;
+    let quando;
+    if (falta > 60) quando = "daqui a " + Math.floor(falta / 60) + " h" + (falta % 60 ? " " + (falta % 60) + " min" : "");
+    else if (falta > 0) quando = "daqui a " + falta + " min";
+    else quando = "agora";
+    el.innerHTML =
+      '<div class="prox' + (urgente ? " urgente" : "") + '"><small>' +
+      (urgente ? "Menos de 1 hora para a próxima entrega" : "Próxima entrega") + "</small>" +
+      "<b>" + it.horario + ", " + quando + "</b>" +
+      "<span>" + esc(it.produto || "Pedido") + " para " + esc(it.cliente) + ". " +
+      esc(it.rua) + ", " + esc(it.numero) + " - " + esc(it.bairro) + "</span></div>";
+  }
+  setInterval(() => { if (state.logged && state.view === "agenda") desenharProx(); }, 30000);
+
+  /* ---- Agenda: desenho ---- */
+  function desenhar() {
+    const d = new Date(state.date + "T12:00:00");
+    $("wd").textContent = d.toLocaleDateString("pt-BR", { weekday: "long" });
+    $("dm").textContent = d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+    $("dateInput").value = state.date;
+
+    const dono = state.isOwner;
+    let total = 0, feitas = 0, vagas = 0, lotados = 0, html = "";
+
+    SLOTS.forEach((h) => {
+      const lista = state.items.filter((i) => i.horario === h);
+      const n = lista.length;
+      const uso = usado(lista);
+      const feitasBloco = lista.filter((i) => i.entregue).length;
+      total += n;
+      feitas += feitasBloco;
+      vagas += Math.max(0, LIMITE - uso);
+      if (uso >= LIMITE) lotados++;
+
+      if (!dono && n === 0) return;
+
+      let cls, status, dots = "";
+      if (dono) {
+        cls = uso === 0 ? "free" : uso < LIMITE ? "one" : "full";
+        if (uso === 0) status = "2 vagas livres";
+        else if (uso === 1) status = "1 vaga livre";
+        else if (uso === LIMITE) status = "Lotado";
+        else status = "Lotado, com encaixe";
+        for (let i = 0; i < Math.max(LIMITE, uso); i++) {
+          dots += '<span class="dot' + (i >= LIMITE ? " extra" : "") + (i < uso ? " on" : "") + '"></span>';
+        }
+      } else {
+        cls = feitasBloco === n ? "free" : "one";
+        status = n + (n === 1 ? " entrega" : " entregas") + ", " + feitasBloco + (feitasBloco === 1 ? " feita" : " feitas");
+      }
+
+      let itens = "";
+      lista.forEach((it) => {
+        const fora = peso(it.cidade) === 2;
+        const tel = digitos(it.telefone);
+        const zap = linkZap(it);
+        itens +=
+          '<div class="item' + (it.entregue ? " done" : "") + '">' +
+          '<div class="who">' + esc(it.cliente) + "</div>" +
+          (it.produto ? '<div class="prod">' + esc(it.produto) + "</div>" : "") +
+          '<div class="where">' + esc(it.rua) + ", " + esc(it.numero) + " - " + esc(it.bairro) + ", " + esc(it.cidade || CIDADE_BASE) + "</div>" +
+          (it.telefone ? '<div class="where">Contato: ' + esc(it.telefone) + "</div>" : "") +
+          '<div class="frete">Frete ' + brl(it.frete) + "</div>" +
+          (it.entregue ? '<span class="tag done">Entregue às ' + horaLocal(it.entregue_em) + "</span>" : "") +
+          (fora ? '<span class="tag warn">Fora de ' + esc(CIDADE_BASE) + ", ocupa 2 vagas</span>" : "") +
+          (it.mesmo_itinerario ? '<span class="tag">Encaixe no itinerário</span>' : "") +
+          '<div class="acts grid">' +
+          '<a class="pill" href="' + linkMapa(it) + '" target="_blank" rel="noopener">Mapa</a>' +
+          (tel ? '<a class="pill" href="tel:+' + numeroBR(it.telefone) + '">Ligar</a>' : "") +
+          (zap ? '<a class="pill" href="' + zap + '" target="_blank" rel="noopener">WhatsApp</a>' : "") +
+          (it.entregue ? "" : '<button class="pill" type="button" data-act="ics" data-id="' + it.id + '">Lembrete</button>') +
+          "</div>" +
+          '<div class="acts">' +
+          '<button class="pill ok' + (it.entregue ? " undo" : "") + '" data-act="done" data-id="' + it.id + '" data-val="' + (it.entregue ? "0" : "1") + '">' +
+          (it.entregue ? "Desfazer" : "Marcar entregue") + "</button>" +
+          (dono
+            ? '<button class="icon" data-act="edit" data-id="' + it.id + '" aria-label="Editar entrega de ' + esc(it.cliente) + '">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>' +
+              '<button class="icon" data-act="del" data-id="' + it.id + '" aria-label="Remover entrega de ' + esc(it.cliente) + '">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg></button>'
+            : "") +
+          "</div></div>";
+      });
+
+      html +=
+        '<div class="slot"><div class="time">' + h + "</div>" +
+        '<div class="card ' + cls + '"><div class="head">' +
+        (dono ? '<div class="dots" aria-hidden="true">' + dots + "</div>" : "") +
+        '<div class="status">' + status + "</div>" +
+        (dono
+          ? '<button class="add" data-act="add" data-slot="' + h + '" aria-label="' + (uso >= LIMITE ? "Encaixar" : "Adicionar") + " entrega às " + h + '">' + (uso >= LIMITE ? "Encaixar" : "Adicionar") + "</button>"
+          : "") +
+        "</div>" +
+        (itens ? '<div class="items">' + itens + "</div>" : "") +
+        "</div></div>";
+    });
+
+    if (!dono && total === 0) html = '<p class="empty">Nenhuma entrega neste dia.</p>';
+    $("lista").innerHTML = html;
+
+    $("strip").innerHTML = dono
+      ? "<div><b>" + total + "</b><span>Entregas, " + feitas + " feitas</span></div>" +
+        "<div><b>" + vagas + "</b><span>Vagas livres</span></div>" +
+        "<div><b>" + lotados + "</b><span>Horários lotados</span></div>"
+      : "<div><b>" + total + "</b><span>Entregas</span></div>" +
+        "<div><b>" + feitas + "</b><span>Entregues</span></div>" +
+        "<div><b>" + (total - feitas) + "</b><span>Faltam</span></div>";
+
+    $("btnLembretes").hidden = total - feitas === 0;
+    desenharProx();
+  }
+
+  /* ---- Recebíveis por semana (fecha sábado, paga na quarta seguinte) ---- */
+  async function carregarReceb() {
+    const box = $("receb");
+    box.innerHTML = '<p class="loading">Carregando…</p>';
+    const hoje = hojeISO();
+    const iniAtual = inicioSemana(hoje);
+    const ini = somaDias(iniAtual, -49);
+    const fim = somaDias(iniAtual, 6);
+    const { data, error } = await db
+      .from("entregas")
+      .select("id,data,horario,cliente,bairro,cidade,frete,entregue,entregue_em")
+      .gte("data", ini)
+      .lte("data", fim)
+      .order("data", { ascending: false })
+      .order("horario", { ascending: false });
+    if (error) {
+      box.innerHTML = '<p class="empty">Não consegui carregar. Confira a internet e abra a aba de novo.</p>';
+      return;
+    }
+
+    const semanas = {};
+    data.forEach((x) => {
+      const k = inicioSemana(x.data);
+      (semanas[k] = semanas[k] || []).push(x);
+    });
+    const chaves = Object.keys(semanas).sort().reverse();
+    if (!chaves.length) {
+      box.innerHTML = '<p class="empty">Ainda não há entregas nas últimas semanas.</p>';
+      return;
+    }
+
+    const soma = (l) => l.reduce((s, x) => s + Number(x.frete || 0), 0);
+    const rotuloProx = state.isOwner ? "Próximo pagamento" : "Próximo recebimento";
+    let proxo = null;
+    chaves.forEach((k) => {
+      const sab = somaDias(k, 6), pag = somaDias(k, 10);
+      if (hoje > sab && pag >= hoje) {
+        const v = soma(semanas[k].filter((x) => x.entregue));
+        if (v > 0) proxo = { pag, v };
+      }
+    });
+
+    let html = proxo
+      ? '<div class="next"><small>' + rotuloProx + ", quarta " + ddmm(proxo.pag) + "</small><b>" + brl(proxo.v) + "</b></div>"
+      : '<div class="next"><small>' + rotuloProx + "</small><b>Nada pendente</b></div>";
+
+    chaves.forEach((k, idx) => {
+      const sab = somaDias(k, 6), pag = somaDias(k, 10);
+      const lista = semanas[k];
+      const feitas = lista.filter((x) => x.entregue);
+      const pend = lista.filter((x) => !x.entregue);
+      const aberta = hoje <= sab;
+
+      let linhas = "";
+      lista.forEach((x) => {
+        linhas +=
+          '<div class="rrow"><div><div class="who">' + esc(x.cliente) + "</div>" +
+          '<div class="sub">' + ddmm(x.data) + ", " + String(x.horario).slice(0, 5) + ", " + esc(x.bairro) + "</div></div>" +
+          '<div class="rv"><b>' + brl(x.frete) + "</b>" +
+          (x.entregue ? '<span class="st ok">Entregue</span>' : '<span class="st pen">Pendente</span>') +
+          "</div></div>";
+      });
+
+      html +=
+        '<details class="wk"' + (idx === 0 ? " open" : "") + "><summary><span>Semana de " + ddmm(k) + " a " + ddmm(sab) +
+        "<small>" + (aberta ? "Aberta, fecha sábado " : "Fechada em sábado ") + ddmm(sab) + ", pagamento quarta " + ddmm(pag) + "</small></span>" +
+        "<b>" + brl(soma(feitas)) + "</b></summary>" +
+        '<div class="wkb">' +
+        (pend.length ? '<div class="wkpend">A confirmar: ' + brl(soma(pend)) + " em " + pend.length + (pend.length === 1 ? " entrega" : " entregas") + " ainda sem check</div>" : "") +
+        linhas + "</div></details>";
+    });
+
+    box.innerHTML = html;
+  }
+
+  /* ---- Navegação entre dias ---- */
+  function irPara(iso) {
+    if (!iso) return;
+    state.date = iso;
+    carregarDia();
+  }
+  $("prev").addEventListener("click", () => irPara(somaDias(state.date, -1)));
+  $("next").addEventListener("click", () => irPara(somaDias(state.date, 1)));
+  $("hoje").addEventListener("click", () => irPara(hojeISO()));
+  $("dateInput").addEventListener("change", (e) => irPara(e.target.value));
+
+  /* ---- Cliques na lista ---- */
+  $("lista").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === "add") abrirForm(b.dataset.slot, null);
+    if (act === "done") marcar(b.dataset.id, b.dataset.val === "1");
+    if (act === "ics") {
+      const it = state.items.find((i) => i.id === b.dataset.id);
+      if (it) baixarIcs([it], "entrega-" + it.data + "-" + it.horario.replace(":", "") + ".ics");
+    }
+    if (act === "edit") {
+      const it = state.items.find((i) => i.id === b.dataset.id);
+      if (it) abrirForm(it.horario, it);
+    }
+    if (act === "del") {
+      const it = state.items.find((i) => i.id === b.dataset.id);
+      if (!it) return;
+      if (!confirm("Remover a entrega de " + it.cliente + "?")) return;
+      const { error } = await db.from("entregas").delete().eq("id", it.id);
+      if (error) return toast("Não consegui remover. Tente de novo.");
+      toast("Entrega removida.");
+      carregarDia();
+    }
+  });
+
+  /* ---- Cadastro e edição (só o dono) ---- */
+  const dlg = $("dlg");
+
+  function outrosDoBloco() {
+    return state.items.filter((i) => i.horario === state.slot && (!state.editing || i.id !== state.editing.id));
+  }
+
+  function abrirForm(slot, item) {
+    state.slot = slot;
+    state.editing = item;
+    $("dlgTitle").textContent = (item ? "Editar entrega" : "Nova entrega") + " às " + slot;
+    $("salvar").textContent = item ? "Salvar alterações" : "Salvar entrega";
+    $("f_cliente").value = item ? item.cliente : "";
+    $("f_telefone").value = item ? (item.telefone || "") : "";
+    $("f_produto").value = item ? (item.produto || "") : "";
+    $("f_rua").value = item ? item.rua : "";
+    $("f_numero").value = item ? item.numero : "";
+    $("f_bairro").value = item ? item.bairro : "";
+    $("f_cidade").value = item ? (item.cidade || CIDADE_BASE) : CIDADE_BASE;
+    $("f_frete").value = item ? Number(item.frete || 0).toFixed(2).replace(".", ",") : "";
+    $("f_flag").checked = false;
+    $("formErr").hidden = true;
+    atualizarForm();
+    dlg.showModal();
+    $("f_cliente").focus();
+  }
+
+  function atualizarForm() {
+    const outros = outrosDoBloco();
+    const p = peso($("f_cidade").value);
+    const precisaFlag = !state.editing && usado(outros) + p > LIMITE;
+    $("flagWrap").hidden = !precisaFlag;
+    if (!precisaFlag) $("f_flag").checked = false;
+
+    const hint = $("hint");
+    const rua = normRua($("f_rua").value);
+    const bairro = normTxt($("f_bairro").value);
+    hint.hidden = true;
+    if (outros.length && (rua || bairro)) {
+      const mesmaRua = rua && outros.find((o) => normRua(o.rua) === rua);
+      const mesmoBairro = bairro && outros.find((o) => normTxt(o.bairro) === bairro);
+      if (mesmaRua) {
+        hint.className = "hint ok";
+        hint.textContent = "Mesma rua da entrega de " + mesmaRua.cliente + ". Dá para encaixar.";
+        hint.hidden = false;
+        if (precisaFlag) $("f_flag").checked = true;
+      } else if (mesmoBairro) {
+        hint.className = "hint ok";
+        hint.textContent = "Mesmo bairro da entrega de " + mesmoBairro.cliente + ".";
+        hint.hidden = false;
+      } else if (rua) {
+        hint.className = "hint warn";
+        hint.textContent = "Rua diferente das entregas deste horário.";
+        hint.hidden = false;
+      }
+    }
+
+    const h2 = $("hint2");
+    if (p === 2) {
+      h2.textContent = precisaFlag
+        ? "Fora de " + CIDADE_BASE + " ocupa as 2 vagas, e este horário já tem entrega. Só dá para encaixar se for no mesmo itinerário."
+        : "Fora de " + CIDADE_BASE + ": esta entrega ocupa as 2 vagas do horário.";
+      h2.hidden = false;
+    } else {
+      h2.hidden = true;
+    }
+  }
+  ["f_rua", "f_bairro", "f_cidade"].forEach((id) => $(id).addEventListener("input", atualizarForm));
+
+  $("cancelar").addEventListener("click", () => dlg.close());
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = $("formErr");
+    err.hidden = true;
+    const cliente = $("f_cliente").value.trim();
+    const telefone = $("f_telefone").value.trim();
+    const produto = $("f_produto").value.trim();
+    const rua = $("f_rua").value.trim();
+    const numero = $("f_numero").value.trim();
+    const bairro = $("f_bairro").value.trim();
+    const cidade = $("f_cidade").value.trim();
+    const frete = lerFrete($("f_frete").value);
+
+    const falha = (msg) => { err.textContent = msg; err.hidden = false; };
+
+    if (!cliente || !produto || !rua || !numero || !bairro || !cidade) return falha("Preencha cliente, produto, rua, número, bairro e cidade.");
+    if (digitos(telefone).length < 10) return falha("Informe o telefone do cliente com DDD.");
+    if (frete === null) return falha("Informe o valor do frete. Se não houver, coloque 0.");
+    if (Number.isNaN(frete)) return falha("Valor do frete inválido. Use só números, por exemplo 12,50.");
+    if (!$("flagWrap").hidden && !$("f_flag").checked) return falha("Este horário não tem vagas suficientes. Marque que é no mesmo itinerário para encaixar.");
+
+    $("salvar").disabled = true;
+    const campos = { cliente, telefone, produto, rua, numero, bairro, cidade, frete };
+    let res;
+    if (state.editing) {
+      res = await db.from("entregas").update(campos).eq("id", state.editing.id);
+    } else {
+      res = await db.from("entregas").insert({
+        ...campos,
+        mesmo_itinerario: !$("flagWrap").hidden && $("f_flag").checked,
+        data: state.date,
+        horario: state.slot
+      });
+    }
+    $("salvar").disabled = false;
+
+    if (res.error) return falha("Não consegui salvar. Confira a internet e tente de novo.");
+    dlg.close();
+    toast("Entrega salva.");
+    carregarDia();
+  });
+
+  iniciar();
+</script>
+</body>
+</html>
