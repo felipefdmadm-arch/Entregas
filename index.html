@@ -8,6 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
   :root{
@@ -246,6 +248,26 @@
   .tag.go{background:var(--brand-soft);color:var(--brand)}
   .where.compl{color:var(--ink);background:var(--gold-soft);border-radius:8px;padding:4px 8px;margin-top:4px}
   .btn.saida{min-height:44px}
+
+  /* Aviso de fechamento da agenda */
+  .corte{background:var(--gold-soft);border:1px solid var(--gold-line);border-radius:var(--radius);padding:10px 14px;margin:0 0 14px;font-size:14px;color:var(--gold-ink)}
+  .tabs button{font-size:15px;padding:10px 4px}
+
+  /* Mapa */
+  #mapa{height:min(62vh,520px);min-height:340px;border-radius:var(--radius);border:1px solid var(--line);background:#e9e4e0;z-index:0}
+  .pinwrap{background:none;border:0}
+  .pin{width:46px;height:46px;border-radius:50%;border:4px solid var(--ring);background-color:var(--brand-dark);background-image:var(--logo);background-size:cover;background-position:center;box-shadow:0 0 0 2px #fff,0 3px 8px rgba(0,0,0,.4)}
+  .pin.ok,.legenda i.ok{--ring:#2E9E5B}
+  .pin.aberto,.legenda i.aberto{--ring:#E8B923}
+  .pin.atraso,.legenda i.atraso{--ring:#E5322D}
+  .legenda{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0;font-size:14px;color:var(--ink-2)}
+  .legenda span{display:inline-flex;align-items:center;gap:6px}
+  .legenda i{width:18px;height:18px;border-radius:50%;border:4px solid var(--ring);background:#fff;display:inline-block}
+  .pp{font-size:14px;line-height:1.45;font-family:"Bricolage Grotesque",system-ui,sans-serif}
+  .pp b{font-size:15px}
+  .pp a{color:var(--brand);font-weight:500}
+  .pp .aprox{color:var(--ink-2);font-size:13px}
+  .mapsem{font-size:14px;color:var(--ink-2);margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -281,6 +303,7 @@
   <main class="wrap">
     <nav class="tabs" aria-label="Seções">
       <button type="button" id="tabAgenda" aria-current="page">Agenda</button>
+      <button type="button" id="tabMapa" aria-current="false">Mapa</button>
       <button type="button" id="tabReceb" aria-current="false">Recebíveis</button>
       <button type="button" id="tabPainel" aria-current="false" hidden>Painel</button>
     </nav>
@@ -305,9 +328,35 @@
       </div>
 
       <div id="prox"></div>
+      <div id="corte"></div>
       <div class="strip" id="strip"></div>
       <button class="btn ghost full" id="btnLembretes" type="button" hidden>Adicionar lembretes do dia ao calendário</button>
       <div id="lista"><p class="loading">Carregando…</p></div>
+    </section>
+
+    <section id="viewMapa" hidden>
+      <div class="datebar">
+        <button class="nav" id="mapPrev" type="button" aria-label="Dia anterior">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="center">
+          <div class="wd" id="mapWd"></div>
+          <div class="dm" id="mapDm"></div>
+        </div>
+        <button class="nav" id="mapNext" type="button" aria-label="Próximo dia">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+      <div class="chips" role="group" aria-label="Filtro do mapa">
+        <button type="button" class="chip" data-mapf="todas" aria-pressed="true">Todas</button>
+        <button type="button" class="chip" data-mapf="pend" aria-pressed="false">Pendentes</button>
+        <button type="button" class="chip" id="mapHoje">Hoje</button>
+      </div>
+      <p class="pnote" id="mapStatus"></p>
+      <div id="mapa" role="application" aria-label="Mapa das entregas"></div>
+      <div class="legenda" id="mapLegenda"></div>
+      <div id="mapSem"></div>
+      <p class="pnote">As posições são aproximadas e calculadas a partir do endereço. Toque em um ponto para ver os detalhes.</p>
     </section>
 
     <section id="viewReceb" hidden>
@@ -394,6 +443,8 @@
   const CIDADE_BASE = "Hortolândia"; // fora dela, a entrega ocupa as 2 vagas
   const TOLERANCIA_MIN = 30;         // no horário = check até 30 min depois do horário (fim do bloco)
   const TEMPO_MAX_MIN = 240;         // tempos de entrega acima disso são tratados como esquecimento de marcar
+  const MONTAGEM_MIN = 60;           // tempo de montagem: novos pedidos só entram em horários a partir de agora + 60 min
+  const MAPA_CENTRO = [-22.8583, -47.2208]; // centro de Hortolândia
   const AVISO_MIN = 60;              // lembrete no calendário, minutos antes
 
   /* ---- Logo ---- */
@@ -409,7 +460,7 @@
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   const $ = (id) => document.getElementById(id);
-  const state = { date: hojeISO(), items: [], editing: null, slot: null, logged: false, isOwner: true, view: "agenda", userId: null, perfis: {} };
+  const state = { date: hojeISO(), items: [], editing: null, slot: null, logged: false, isOwner: true, view: "agenda", userId: null, perfis: {}, mapFiltro: "todas", mapMoveu: false, mapSig: "", mapChave: "", corteKey: "" };
 
   const SLOTS = [];
   for (let m = HORA_INICIO * 60; m < HORA_FIM * 60; m += 30) {
@@ -548,15 +599,19 @@
     $("viewAgenda").hidden = v !== "agenda";
     $("viewReceb").hidden = v !== "receb";
     $("viewPainel").hidden = v !== "painel";
+    $("viewMapa").hidden = v !== "mapa";
     $("tabAgenda").setAttribute("aria-current", v === "agenda" ? "page" : "false");
     $("tabReceb").setAttribute("aria-current", v === "receb" ? "page" : "false");
     $("tabPainel").setAttribute("aria-current", v === "painel" ? "page" : "false");
+    $("tabMapa").setAttribute("aria-current", v === "mapa" ? "page" : "false");
+    if (v === "mapa") { state.mapSig = ""; state.mapMoveu = false; $("mapStatus").textContent = "Carregando…"; carregarDia(); }
     if (v === "receb") carregarReceb();
     if (v === "painel") carregarPainel();
   }
   $("tabAgenda").addEventListener("click", () => { setView("agenda"); carregarDia(); });
   $("tabReceb").addEventListener("click", () => setView("receb"));
   $("tabPainel").addEventListener("click", () => setView("painel"));
+  $("tabMapa").addEventListener("click", () => setView("mapa"));
 
   /* ---- Agenda: dados ---- */
   async function carregarDia() {
@@ -730,7 +785,33 @@
       "<span>" + esc(it.produto || "Pedido") + " para " + esc(it.cliente) + ". " +
       esc(it.rua) + ", " + esc(it.numero) + " - " + esc(it.bairro) + "</span></div>";
   }
-  setInterval(() => { if (state.logged && state.view === "agenda") desenharProx(); }, 30000);
+  /* ---- Fechamento: tempo de montagem ---- */
+  function corteMs() {
+    const n = new Date();
+    n.setSeconds(0, 0);
+    return n.getTime() + MONTAGEM_MIN * 60000;
+  }
+  function slotAberto(iso, h) {
+    return new Date(iso + "T" + h + ":00").getTime() >= corteMs();
+  }
+  function chaveCorte() {
+    return state.date + "|" + SLOTS.filter((h) => slotAberto(state.date, h)).length;
+  }
+  function textoCorte() {
+    if (state.date < hojeISO()) return "";
+    const livres = SLOTS.filter((h) => slotAberto(state.date, h));
+    if (!livres.length) return state.date === hojeISO() ? "Não há mais horários para novos pedidos hoje." : "";
+    if (livres[0] === SLOTS[0]) return "";
+    return "Novos pedidos a partir das " + livres[0] + " (" + dur(MONTAGEM_MIN) + " de montagem).";
+  }
+  setInterval(() => {
+    if (!state.logged) return;
+    if (state.view === "agenda") {
+      if (state.isOwner && chaveCorte() !== state.corteKey) desenhar();
+      else desenharProx();
+    }
+    if (state.view === "mapa") desenharMapa();
+  }, 30000);
 
   /* ---- Agenda: desenho ---- */
   function desenhar() {
@@ -747,12 +828,13 @@
       const n = lista.length;
       const uso = usado(lista);
       const feitasBloco = lista.filter((i) => i.entregue).length;
+      const aberto = slotAberto(state.date, h);
       total += n;
       feitas += feitasBloco;
-      vagas += Math.max(0, LIMITE - uso);
+      if (aberto) vagas += Math.max(0, LIMITE - uso);
       if (uso >= LIMITE) lotados++;
 
-      if (!dono && n === 0) return;
+      if (n === 0 && (!dono || !aberto)) return;
 
       let cls, status, dots = "";
       if (dono) {
@@ -768,6 +850,8 @@
         cls = feitasBloco === n ? "free" : "one";
         status = n + (n === 1 ? " entrega" : " entregas") + ", " + feitasBloco + (feitasBloco === 1 ? " feita" : " feitas");
       }
+
+      if (dono && !aberto) status = "Fechado para novos pedidos";
 
       let itens = "";
       const semSaida = lista.filter((i) => !i.entregue && !i.saiu_em);
@@ -827,7 +911,7 @@
         '<div class="card ' + cls + '"><div class="head">' +
         (dono ? '<div class="dots" aria-hidden="true">' + dots + "</div>" : "") +
         '<div class="status">' + status + "</div>" +
-        (dono
+        (dono && aberto
           ? '<button class="add" data-act="add" data-slot="' + h + '" aria-label="' + (uso >= LIMITE ? "Encaixar" : "Adicionar") + " entrega às " + h + '">' + (uso >= LIMITE ? "Encaixar" : "Adicionar") + "</button>"
           : "") +
         "</div>" +
@@ -835,7 +919,7 @@
         "</div></div>";
     });
 
-    if (!dono && total === 0) html = '<p class="empty">Nenhuma entrega neste dia.</p>';
+    if (!html) html = '<p class="empty">' + (dono && state.date >= hojeISO() ? "Não há horários disponíveis neste dia." : "Nenhuma entrega neste dia.") + "</p>";
     $("lista").innerHTML = html;
 
     $("strip").innerHTML = dono
@@ -847,7 +931,11 @@
         "<div><b>" + (total - feitas) + "</b><span>Faltam</span></div>";
 
     $("btnLembretes").hidden = total - feitas === 0;
+    const tc = dono ? textoCorte() : "";
+    $("corte").innerHTML = tc ? '<div class="corte">' + esc(tc) + "</div>" : "";
+    state.corteKey = chaveCorte();
     desenharProx();
+    if (state.view === "mapa") desenharMapa();
   }
 
   /* ---- Recebíveis por semana (fecha sábado, paga na quarta seguinte) ---- */
@@ -981,6 +1069,220 @@
     await carregarPerfis();
     toast("Nome atualizado.");
     carregarReceb();
+  });
+
+  /* ---- Mapa (Hortolândia) ---- */
+  const LIM_GEO = { lat: [-25.6, -19.5], lng: [-53.5, -44.0] };
+  let mapa = null, camada = null, geoRodando = false, filaGeo = Promise.resolve(), ultimoGeo = 0;
+  const geoTentadas = new Set();
+
+  function chaveGeo(it) {
+    return normTxt([it.rua, it.numero, it.bairro, it.cidade || CIDADE_BASE].join("|"));
+  }
+  const geoMem = {};
+  function geoCacheGet(k) {
+    let v = geoMem[k] || null;
+    if (!v) {
+      try { v = JSON.parse(localStorage.getItem("geo1:" + k)); } catch (e) { v = null; }
+    }
+    if (!v) return null;
+    if (v.nf && Date.now() - v.nf > 86400000) return null;
+    return v;
+  }
+  function geoCacheSet(k, v) {
+    geoMem[k] = v;
+    try { localStorage.setItem("geo1:" + k, JSON.stringify(v)); } catch (e) {}
+  }
+  function nominatim(q) {
+    const run = async () => {
+      const espera = ultimoGeo + 1100 - Date.now();
+      if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+      ultimoGeo = Date.now();
+      const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR&q=" + encodeURIComponent(q));
+      if (!r.ok) throw new Error("nominatim " + r.status);
+      const j = await r.json();
+      if (!j.length) return null;
+      const lat = Number(j[0].lat), lng = Number(j[0].lon);
+      if (!(lat >= LIM_GEO.lat[0] && lat <= LIM_GEO.lat[1] && lng >= LIM_GEO.lng[0] && lng <= LIM_GEO.lng[1])) return null;
+      return { lat, lng };
+    };
+    const p = filaGeo.then(run);
+    filaGeo = p.catch(() => {});
+    return p;
+  }
+  async function geocodificar(end) {
+    const cidade = end.cidade || CIDADE_BASE;
+    const tent = [
+      [end.rua + ", " + end.numero + ", " + end.bairro + ", " + cidade + ", São Paulo, Brasil", 1],
+      [end.rua + ", " + end.bairro + ", " + cidade + ", São Paulo, Brasil", 2],
+      [end.rua + ", " + cidade + ", São Paulo, Brasil", 2],
+      [end.bairro + ", " + cidade + ", São Paulo, Brasil", 3]
+    ];
+    for (const [q, nivel] of tent) {
+      const g = await nominatim(q);
+      if (g) return { lat: g.lat, lng: g.lng, nivel };
+    }
+    return null;
+  }
+  // depois de salvar (só o dono): descobre as coordenadas e guarda na entrega
+  async function localizarEmSegundoPlano(id, end, edicao) {
+    try {
+      if (edicao) {
+        const r0 = await db.from("entregas").update({ lat: null, lng: null, geo_nivel: null }).eq("id", id);
+        if (r0.error) return;
+      }
+      const g = await geocodificar(end);
+      if (g) await db.from("entregas").update({ lat: g.lat, lng: g.lng, geo_nivel: g.nivel }).eq("id", id);
+    } catch (e) {}
+  }
+
+  function coordDe(it) {
+    if (it.lat != null && it.lng != null) return { lat: Number(it.lat), lng: Number(it.lng), nivel: Number(it.geo_nivel) || 1 };
+    const c = geoCacheGet(chaveGeo(it));
+    return c && !c.nf ? c : null;
+  }
+  function limiteDe(it) {
+    const h = String(it.horario).slice(0, 5);
+    return new Date(new Date(it.data + "T" + h + ":00").getTime() + TOLERANCIA_MIN * 60000);
+  }
+  function statusPonto(it) {
+    if (it.entregue) return "ok";
+    return limiteDe(it) < new Date() ? "atraso" : "aberto";
+  }
+  function popupHtml(p) {
+    const it = p.it;
+    let st;
+    if (p.st === "ok") st = "Entregue" + (it.entregue_em ? " às " + horaLocal(it.entregue_em) : "");
+    else if (p.st === "atraso") st = "Atrasada há " + dur((Date.now() - limiteDe(it).getTime()) / 60000 + TOLERANCIA_MIN);
+    else st = "Em aberto";
+    return '<div class="pp"><b>' + esc(it.cliente) + "</b><br>" +
+      (it.produto ? esc(it.produto) + "<br>" : "") +
+      esc(it.rua) + ", " + esc(it.numero) + " - " + esc(it.bairro) + ", " + esc(it.cidade || CIDADE_BASE) + "<br>" +
+      "Horário " + esc(it.horario) + ". " + st + ".<br>" +
+      '<span class="aprox">' + (p.c.nivel >= 3 ? "Só o bairro foi localizado." : "Posição aproximada.") + "</span><br>" +
+      '<a href="' + linkMapa(it) + '" target="_blank" rel="noopener">Abrir no Google Maps</a></div>';
+  }
+
+  function garantirMapa() {
+    if (mapa) return true;
+    if (!window.L) return false;
+    mapa = L.map("mapa").setView(MAPA_CENTRO, 12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(mapa);
+    camada = L.layerGroup().addTo(mapa);
+    const mexeu = () => { state.mapMoveu = true; };
+    mapa.on("dragstart", mexeu);
+    L.DomEvent.on(mapa.getContainer(), "wheel touchstart", mexeu);
+    return true;
+  }
+
+  function desenharMapa(forcar) {
+    const d = new Date(state.date + "T12:00:00");
+    $("mapWd").textContent = d.toLocaleDateString("pt-BR", { weekday: "long" });
+    $("mapDm").textContent = d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+    document.querySelectorAll("[data-mapf]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mapf === state.mapFiltro)));
+    if (!garantirMapa()) {
+      $("mapStatus").textContent = "Não consegui carregar o mapa. Confira a internet e abra a aba de novo.";
+      return;
+    }
+    const itens = state.items.filter((i) => state.mapFiltro === "todas" || !i.entregue);
+    const pontos = itens.map((i) => ({ it: i, c: coordDe(i), st: statusPonto(i) }));
+    const sig = [state.date, state.mapFiltro, pontos.map((p) => p.it.id + p.st + (p.c ? p.c.lat + "," + p.c.lng : "-")).join(";")].join("#");
+    if (!forcar && sig === state.mapSig) return;
+    state.mapSig = sig;
+
+    const chave = state.date + "|" + state.mapFiltro;
+    if (chave !== state.mapChave) { state.mapChave = chave; state.mapMoveu = false; }
+
+    mapa.invalidateSize();
+    camada.clearLayers();
+
+    const grupos = {};
+    pontos.filter((p) => p.c).forEach((p) => {
+      const k = p.c.lat.toFixed(4) + "," + p.c.lng.toFixed(4);
+      (grupos[k] = grupos[k] || []).push(p);
+    });
+    const alvo = [MAPA_CENTRO];
+    Object.values(grupos).forEach((g) => g.forEach((p, i) => {
+      let lat = p.c.lat, lng = p.c.lng;
+      if (g.length > 1) {
+        const ang = (2 * Math.PI * i) / g.length;
+        lat += 0.00022 * Math.sin(ang);
+        lng += 0.00022 * Math.cos(ang);
+      }
+      alvo.push([lat, lng]);
+      L.marker([lat, lng], {
+        title: p.it.cliente,
+        icon: L.divIcon({ className: "pinwrap", html: '<div class="pin ' + p.st + '"></div>', iconSize: [46, 46], iconAnchor: [23, 23], popupAnchor: [0, -24] })
+      }).bindPopup(popupHtml(p)).addTo(camada);
+    }));
+    if (!state.mapMoveu) mapa.fitBounds(L.latLngBounds(alvo), { padding: [40, 40], maxZoom: 14 });
+
+    const cont = { ok: 0, aberto: 0, atraso: 0 };
+    pontos.forEach((p) => { cont[p.st]++; });
+    $("mapLegenda").innerHTML =
+      '<span><i class="ok"></i>Entregue (' + cont.ok + ')</span>' +
+      '<span><i class="aberto"></i>Em aberto (' + cont.aberto + ')</span>' +
+      '<span><i class="atraso"></i>Atrasada (' + cont.atraso + ')</span>';
+
+    const sem = pontos.filter((p) => !p.c);
+    $("mapSem").innerHTML = sem.length
+      ? '<p class="mapsem">Sem posição no mapa: ' + sem.map((p) => esc(p.it.cliente) + " (" + esc(p.it.rua) + ", " + esc(p.it.numero) + ")").join("; ") + ".</p>"
+      : "";
+    if (!itens.length) $("mapStatus").textContent = state.mapFiltro === "todas" ? "Nenhuma entrega neste dia." : "Nenhuma entrega pendente neste dia.";
+    else if (!geoRodando) $("mapStatus").textContent = "";
+
+    if (sem.length) localizarPendentes();
+  }
+
+  async function localizarPendentes() {
+    if (geoRodando) return;
+    geoRodando = true;
+    try {
+      while (state.view === "mapa") {
+        const alvo = state.items.find((i) => !coordDe(i) && !geoTentadas.has(chaveGeo(i)));
+        if (!alvo) break;
+        const k = chaveGeo(alvo);
+        geoTentadas.add(k);
+        const c = geoCacheGet(k);
+        if (c && c.nf) continue;
+        $("mapStatus").textContent = "Localizando endereços…";
+        let g = null;
+        try {
+          g = await geocodificar(alvo);
+        } catch (e) {
+          $("mapStatus").textContent = "Não consegui consultar o serviço de endereços agora. Abra o mapa de novo mais tarde.";
+          geoTentadas.delete(k);
+          return;
+        }
+        if (g) {
+          geoCacheSet(k, g);
+          if (state.isOwner) {
+            state.items.filter((i) => chaveGeo(i) === k).forEach((i) => {
+              db.from("entregas").update({ lat: g.lat, lng: g.lng, geo_nivel: g.nivel }).eq("id", i.id).then(() => {}, () => {});
+            });
+          }
+        } else {
+          geoCacheSet(k, { nf: Date.now() });
+        }
+        desenharMapa();
+      }
+      if (state.view === "mapa") $("mapStatus").textContent = "";
+    } finally {
+      geoRodando = false;
+    }
+  }
+
+  $("mapPrev").addEventListener("click", () => irPara(somaDias(state.date, -1)));
+  $("mapNext").addEventListener("click", () => irPara(somaDias(state.date, 1)));
+  $("mapHoje").addEventListener("click", () => irPara(hojeISO()));
+  $("viewMapa").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-mapf]");
+    if (!b) return;
+    state.mapFiltro = b.dataset.mapf;
+    desenharMapa(true);
   });
 
   /* ---- Painel (só o dono) ---- */
@@ -1226,6 +1528,11 @@
   }
 
   function abrirForm(slot, item) {
+    if (!item && !slotAberto(state.date, slot)) {
+      toast("Este horário já fechou para novos pedidos (" + dur(MONTAGEM_MIN) + " de montagem).");
+      desenhar();
+      return;
+    }
     state.slot = slot;
     state.editing = item;
     $("dlgTitle").textContent = (item ? "Editar entrega" : "Nova entrega") + " às " + slot;
@@ -1312,18 +1619,24 @@
     if (Number.isNaN(frete)) return falha("Valor do frete inválido. Use só números, por exemplo 12,50.");
     if (!$("flagWrap").hidden && !$("f_flag").checked) return falha("Este horário não tem vagas suficientes. Marque que é no mesmo itinerário para encaixar.");
 
+    if (!state.editing && !slotAberto(state.date, state.slot)) return falha("Este horário acabou de fechar para novos pedidos. Escolha um horário mais à frente.");
+
     $("salvar").disabled = true;
     const campos = { cliente, telefone, produto, rua, numero, bairro, cidade, complemento, frete };
-    let res;
-    if (state.editing) {
+    let res, idSalvo = null, enderecoMudou = true;
+    const edicao = !!state.editing;
+    if (edicao) {
+      enderecoMudou = chaveGeo(state.editing) !== chaveGeo({ rua, numero, bairro, cidade });
       res = await db.from("entregas").update(campos).eq("id", state.editing.id);
+      idSalvo = state.editing.id;
     } else {
       res = await db.from("entregas").insert({
         ...campos,
         mesmo_itinerario: !$("flagWrap").hidden && $("f_flag").checked,
         data: state.date,
         horario: state.slot
-      });
+      }).select("id");
+      if (!res.error && res.data && res.data[0]) idSalvo = res.data[0].id;
     }
     $("salvar").disabled = false;
 
@@ -1331,6 +1644,7 @@
     dlg.close();
     toast("Entrega salva.");
     carregarDia();
+    if (idSalvo && enderecoMudou) localizarEmSegundoPlano(idSalvo, { rua, numero, bairro, cidade }, edicao);
   });
 
   iniciar();
