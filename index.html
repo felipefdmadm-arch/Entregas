@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#6B0F1A">
-<title>Flor de Maria, entregas</title>
+<title>Ecossistema Flor de Maria</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700&display=swap" rel="stylesheet">
@@ -307,7 +307,7 @@
 <div class="login-wrap" id="login" hidden>
   <section class="login">
     <span class="logo big" role="img" aria-label="Logo Flor de Maria"></span>
-    <h1>Flor de Maria</h1>
+    <h1>Ecossistema Flor de Maria</h1>
     <p class="sub">Agenda de entregas. Entre com o e-mail e a senha que você criou.</p>
     <form id="loginForm" novalidate>
       <label for="email">E-mail</label>
@@ -326,7 +326,7 @@
     <div class="inner">
       <div class="brand">
         <span class="logo sm" role="img" aria-label="Logo Flor de Maria"></span>
-        <div><strong>Flor de Maria</strong><small id="papel">Agenda de entregas</small></div>
+        <div><strong>Ecossistema Flor de Maria</strong><small id="papel">Agenda de entregas</small></div>
       </div>
       <button class="link" id="sair" type="button">Sair</button>
     </div>
@@ -334,11 +334,11 @@
 
   <main class="wrap">
     <nav class="tabs" aria-label="Seções">
+      <button type="button" id="tabPedidos" aria-current="false" hidden>Pedidos</button>
       <button type="button" id="tabAgenda" aria-current="page">Agenda</button>
       <button type="button" id="tabMapa" aria-current="false">Mapa</button>
-      <button type="button" id="tabPedidos" aria-current="false" hidden>Pedidos</button>
-      <button type="button" id="tabReceb" aria-current="false">Recebíveis</button>
       <button type="button" id="tabPainel" aria-current="false" hidden>Painel</button>
+      <button type="button" id="tabReceb" aria-current="false">Recebíveis</button>
     </nav>
 
     <section id="viewAgenda">
@@ -643,7 +643,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v9" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v10" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !state.isOwner;
