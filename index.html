@@ -269,6 +269,22 @@
   .pp a{color:var(--brand);font-weight:500}
   .pp .aprox{color:var(--ink-2);font-size:13px}
   .mapsem{font-size:14px;color:var(--ink-2);margin:0 0 10px}
+
+  /* Notebook / telas largas: só vale a partir de 1000px, o celular não muda */
+  @media (min-width:1000px){
+    .wrap,header.top .inner{max-width:1180px}
+    header.top{padding-left:24px;padding-right:24px}
+    .tabs{width:max-content;max-width:100%}
+    .tabs button{padding:10px 26px;white-space:nowrap}
+    .datebar{max-width:620px}
+    #viewAgenda .strip{max-width:620px}
+    #lista{column-count:2;column-gap:36px}
+    #lista .slot{break-inside:avoid}
+    #lista .empty{column-span:all}
+    .datetools{max-width:620px}
+    #mapa{height:calc(100vh - 330px);min-height:460px}
+    #viewMapa .datebar,#viewMapa .chips{max-width:620px}
+  }
 </style>
 </head>
 <body>
@@ -558,7 +574,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v7" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v8" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     setView("agenda");
