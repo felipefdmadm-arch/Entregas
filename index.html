@@ -252,6 +252,7 @@
   /* Aviso de fechamento da agenda */
   .corte{background:var(--gold-soft);border:1px solid var(--gold-line);border-radius:var(--radius);padding:10px 14px;margin:0 0 14px;font-size:14px;color:var(--gold-ink)}
   .tabs button{font-size:15px;padding:10px 4px}
+  .add.urg{background:var(--gold-soft);color:var(--gold-ink);border:1px solid var(--gold-line)}
 
   /* Mapa */
   #mapa{height:min(62vh,520px);min-height:340px;border-radius:var(--radius);border:1px solid var(--line);background:#e9e4e0;z-index:0}
@@ -792,6 +793,11 @@
   function slotAberto(iso, h) {
     return new Date(iso + "T" + h + ":00").getTime() >= corteMs();
   }
+  // encaixe urgente: horário já travado pela montagem, mas que ainda não terminou
+  function urgentePossivel(iso, h) {
+    if (slotAberto(iso, h)) return false;
+    return new Date(iso + "T" + h + ":00").getTime() + 30 * 60000 > Date.now();
+  }
   function chaveCorte() {
     return state.date + "|" + SLOTS.filter((h) => slotAberto(state.date, h)).length;
   }
@@ -849,7 +855,7 @@
         status = n + (n === 1 ? " entrega" : " entregas") + ", " + feitasBloco + (feitasBloco === 1 ? " feita" : " feitas");
       }
 
-      if (dono && !aberto) { status = "Fechado para novos pedidos"; cls = "full"; }
+      if (dono && !aberto) { status = urgentePossivel(state.date, h) ? "Fechado, só encaixe urgente" : "Fechado para novos pedidos"; cls = "full"; }
 
       let itens = "";
       const semSaida = lista.filter((i) => !i.entregue && !i.saiu_em);
@@ -909,6 +915,9 @@
         '<div class="card ' + cls + '"><div class="head">' +
         (dono ? '<div class="dots" aria-hidden="true">' + dots + "</div>" : "") +
         '<div class="status">' + status + "</div>" +
+        (dono && !aberto && urgentePossivel(state.date, h)
+          ? '<button class="add urg" data-act="add" data-slot="' + h + '" aria-label="Encaixe urgente às ' + h + '">Encaixe urgente</button>'
+          : "") +
         (dono && aberto
           ? '<button class="add" data-act="add" data-slot="' + h + '" aria-label="' + (uso >= LIMITE ? "Encaixar" : "Adicionar") + " entrega às " + h + '">' + (uso >= LIMITE ? "Encaixar" : "Adicionar") + "</button>"
           : "") +
@@ -1518,7 +1527,7 @@
   }
 
   function abrirForm(slot, item) {
-    if (!item && !slotAberto(state.date, slot)) {
+    if (!item && !slotAberto(state.date, slot) && !urgentePossivel(state.date, slot)) {
       toast("Este horário já fechou para novos pedidos (" + dur(MONTAGEM_MIN) + " de montagem).");
       desenhar();
       return;
@@ -1609,7 +1618,7 @@
     if (Number.isNaN(frete)) return falha("Valor do frete inválido. Use só números, por exemplo 12,50.");
     if (!$("flagWrap").hidden && !$("f_flag").checked) return falha("Este horário não tem vagas suficientes. Marque que é no mesmo itinerário para encaixar.");
 
-    if (!state.editing && !slotAberto(state.date, state.slot)) return falha("Este horário acabou de fechar para novos pedidos. Escolha um horário mais à frente.");
+    if (!state.editing && !slotAberto(state.date, state.slot) && !urgentePossivel(state.date, state.slot)) return falha("Este horário acabou de fechar para novos pedidos. Escolha um horário mais à frente.");
 
     $("salvar").disabled = true;
     const campos = { cliente, telefone, produto, rua, numero, bairro, cidade, complemento, frete };
