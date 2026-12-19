@@ -838,7 +838,7 @@
       if (aberto) vagas += Math.max(0, LIMITE - uso);
       if (uso >= LIMITE) lotados++;
 
-      if (n === 0 && !dono) return;
+      if (n === 0 && (!dono || (!aberto && !urgentePossivel(state.date, h)))) return;
 
       let cls, status, dots = "";
       if (dono) {
@@ -855,7 +855,13 @@
         status = n + (n === 1 ? " entrega" : " entregas") + ", " + feitasBloco + (feitasBloco === 1 ? " feita" : " feitas");
       }
 
-      if (dono && !aberto) { status = urgentePossivel(state.date, h) ? "Fechado, só encaixe urgente" : "Fechado para novos pedidos"; cls = "full"; }
+      if (dono && !aberto) {
+        if (urgentePossivel(state.date, h)) { status = "Fechado, só encaixe urgente"; cls = "full"; }
+        else {
+          status = n + (n === 1 ? " entrega" : " entregas") + ", " + feitasBloco + (feitasBloco === 1 ? " feita" : " feitas");
+          cls = feitasBloco === n ? "free" : "one";
+        }
+      }
 
       let itens = "";
       const semSaida = lista.filter((i) => !i.entregue && !i.saiu_em);
@@ -926,7 +932,7 @@
         "</div></div>";
     });
 
-    if (!html) html = '<p class="empty">' + (dono && state.date >= hojeISO() ? "Não há horários disponíveis neste dia." : "Nenhuma entrega neste dia.") + "</p>";
+    if (!html) html = '<p class="empty">' + (dono && state.date >= hojeISO() ? "Não há mais horários disponíveis neste dia." : "Nenhuma entrega neste dia.") + "</p>";
     $("lista").innerHTML = html;
 
     $("strip").innerHTML = dono
