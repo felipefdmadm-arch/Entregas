@@ -348,15 +348,13 @@
         </button>
       </div>
       <div class="chips" role="group" aria-label="Filtro do mapa">
-        <button type="button" class="chip" data-mapf="todas" aria-pressed="true">Todas</button>
-        <button type="button" class="chip" data-mapf="pend" aria-pressed="false">Pendentes</button>
         <button type="button" class="chip" id="mapHoje">Hoje</button>
       </div>
       <p class="pnote" id="mapStatus"></p>
       <div id="mapa" role="application" aria-label="Mapa das entregas"></div>
       <div class="legenda" id="mapLegenda"></div>
       <div id="mapSem"></div>
-      <p class="pnote">As posições são aproximadas e calculadas a partir do endereço. Toque em um ponto para ver os detalhes.</p>
+      <p class="pnote">As posições são aproximadas e calculadas a partir do endereço. O mapa mostra só as entregas pendentes. Toque em um ponto para ver os detalhes.</p>
     </section>
 
     <section id="viewReceb" hidden>
@@ -463,7 +461,7 @@
   const state = { date: hojeISO(), items: [], editing: null, slot: null, logged: false, isOwner: true, view: "agenda", userId: null, perfis: {}, mapFiltro: "todas", mapMoveu: false, mapSig: "", mapChave: "", corteKey: "" };
 
   const SLOTS = [];
-  for (let m = HORA_INICIO * 60; m < HORA_FIM * 60; m += 30) {
+  for (let m = HORA_INICIO * 60; m <= HORA_FIM * 60; m += 30) {
     SLOTS.push(String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"));
   }
 
@@ -1182,12 +1180,11 @@
     const d = new Date(state.date + "T12:00:00");
     $("mapWd").textContent = d.toLocaleDateString("pt-BR", { weekday: "long" });
     $("mapDm").textContent = d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
-    document.querySelectorAll("[data-mapf]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mapf === state.mapFiltro)));
     if (!garantirMapa()) {
       $("mapStatus").textContent = "Não consegui carregar o mapa. Confira a internet e abra a aba de novo.";
       return;
     }
-    const itens = state.items.filter((i) => state.mapFiltro === "todas" || !i.entregue);
+    const itens = state.items.filter((i) => !i.entregue);
     const pontos = itens.map((i) => ({ it: i, c: coordDe(i), st: statusPonto(i) }));
     const sig = [state.date, state.mapFiltro, pontos.map((p) => p.it.id + p.st + (p.c ? p.c.lat + "," + p.c.lng : "-")).join(";")].join("#");
     if (!forcar && sig === state.mapSig) return;
@@ -1223,7 +1220,6 @@
     const cont = { ok: 0, aberto: 0, atraso: 0 };
     pontos.forEach((p) => { cont[p.st]++; });
     $("mapLegenda").innerHTML =
-      '<span><i class="ok"></i>Entregue (' + cont.ok + ')</span>' +
       '<span><i class="aberto"></i>Em aberto (' + cont.aberto + ')</span>' +
       '<span><i class="atraso"></i>Atrasada (' + cont.atraso + ')</span>';
 
@@ -1231,7 +1227,7 @@
     $("mapSem").innerHTML = sem.length
       ? '<p class="mapsem">Sem posição no mapa: ' + sem.map((p) => esc(p.it.cliente) + " (" + esc(p.it.rua) + ", " + esc(p.it.numero) + ")").join("; ") + ".</p>"
       : "";
-    if (!itens.length) $("mapStatus").textContent = state.mapFiltro === "todas" ? "Nenhuma entrega neste dia." : "Nenhuma entrega pendente neste dia.";
+    if (!itens.length) $("mapStatus").textContent = "Nenhuma entrega pendente neste dia.";
     else if (!geoRodando) $("mapStatus").textContent = "";
 
     if (sem.length) localizarPendentes();
@@ -1278,12 +1274,6 @@
   $("mapPrev").addEventListener("click", () => irPara(somaDias(state.date, -1)));
   $("mapNext").addEventListener("click", () => irPara(somaDias(state.date, 1)));
   $("mapHoje").addEventListener("click", () => irPara(hojeISO()));
-  $("viewMapa").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-mapf]");
-    if (!b) return;
-    state.mapFiltro = b.dataset.mapf;
-    desenharMapa(true);
-  });
 
   /* ---- Painel (só o dono) ---- */
   state.periodo = "mes";
