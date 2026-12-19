@@ -251,7 +251,7 @@
 
   /* Aviso de fechamento da agenda */
   .corte{background:var(--gold-soft);border:1px solid var(--gold-line);border-radius:var(--radius);padding:10px 14px;margin:0 0 14px;font-size:14px;color:var(--gold-ink)}
-  .tabs button{font-size:15px;padding:10px 4px}
+  .tabs button{font-size:14px;padding:10px 2px}
   .add.urg{background:var(--gold-soft);color:var(--gold-ink);border:1px solid var(--gold-line)}
 
   /* Mapa */
@@ -285,6 +285,21 @@
     #mapa{height:calc(100vh - 330px);min-height:460px}
     #viewMapa .datebar,#viewMapa .chips{max-width:620px}
   }
+
+  /* Pedidos (PDV) */
+  .ped{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin:0 0 10px}
+  .ped .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .ped .cli{font-weight:600;font-size:16px}
+  .ped .hr{font-weight:600;color:var(--brand)}
+  .ped .sub2{color:var(--ink-2);font-size:14px;margin:2px 0 6px}
+  .ped .tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+  .tg{font-size:12px;border-radius:999px;padding:3px 10px;background:var(--gold-soft);color:var(--gold-ink);border:1px solid var(--gold-line)}
+  .tg.ent{background:#f4e3e6;color:var(--brand-dark);border-color:#e6c6cc}
+  .tg.pg{background:#e5f3ea;color:#1f6b3f;border-color:#bfdfca}
+  .ped .acts{display:flex;gap:8px}
+  .ped .acts .btn{flex:1;min-height:40px;padding:8px 10px;font-size:14px}
+  .pdata{font-weight:600;margin:16px 0 8px;color:var(--ink-2);text-transform:capitalize}
+  select.fld{width:100%}
 </style>
 </head>
 <body>
@@ -321,6 +336,7 @@
     <nav class="tabs" aria-label="Seções">
       <button type="button" id="tabAgenda" aria-current="page">Agenda</button>
       <button type="button" id="tabMapa" aria-current="false">Mapa</button>
+      <button type="button" id="tabPedidos" aria-current="false" hidden>Pedidos</button>
       <button type="button" id="tabReceb" aria-current="false">Recebíveis</button>
       <button type="button" id="tabPainel" aria-current="false" hidden>Painel</button>
     </nav>
@@ -349,6 +365,12 @@
       <div class="strip" id="strip"></div>
       <button class="btn ghost full" id="btnLembretes" type="button" hidden>Adicionar lembretes do dia ao calendário</button>
       <div id="lista"><p class="loading">Carregando…</p></div>
+    </section>
+
+    <section id="viewPedidos" hidden>
+      <button class="btn full" type="button" id="novoPedido">Novo pedido</button>
+      <p class="pnote" style="margin-top:10px">Pedidos de hoje em diante. Pedido de entrega entra na agenda sozinho. Retirada não ocupa vaga de entrega.</p>
+      <div id="pedLista"></div>
     </section>
 
     <section id="viewMapa" hidden>
@@ -431,6 +453,53 @@
   </form>
 </dialog>
 
+<dialog id="dlgPed">
+  <form class="sheet" id="formPed" method="dialog" novalidate>
+    <h2 id="pedTitulo">Novo pedido</h2>
+    <div class="chips" id="pTipo" role="group" aria-label="Tipo do pedido">
+      <button type="button" class="chip" data-t="entrega" aria-pressed="true">Entrega</button>
+      <button type="button" class="chip" data-t="retirada" aria-pressed="false">Retirada</button>
+    </div>
+    <div class="row">
+      <div>
+        <label for="p_data">Data</label>
+        <input id="p_data" type="date">
+      </div>
+      <div>
+        <label for="p_hora" id="p_horaLbl">Horário da entrega</label>
+        <select id="p_horaSel" class="fld"></select>
+        <input id="p_hora" type="time" hidden>
+      </div>
+    </div>
+    <label for="p_cliente">Cliente</label>
+    <input id="p_cliente" type="text" autocomplete="off">
+    <label for="p_tel">Telefone do cliente</label>
+    <input id="p_tel" type="tel" inputmode="tel" autocomplete="off" placeholder="(19) 99999-9999">
+    <label for="p_prod">Produto</label>
+    <input id="p_prod" type="text" autocomplete="off" placeholder="Ex.: buquê de rosas vermelhas">
+    <label for="p_desc">Descrição do pedido (opcional)</label>
+    <textarea id="p_desc" rows="2" placeholder="Cores, cartão, mensagem, detalhes para a produção"></textarea>
+    <div class="row">
+      <div>
+        <label for="p_valor">Valor do pedido (R$)</label>
+        <input id="p_valor" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+      </div>
+      <div>
+        <label for="p_forma">Forma de pagamento</label>
+        <select id="p_forma" class="fld">
+          <option>Pix</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Dinheiro</option><option>Outro</option>
+        </select>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="p_pago"><span>Já está pago</span></label>
+    <p id="pedErr" class="err" hidden></p>
+    <div class="actions">
+      <button class="btn ghost" type="button" id="pedCancelar">Cancelar</button>
+      <button class="btn" type="submit" id="pedSalvar">Continuar para o endereço</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgQuem">
   <form class="sheet" id="formQuem" method="dialog" novalidate>
     <h2 id="quemTitulo">Quem fez esta entrega?</h2>
@@ -475,7 +544,7 @@
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   const $ = (id) => document.getElementById(id);
-  const state = { date: hojeISO(), items: [], editing: null, slot: null, logged: false, isOwner: true, view: "agenda", userId: null, perfis: {}, mapFiltro: "todas", mapMoveu: false, mapSig: "", mapChave: "", corteKey: "" };
+  const state = { date: hojeISO(), items: [], editing: null, slot: null, logged: false, isOwner: true, view: "agenda", userId: null, perfis: {}, mapFiltro: "todas", mapMoveu: false, mapSig: "", mapChave: "", corteKey: "", pedidoNovo: null, pedidos: [], pedEdit: null };
 
   const SLOTS = [];
   for (let m = HORA_INICIO * 60; m <= HORA_FIM * 60; m += 30) {
@@ -574,9 +643,10 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v8" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v9" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
+    $("tabPedidos").hidden = !state.isOwner;
     setView("agenda");
     carregarDia();
   }
@@ -615,6 +685,9 @@
     $("viewReceb").hidden = v !== "receb";
     $("viewPainel").hidden = v !== "painel";
     $("viewMapa").hidden = v !== "mapa";
+    $("viewPedidos").hidden = v !== "pedidos";
+    $("tabPedidos").setAttribute("aria-current", v === "pedidos" ? "page" : "false");
+    if (v === "pedidos") carregarPedidos();
     $("tabAgenda").setAttribute("aria-current", v === "agenda" ? "page" : "false");
     $("tabReceb").setAttribute("aria-current", v === "receb" ? "page" : "false");
     $("tabPainel").setAttribute("aria-current", v === "painel" ? "page" : "false");
@@ -627,6 +700,7 @@
   $("tabReceb").addEventListener("click", () => setView("receb"));
   $("tabPainel").addEventListener("click", () => setView("painel"));
   $("tabMapa").addEventListener("click", () => setView("mapa"));
+  $("tabPedidos").addEventListener("click", () => setView("pedidos"));
 
   /* ---- Agenda: dados ---- */
   async function carregarDia() {
@@ -1100,6 +1174,161 @@
     carregarReceb();
   });
 
+  /* ---- Pedidos (PDV) ---- */
+  const dlgPed = $("dlgPed");
+  $("p_horaSel").innerHTML = SLOTS.map((h) => "<option>" + h + "</option>").join("");
+
+  function pedTipo() {
+    return document.querySelector("#pTipo .chip[aria-pressed=\"true\"]").dataset.t;
+  }
+  function ajustarTipo(t) {
+    document.querySelectorAll("#pTipo .chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.t === t)));
+    $("p_horaSel").hidden = t !== "entrega";
+    $("p_hora").hidden = t !== "retirada";
+    $("p_horaLbl").textContent = t === "entrega" ? "Horário da entrega" : "Horário da retirada";
+    $("pedSalvar").textContent = state.pedEdit ? "Salvar alterações" : (t === "entrega" ? "Continuar para o endereço" : "Salvar pedido");
+  }
+  $("pTipo").addEventListener("click", (e) => {
+    const b = e.target.closest(".chip");
+    if (!b || state.pedEdit) return;
+    ajustarTipo(b.dataset.t);
+  });
+
+  function abrirPedido(item) {
+    state.pedEdit = item || null;
+    $("pedTitulo").textContent = item ? "Editar pedido" : "Novo pedido";
+    $("pTipo").style.display = item ? "none" : "";
+    const t = item ? item.tipo : "entrega";
+    $("p_data").value = item ? item.data : state.date >= hojeISO() ? state.date : hojeISO();
+    const h = item ? String(item.horario).slice(0, 5) : "";
+    $("p_horaSel").value = SLOTS.includes(h) ? h : SLOTS[0];
+    $("p_hora").value = h;
+    $("p_cliente").value = item ? item.cliente : "";
+    $("p_tel").value = item ? (item.telefone || "") : "";
+    $("p_prod").value = item ? item.produto : "";
+    $("p_desc").value = item ? (item.descricao || "") : "";
+    $("p_valor").value = item ? Number(item.valor || 0).toFixed(2).replace(".", ",") : "";
+    $("p_forma").value = item && item.forma_pgto ? item.forma_pgto : "Pix";
+    $("p_pago").checked = item ? !!item.pago : false;
+    // pedido de entrega já criado: data e horário mudam pela agenda
+    const trava = !!item && item.tipo === "entrega";
+    $("p_data").disabled = trava; $("p_horaSel").disabled = trava; $("p_hora").disabled = trava;
+    $("pedErr").hidden = true;
+    ajustarTipo(t);
+    dlgPed.showModal();
+  }
+  $("novoPedido").addEventListener("click", () => abrirPedido(null));
+  $("pedCancelar").addEventListener("click", () => dlgPed.close());
+
+  $("formPed").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = $("pedErr");
+    const falha = (m) => { err.textContent = m; err.hidden = false; };
+    const tipo = state.pedEdit ? state.pedEdit.tipo : pedTipo();
+    const dados = {
+      cliente: $("p_cliente").value.trim(),
+      telefone: $("p_tel").value.trim(),
+      produto: $("p_prod").value.trim(),
+      descricao: $("p_desc").value.trim(),
+      valor: lerFrete($("p_valor").value),
+      forma: $("p_forma").value,
+      pago: $("p_pago").checked
+    };
+    const data = $("p_data").value;
+    const hora = tipo === "entrega" ? $("p_horaSel").value : $("p_hora").value;
+    if (!dados.cliente || !dados.produto) return falha("Preencha cliente e produto.");
+    if (digitos(dados.telefone).length < 10) return falha("Informe o telefone do cliente com DDD.");
+    if (!data) return falha("Escolha a data.");
+    if (!hora) return falha("Escolha o horário.");
+    if (dados.valor === null) return falha("Informe o valor do pedido.");
+    if (Number.isNaN(dados.valor)) return falha("Valor inválido. Use só números, por exemplo 89,90.");
+
+    if (state.pedEdit) {
+      const it = state.pedEdit;
+      $("pedSalvar").disabled = true;
+      const campos = { cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, descricao: dados.descricao, valor: dados.valor, forma_pgto: dados.forma, pago: dados.pago };
+      if (it.tipo === "retirada") { campos.data = data; campos.horario = hora; }
+      const r = await db.from("pedidos").update(campos).eq("id", it.id);
+      if (!r.error && it.tipo === "entrega") {
+        await db.from("entregas").update({ cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto }).eq("pedido_id", it.id);
+      }
+      $("pedSalvar").disabled = false;
+      if (r.error) return falha("Não consegui salvar. Confira a internet e tente de novo.");
+      dlgPed.close(); toast("Pedido salvo."); carregarPedidos();
+      return;
+    }
+    if (tipo === "retirada") {
+      $("pedSalvar").disabled = true;
+      const r = await db.from("pedidos").insert({
+        tipo: "retirada", cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, descricao: dados.descricao,
+        data, horario: hora, valor: dados.valor, forma_pgto: dados.forma, pago: dados.pago
+      });
+      $("pedSalvar").disabled = false;
+      if (r.error) return falha("Não consegui salvar. Confira a internet e se o passo do Supabase para pedidos foi feito.");
+      dlgPed.close(); toast("Retirada registrada."); carregarPedidos();
+      return;
+    }
+    // entrega: segue para o formulário de endereço, que respeita vagas, encaixe e montagem
+    if (data === hojeISO() && !slotAberto(data, hora) && !urgentePossivel(data, hora)) return falha("Este horário já passou.");
+    if (data < hojeISO()) return falha("Esta data já passou.");
+    dlgPed.close();
+    state.date = data;
+    setView("agenda");
+    await carregarDia();
+    state.pedidoNovo = dados;
+    abrirForm(hora, null);
+    if (!dlg.open) state.pedidoNovo = null;
+  });
+
+  async function carregarPedidos() {
+    $("pedLista").innerHTML = '<p class="loading">Carregando…</p>';
+    const { data, error } = await db.from("pedidos").select("*").gte("data", hojeISO())
+      .order("data", { ascending: true }).order("horario", { ascending: true });
+    if (error) {
+      $("pedLista").innerHTML = '<p class="empty">Não consegui carregar os pedidos. Confira a internet e se o passo do Supabase para pedidos foi feito.</p>';
+      return;
+    }
+    state.pedidos = data;
+    desenharPedidos();
+  }
+  function desenharPedidos() {
+    if (!state.pedidos.length) { $("pedLista").innerHTML = '<p class="empty">Nenhum pedido de hoje em diante.</p>'; return; }
+    let html = "", dia = "";
+    state.pedidos.forEach((p) => {
+      if (p.data !== dia) {
+        dia = p.data;
+        const d = new Date(p.data + "T12:00:00");
+        html += '<div class="pdata">' + (p.data === hojeISO() ? "Hoje, " : "") + d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }) + "</div>";
+      }
+      const ent = p.tipo === "entrega";
+      html += '<div class="ped"><div class="top"><span class="cli">' + esc(p.cliente) + '</span><span class="hr">' + String(p.horario).slice(0, 5) + "</span></div>" +
+        '<div class="sub2">' + esc(p.produto) + (p.descricao ? ". " + esc(p.descricao) : "") + "</div>" +
+        '<div class="tags"><span class="tg ent">' + (ent ? "Entrega" : "Retirada") + "</span>" +
+        '<span class="tg">' + brl(p.valor || 0) + (p.forma_pgto ? " · " + esc(p.forma_pgto) : "") + "</span>" +
+        '<span class="tg' + (p.pago ? " pg" : "") + '">' + (p.pago ? "Pago" : "A receber") + "</span></div>" +
+        '<div class="acts">' +
+        (ent ? '<button class="btn ghost" type="button" data-pa="agenda" data-id="' + p.id + '">Ver na agenda</button>' : "") +
+        '<button class="btn ghost" type="button" data-pa="editar" data-id="' + p.id + '">Editar</button>' +
+        (ent ? "" : '<button class="btn ghost" type="button" data-pa="remover" data-id="' + p.id + '">Remover</button>') +
+        "</div></div>";
+    });
+    $("pedLista").innerHTML = html;
+  }
+  $("pedLista").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-pa]");
+    if (!b) return;
+    const p = state.pedidos.find((x) => x.id === b.dataset.id);
+    if (!p) return;
+    if (b.dataset.pa === "editar") abrirPedido(p);
+    if (b.dataset.pa === "agenda") { state.date = p.data; setView("agenda"); carregarDia(); }
+    if (b.dataset.pa === "remover") {
+      if (!confirm("Remover a retirada de " + p.cliente + "?")) return;
+      const r = await db.from("pedidos").delete().eq("id", p.id);
+      if (r.error) return toast("Não consegui remover. Tente de novo.");
+      toast("Pedido removido."); carregarPedidos();
+    }
+  });
+
   /* ---- Mapa (Hortolândia) ---- */
   const LIM_GEO = { lat: [-25.6, -19.5], lng: [-53.5, -44.0] };
   let mapa = null, camada = null, geoRodando = false, filaGeo = Promise.resolve(), ultimoGeo = 0;
@@ -1536,6 +1765,7 @@
       if (!confirm("Remover a entrega de " + it.cliente + "?")) return;
       const { error } = await db.from("entregas").delete().eq("id", it.id);
       if (error) return toast("Não consegui remover. Tente de novo.");
+      if (it.pedido_id) await db.from("pedidos").delete().eq("id", it.pedido_id);
       toast("Entrega removida.");
       carregarDia();
     }
@@ -1569,6 +1799,12 @@
     $("f_frete").value = item ? Number(item.frete || 0).toFixed(2).replace(".", ",") : "";
     $("f_flag").checked = false;
     $("formErr").hidden = true;
+    if (!item && state.pedidoNovo) {
+      $("f_cliente").value = state.pedidoNovo.cliente;
+      $("f_telefone").value = state.pedidoNovo.telefone;
+      $("f_produto").value = state.pedidoNovo.produto;
+      $("dlgTitle").textContent = "Endereço da entrega às " + slot;
+    }
     atualizarForm();
     dlg.showModal();
     $("f_cliente").focus();
@@ -1617,6 +1853,7 @@
   ["f_rua", "f_bairro", "f_cidade"].forEach((id) => $(id).addEventListener("input", atualizarForm));
 
   $("cancelar").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("close", () => { state.pedidoNovo = null; });
 
   $("form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1646,6 +1883,19 @@
     const campos = { cliente, telefone, produto, rua, numero, bairro, cidade, complemento, frete };
     let res, idSalvo = null, enderecoMudou = true;
     const edicao = !!state.editing;
+    const ped = !edicao ? state.pedidoNovo : null;
+    let pedId = null;
+    if (ped) {
+      const rp = await db.from("pedidos").insert({
+        tipo: "entrega", cliente, telefone, produto, descricao: ped.descricao, data: state.date, horario: state.slot,
+        valor: ped.valor, forma_pgto: ped.forma, pago: ped.pago
+      }).select("id");
+      if (rp.error || !rp.data || !rp.data[0]) {
+        $("salvar").disabled = false;
+        return falha("Não consegui salvar o pedido. Confira a internet e se o passo do Supabase para pedidos foi feito.");
+      }
+      pedId = rp.data[0].id;
+    }
     if (edicao) {
       enderecoMudou = chaveGeo(state.editing) !== chaveGeo({ rua, numero, bairro, cidade });
       res = await db.from("entregas").update(campos).eq("id", state.editing.id);
@@ -1655,13 +1905,20 @@
         ...campos,
         mesmo_itinerario: !$("flagWrap").hidden && $("f_flag").checked,
         data: state.date,
-        horario: state.slot
+        horario: state.slot,
+        ...(pedId ? { pedido_id: pedId } : {})
       }).select("id");
       if (!res.error && res.data && res.data[0]) idSalvo = res.data[0].id;
     }
     $("salvar").disabled = false;
 
-    if (res.error) return falha("Não consegui salvar. Confira a internet e tente de novo.");
+    if (res.error) {
+      if (pedId) await db.from("pedidos").delete().eq("id", pedId);
+      return falha("Não consegui salvar. Confira a internet e tente de novo.");
+    }
+    if (edicao && state.editing.pedido_id) {
+      await db.from("pedidos").update({ cliente, telefone, produto }).eq("id", state.editing.pedido_id);
+    }
     dlg.close();
     toast("Entrega salva.");
     carregarDia();
