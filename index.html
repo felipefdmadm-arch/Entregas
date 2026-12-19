@@ -643,7 +643,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v11" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v12" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !state.isOwner;
@@ -1285,7 +1285,7 @@
     const { data, error } = await db.from("pedidos").select("*").gte("data", hojeISO())
       .order("data", { ascending: true }).order("horario", { ascending: true });
     if (error) {
-      $("pedLista").innerHTML = '<p class="empty">Não consegui carregar os pedidos. Confira a internet e se o passo do Supabase para pedidos foi feito.</p>';
+      $("pedLista").innerHTML = '<p class="empty">Não consegui carregar os pedidos. Detalhe técnico: ' + esc(error.message || error.code || "sem resposta") + '</p>';
       return;
     }
     state.pedidos = data;
