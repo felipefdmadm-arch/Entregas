@@ -643,7 +643,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v10" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v11" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !state.isOwner;
@@ -1892,7 +1892,7 @@
       }).select("id");
       if (rp.error || !rp.data || !rp.data[0]) {
         $("salvar").disabled = false;
-        return falha("Não consegui salvar o pedido. Confira a internet e se o passo do Supabase para pedidos foi feito.");
+        return falha("Não consegui salvar o pedido. Detalhe técnico: " + (rp.error ? (rp.error.message || rp.error.code) : "sem resposta do banco"));
       }
       pedId = rp.data[0].id;
     }
