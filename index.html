@@ -76,7 +76,8 @@
   .brand small{display:block;font-size:13px;color:var(--gold)}
   .link{background:none;border:0;color:#EBD3D5;text-decoration:underline;padding:8px 0}
 
-  .tabs{display:flex;background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px;margin:14px 0;gap:4px}
+  .tabs{display:flex;background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px;margin:14px 0;gap:4px;overflow-x:auto;scrollbar-width:none}
+  .tabs button{flex:1 0 auto;white-space:nowrap}
   .tabs button{flex:1;border:0;background:transparent;border-radius:9px;padding:10px;font-weight:500;color:var(--ink-2)}
   .tabs button[aria-current="page"]{background:var(--brand);color:#fff}
 
@@ -300,6 +301,47 @@
   .ped .acts .btn{flex:1;min-height:40px;padding:8px 10px;font-size:14px}
   .pdata{font-weight:600;margin:16px 0 8px;color:var(--ink-2);text-transform:capitalize}
   select.fld{width:100%}
+
+  /* Monitor (painel estilo bolsa) */
+  .bolsa{background:#1c1014;color:#f3e9ea;border-radius:16px;padding:14px;margin:0 0 16px;border:1px solid #3a2228}
+  .bolsa h3{margin:0 0 8px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#c9aab0}
+  .tick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 14px}
+  .tk{background:#27161b;border:1px solid #3a2228;border-radius:12px;padding:10px 12px;min-width:0}
+  .tk small{display:block;color:#c9aab0;font-size:12px}
+  .tk b{display:block;font-size:19px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tk .d{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+  .up{color:#3ddc84}.dn{color:#ff6b6b}.eq{color:#c9aab0}
+  .gr{margin:0 0 14px}
+  .gr svg{width:100%;height:auto;display:block}
+  .gtxt{fill:#c9aab0;font-size:10px;font-family:inherit}
+  .leg2{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#c9aab0;margin-top:4px}
+  .leg2 i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .dias{display:grid;gap:6px}
+  .dia{display:grid;grid-template-columns:70px 1fr 44px;gap:8px;align-items:center;font-size:13px;color:#e8d8da}
+  .dia .tr{background:#2d1b21;border-radius:6px;height:14px;overflow:hidden}
+  .dia .tr span{display:block;height:100%;border-radius:6px}
+  .dia em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+  .mhead{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px}
+  .mhead h3{margin:0;font-size:17px;color:var(--brand-dark)}
+  .mhead span{font-size:13px;color:var(--ink-2)}
+  .mgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .mt{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--st);border-radius:12px;padding:10px 12px;text-align:left;font:inherit;color:inherit;cursor:pointer;min-width:0}
+  .mt .h{display:flex;justify-content:space-between;gap:6px;font-weight:700;color:var(--brand)}
+  .mt .c{font-weight:600;margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mt .p{font-size:13px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mt .f{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px}
+  .mt.novo{--st:#E8B923}.mt.producao{--st:#3B82C4}.mt.pronto{--st:#2E9E5B}.mt.concluido{--st:#b9aeb0;opacity:.6}
+  .sb{border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;background:var(--gold-soft);color:var(--gold-ink)}
+  .mt.producao .sb{background:#dfeaf6;color:#1f4d7d}.mt.pronto .sb{background:#e0f1e7;color:#1f6b3f}.mt.concluido .sb{background:#eee;color:#666}
+  .stbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+  .dl{margin:8px 0;font-size:15px}.dl b{display:block;font-size:12px;font-weight:600;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em}
+  @media (min-width:1000px){
+    .mgrid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+    .bolsa{padding:18px 20px}
+    .tk b{font-size:28px}
+    .gtxt{font-size:7px}
+    .bolsa .duo{display:grid;grid-template-columns:1.4fr 1fr;gap:24px}
+  }
 </style>
 </head>
 <body>
@@ -334,6 +376,7 @@
 
   <main class="wrap">
     <nav class="tabs" aria-label="Seções">
+      <button type="button" id="tabMonitor" aria-current="false" hidden>Monitor</button>
       <button type="button" id="tabPedidos" aria-current="false" hidden>Pedidos</button>
       <button type="button" id="tabAgenda" aria-current="page">Agenda</button>
       <button type="button" id="tabMapa" aria-current="false">Mapa</button>
@@ -365,6 +408,13 @@
       <div class="strip" id="strip"></div>
       <button class="btn ghost full" id="btnLembretes" type="button" hidden>Adicionar lembretes do dia ao calendário</button>
       <div id="lista"><p class="loading">Carregando…</p></div>
+    </section>
+
+    <section id="viewMonitor" hidden>
+      <div class="bolsa" id="bolsa"></div>
+      <div class="mhead"><h3>Pedidos de hoje</h3><span id="monResumo"></span></div>
+      <div class="mgrid" id="monGrid"></div>
+      <p class="pnote" style="margin-top:12px">Atualiza sozinho a cada 30 segundos. Toque em um pedido para ver os detalhes e mudar o status.</p>
     </section>
 
     <section id="viewPedidos" hidden>
@@ -453,6 +503,10 @@
   </form>
 </dialog>
 
+<dialog id="dlgMon">
+  <div class="sheet" id="monDet"></div>
+</dialog>
+
 <dialog id="dlgPed">
   <form class="sheet" id="formPed" method="dialog" novalidate>
     <h2 id="pedTitulo">Novo pedido</h2>
@@ -468,7 +522,7 @@
       <div>
         <label for="p_hora" id="p_horaLbl">Horário da entrega</label>
         <select id="p_horaSel" class="fld"></select>
-        <input id="p_hora" type="time" hidden>
+        <input id="p_hora" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Ex.: 14:30" hidden>
       </div>
     </div>
     <label for="p_cliente">Cliente</label>
@@ -643,10 +697,12 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v12" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v13" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !state.isOwner;
+    $("tabMonitor").hidden = !state.isOwner;
+    if (state.isOwner) { setView("monitor"); return; }
     setView("agenda");
     carregarDia();
   }
@@ -686,6 +742,9 @@
     $("viewPainel").hidden = v !== "painel";
     $("viewMapa").hidden = v !== "mapa";
     $("viewPedidos").hidden = v !== "pedidos";
+    $("viewMonitor").hidden = v !== "monitor";
+    $("tabMonitor").setAttribute("aria-current", v === "monitor" ? "page" : "false");
+    if (v === "monitor") carregarMonitor();
     $("tabPedidos").setAttribute("aria-current", v === "pedidos" ? "page" : "false");
     if (v === "pedidos") carregarPedidos();
     $("tabAgenda").setAttribute("aria-current", v === "agenda" ? "page" : "false");
@@ -701,6 +760,7 @@
   $("tabPainel").addEventListener("click", () => setView("painel"));
   $("tabMapa").addEventListener("click", () => setView("mapa"));
   $("tabPedidos").addEventListener("click", () => setView("pedidos"));
+  $("tabMonitor").addEventListener("click", () => setView("monitor"));
 
   /* ---- Agenda: dados ---- */
   async function carregarDia() {
@@ -905,6 +965,7 @@
       else desenharProx();
     }
     if (state.view === "mapa") desenharMapa();
+    if (state.view === "monitor") carregarMonitor(true);
   }, 30000);
 
   /* ---- Agenda: desenho ---- */
@@ -1174,9 +1235,201 @@
     carregarReceb();
   });
 
+  /* ---- Monitor de pedidos e painel estilo bolsa ---- */
+  const STATUS = [["novo", "Novo"], ["producao", "Em produção"], ["pronto", "Pronto"], ["concluido", "Concluído"]];
+  const stNome = (k) => (STATUS.find((x) => x[0] === k) || STATUS[0])[1];
+  const stKey = (k) => (STATUS.some((x) => x[0] === k) ? k : "novo");
+  state.mon = { pedidos: [], ontem: [], entregas: [], sig: "" };
+
+  function pct(v, ref) {
+    if (!ref) return v ? { t: "novo", c: "up" } : { t: "—", c: "eq" };
+    const d = ((v - ref) / ref) * 100;
+    if (Math.abs(d) < 0.5) return { t: "= ontem", c: "eq" };
+    return { t: (d > 0 ? "▲ " : "▼ ") + Math.abs(d).toFixed(0) + "%", c: d > 0 ? "up" : "dn" };
+  }
+  function acumulado(pedidos) {
+    let tot = 0;
+    return SLOTS.map((h) => {
+      pedidos.filter((p) => String(p.horario).slice(0, 5) === h).forEach((p) => { tot += Number(p.valor || 0); });
+      return tot;
+    });
+  }
+  function graficoVendas(hoje, ontem) {
+    const W = 360, H = 130, L = 30, B = 18, T = 8;
+    const max = Math.max(1, ...hoje, ...ontem);
+    const x = (i) => L + (i * (W - L - 6)) / (SLOTS.length - 1);
+    const y = (v) => T + (H - T - B) * (1 - v / max);
+    const linha = (a) => a.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+    let g = "";
+    for (let k = 0; k <= 2; k++) {
+      const v = (max * k) / 2, yy = y(v);
+      g += '<line x1="' + L + '" x2="' + (W - 6) + '" y1="' + yy + '" y2="' + yy + '" stroke="#3a2228"/><text class="gtxt" x="' + (L - 4) + '" y="' + (yy + 3) + '" text-anchor="end">' + (v >= 1000 ? (v / 1000).toFixed(1) + "k" : Math.round(v)) + "</text>";
+    }
+    SLOTS.forEach((h, i) => { if (i % 4 === 0) g += '<text class="gtxt" x="' + x(i) + '" y="' + (H - 4) + '" text-anchor="middle">' + h.slice(0, 2) + "h</text>"; });
+    const area = linha(hoje) + " L" + x(SLOTS.length - 1) + " " + y(0) + " L" + x(0) + " " + y(0) + " Z";
+    g += '<path d="' + area + '" fill="#E8B923" opacity=".16"/>';
+    g += '<path d="' + linha(ontem) + '" fill="none" stroke="#8d7a7e" stroke-width="1.5" stroke-dasharray="4 3"/>';
+    g += '<path d="' + linha(hoje) + '" fill="none" stroke="#E8B923" stroke-width="2.4" stroke-linejoin="round"/>';
+    return '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Vendas acumuladas por horário, hoje e ontem">' + g + "</svg>";
+  }
+  function graficoJanelas(usos) {
+    const W = 360, H = 120, L = 6, B = 18, T = 6;
+    const n = SLOTS.length, bw = (W - L - 6) / n;
+    let g = "";
+    const yy = (v) => T + (H - T - B) * (1 - Math.min(v, LIMITE) / LIMITE);
+    g += '<line x1="' + L + '" x2="' + (W - 6) + '" y1="' + yy(LIMITE) + '" y2="' + yy(LIMITE) + '" stroke="#3a2228" stroke-dasharray="3 3"/>';
+    SLOTS.forEach((h, i) => {
+      const u = usos[i], cor = u === 0 ? "#3a2228" : u >= LIMITE ? "#ff6b6b" : "#E8B923";
+      const hh = Math.max(3, (H - T - B) * (Math.min(u, LIMITE) / LIMITE));
+      g += '<rect x="' + (L + i * bw + 1.5).toFixed(1) + '" y="' + (H - B - hh).toFixed(1) + '" width="' + (bw - 3).toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="3" fill="' + cor + '"/>';
+      if (u > LIMITE) g += '<circle cx="' + (L + i * bw + bw / 2).toFixed(1) + '" cy="' + (T + 3) + '" r="3" fill="#3ddc84"/>';
+      if (i % 4 === 0) g += '<text class="gtxt" x="' + (L + i * bw + bw / 2).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + h.slice(0, 2) + "h</text>";
+    });
+    return '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Ocupação de cada janela de entrega hoje">' + g + "</svg>";
+  }
+
+  function ocupacao(lista, iso) {
+    // só conta janelas que ainda não terminaram, quando é hoje
+    const usos = SLOTS.map((h) => usado(lista.filter((e) => String(e.horario).slice(0, 5) === h)));
+    const livre = SLOTS.map((h) => iso !== hojeISO() || slotAberto(iso, h) || urgentePossivel(iso, h));
+    const cap = livre.filter(Boolean).length * LIMITE;
+    const ocup = usos.reduce((s, u, i) => s + (livre[i] ? Math.min(u, LIMITE) : 0), 0);
+    return { usos, pct: cap ? (ocup / cap) * 100 : 0, cap };
+  }
+
+  function desenharMonitor() {
+    const m = state.mon, hoje = hojeISO();
+    const pH = m.pedidos, pO = m.ontem;
+    const vend = pH.reduce((s, p) => s + Number(p.valor || 0), 0);
+    const vendO = pO.reduce((s, p) => s + Number(p.valor || 0), 0);
+    const entH = m.entregas.filter((e) => e.data === hoje);
+    const oc = ocupacao(entH, hoje);
+    const dV = pct(vend, vendO), dP = pct(pH.length, pO.length);
+    const abertos = pH.filter((p) => stKey(p.status) !== "concluido").length;
+
+    let dias = "";
+    for (let k = 0; k < 7; k++) {
+      const iso = somaDias(hoje, k);
+      const o = ocupacao(m.entregas.filter((e) => e.data === iso), iso);
+      const cor = o.pct >= 85 ? "#ff6b6b" : o.pct >= 50 ? "#E8B923" : "#3ddc84";
+      const nome = k === 0 ? "Hoje" : k === 1 ? "Amanhã" : new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "numeric" }).replace(".", "");
+      dias += '<div class="dia"><span>' + nome + '</span><div class="tr"><span style="width:' + o.pct.toFixed(0) + "%;background:" + cor + '"></span></div><em>' + o.pct.toFixed(0) + "%</em></div>";
+    }
+    $("bolsa").innerHTML =
+      '<div class="tick">' +
+      '<div class="tk"><small>Vendas hoje</small><b>' + brl(vend) + '</b><span class="d ' + dV.c + '">' + dV.t + "</span></div>" +
+      '<div class="tk"><small>Pedidos hoje</small><b>' + pH.length + '</b><span class="d ' + dP.c + '">' + dP.t + "</span></div>" +
+      '<div class="tk"><small>Janelas ocupadas</small><b>' + oc.pct.toFixed(0) + '%</b><span class="d ' + (oc.pct >= 85 ? "dn" : oc.pct >= 50 ? "eq" : "up") + '">' + (oc.pct >= 85 ? "quase cheio" : oc.pct >= 50 ? "movimentado" : "com folga") + "</span></div>" +
+      "</div>" +
+      '<div class="duo"><div class="gr"><h3>Vendas acumuladas por horário</h3>' + graficoVendas(acumulado(pH), acumulado(pO)) +
+      '<div class="leg2"><span><i style="background:#E8B923"></i>Hoje</span><span><i style="background:#8d7a7e"></i>Ontem</span></div></div>' +
+      '<div class="gr"><h3>Janelas de entrega hoje</h3>' + graficoJanelas(oc.usos) +
+      '<div class="leg2"><span><i style="background:#3a2228"></i>Livre</span><span><i style="background:#E8B923"></i>1 vaga</span><span><i style="background:#ff6b6b"></i>Lotada</span><span><i style="background:#3ddc84"></i>Encaixe</span></div></div></div>' +
+      '<div class="gr" style="margin:0"><h3>Ocupação dos próximos 7 dias</h3><div class="dias">' + dias + "</div></div>";
+
+    const ord = pH.slice().sort((a, b) => (stKey(a.status) === "concluido") - (stKey(b.status) === "concluido") || String(a.horario).localeCompare(String(b.horario)));
+    $("monResumo").textContent = pH.length ? abertos + " em andamento" : "";
+    $("monGrid").innerHTML = ord.length ? ord.map((p) => {
+      const k = stKey(p.status), ent = p.tipo === "entrega";
+      return '<button type="button" class="mt ' + k + '" data-id="' + p.id + '"><div class="h"><span>' + String(p.horario).slice(0, 5) + "</span><span>" + (ent ? "Entrega" : "Retirada") + '</span></div><div class="c">' + esc(p.cliente) + '</div><div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + "</span><span>" + brl(p.valor || 0) + "</span></div></button>";
+    }).join("") : '<p class="empty" style="grid-column:1/-1">Nenhum pedido para hoje.</p>';
+  }
+
+  async function carregarMonitor(silencioso) {
+    if (!silencioso) $("monGrid").innerHTML = '<p class="loading" style="grid-column:1/-1">Carregando…</p>';
+    const hoje = hojeISO(), ontem = somaDias(hoje, -1), fim = somaDias(hoje, 6);
+    const [rp, re] = await Promise.all([
+      db.from("pedidos").select("*").gte("data", ontem).lte("data", hoje).order("horario", { ascending: true }),
+      db.from("entregas").select("data,horario,cidade").gte("data", hoje).lte("data", fim)
+    ]);
+    if (rp.error) {
+      $("bolsa").innerHTML = "";
+      $("monGrid").innerHTML = '<p class="empty" style="grid-column:1/-1">Não consegui carregar os pedidos. Detalhe técnico: ' + esc(rp.error.message || rp.error.code || "sem resposta") + "</p>";
+      return;
+    }
+    state.mon.pedidos = rp.data.filter((p) => p.data === hoje);
+    state.mon.ontem = rp.data.filter((p) => p.data === ontem);
+    state.mon.entregas = re.error ? [] : re.data.map((x) => ({ ...x, horario: String(x.horario).slice(0, 5) }));
+    if (state.view === "monitor") desenharMonitor();
+  }
+
+  async function abrirDetalhe(id) {
+    const p = state.mon.pedidos.find((x) => x.id === id);
+    if (!p) return;
+    const k = stKey(p.status), ent = p.tipo === "entrega";
+    let end = "";
+    if (ent) {
+      const r = await db.from("entregas").select("rua,numero,bairro,cidade,complemento,entregue,saiu_em").eq("pedido_id", p.id).limit(1);
+      const e = r.data && r.data[0];
+      if (e) end = '<div class="dl"><b>Endereço</b>' + esc(e.rua) + ", " + esc(e.numero) + " - " + esc(e.bairro) + ", " + esc(e.cidade || CIDADE_BASE) + (e.complemento ? "<br>" + esc(e.complemento) : "") + "<br><small>" + (e.entregue ? "Entrega concluída" : e.saiu_em ? "Entregador em rota" : "Aguardando saída") + "</small></div>";
+    }
+    $("monDet").innerHTML =
+      "<h2>" + esc(p.cliente) + "</h2>" +
+      '<div class="dl"><b>' + (ent ? "Entrega" : "Retirada") + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
+      (p.descricao ? '<div class="dl"><b>Descrição</b>' + esc(p.descricao) + "</div>" : "") +
+      end +
+      '<div class="dl"><b>Contato</b>' + esc(p.telefone || "") + "</div>" +
+      '<div class="dl"><b>Pagamento</b>' + brl(p.valor || 0) + (p.forma_pgto ? " · " + esc(p.forma_pgto) : "") + " · " + (p.pago ? "Pago" : "A receber") + "</div>" +
+      '<div class="dl"><b>Status</b></div><div class="stbtns" id="stBtns">' +
+      STATUS.map((x) => '<button type="button" class="chip" style="border-radius:12px" data-st="' + x[0] + '" aria-pressed="' + (x[0] === k) + '">' + x[1] + "</button>").join("") + "</div>" +
+      '<div class="actions"><button class="btn ghost" type="button" id="monEditar">Editar pedido</button><button class="btn" type="button" id="monFechar">Fechar</button></div>';
+    $("monFechar").addEventListener("click", () => $("dlgMon").close());
+    $("monEditar").addEventListener("click", () => { $("dlgMon").close(); abrirPedido(p); });
+    $("stBtns").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-st]");
+      if (!b) return;
+      const novo = b.dataset.st;
+      const r = await db.from("pedidos").update({ status: novo }).eq("id", p.id);
+      if (r.error) return toast("Não consegui mudar o status. Tente de novo.");
+      p.status = novo;
+      $("dlgMon").close();
+      toast("Status: " + stNome(novo));
+      desenharMonitor();
+    });
+    $("dlgMon").showModal();
+  }
+  $("monGrid").addEventListener("click", (e) => {
+    const b = e.target.closest(".mt");
+    if (b) abrirDetalhe(b.dataset.id);
+  });
+
   /* ---- Pedidos (PDV) ---- */
   const dlgPed = $("dlgPed");
-  $("p_horaSel").innerHTML = SLOTS.map((h) => "<option>" + h + "</option>").join("");
+  $("p_horaSel").innerHTML = "";
+  function parseHora(txt) {
+    const t = String(txt || "").trim().toLowerCase().replace("h", ":");
+    let hh, mm;
+    const m = t.match(/^(\d{1,2})(?::?(\d{2}))?$/);
+    if (!m) return null;
+    hh = Number(m[1]); mm = m[2] ? Number(m[2]) : 0;
+    if (hh > 23 || mm > 59) return null;
+    return String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+  }
+  $("p_hora").addEventListener("blur", () => { const v = parseHora($("p_hora").value); if (v) $("p_hora").value = v; });
+
+  // horários de entrega que o PDV oferece: os mesmos critérios da agenda
+  let horasTok = 0;
+  async function atualizarHoras() {
+    const iso = $("p_data").value, sel = $("p_horaSel");
+    if (!iso || state.pedEdit) return;
+    const tok = ++horasTok;
+    sel.innerHTML = '<option value="">Carregando…</option>';
+    const r = await db.from("entregas").select("horario,cidade").eq("data", iso);
+    if (tok !== horasTok) return;
+    const rows = (r.data || []).map((x) => ({ horario: String(x.horario).slice(0, 5), cidade: x.cidade }));
+    const ops = [];
+    SLOTS.forEach((h) => {
+      const aberto = slotAberto(iso, h), urg = urgentePossivel(iso, h);
+      if (!aberto && !urg) return;
+      const uso = usado(rows.filter((x) => x.horario === h));
+      const livres = LIMITE - uso;
+      let t = h + " · " + (livres <= 0 ? "lotado, só encaixe" : livres + (livres === 1 ? " vaga" : " vagas"));
+      if (!aberto) t += " · urgente";
+      ops.push('<option value="' + h + '">' + t + "</option>");
+    });
+    sel.innerHTML = ops.length ? ops.join("") : '<option value="">Sem horários neste dia</option>';
+  }
+  $("p_data").addEventListener("change", atualizarHoras);
 
   function pedTipo() {
     return document.querySelector("#pTipo .chip[aria-pressed=\"true\"]").dataset.t;
@@ -1187,6 +1440,7 @@
     $("p_hora").hidden = t !== "retirada";
     $("p_horaLbl").textContent = t === "entrega" ? "Horário da entrega" : "Horário da retirada";
     $("pedSalvar").textContent = state.pedEdit ? "Salvar alterações" : (t === "entrega" ? "Continuar para o endereço" : "Salvar pedido");
+    if (t === "entrega" && !state.pedEdit) atualizarHoras();
   }
   $("pTipo").addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
@@ -1201,7 +1455,7 @@
     const t = item ? item.tipo : "entrega";
     $("p_data").value = item ? item.data : state.date >= hojeISO() ? state.date : hojeISO();
     const h = item ? String(item.horario).slice(0, 5) : "";
-    $("p_horaSel").value = SLOTS.includes(h) ? h : SLOTS[0];
+    if (item) $("p_horaSel").innerHTML = '<option value="' + h + '">' + h + "</option>";
     $("p_hora").value = h;
     $("p_cliente").value = item ? item.cliente : "";
     $("p_tel").value = item ? (item.telefone || "") : "";
@@ -1235,11 +1489,11 @@
       pago: $("p_pago").checked
     };
     const data = $("p_data").value;
-    const hora = tipo === "entrega" ? $("p_horaSel").value : $("p_hora").value;
+    const hora = tipo === "entrega" ? $("p_horaSel").value : parseHora($("p_hora").value);
     if (!dados.cliente || !dados.produto) return falha("Preencha cliente e produto.");
     if (digitos(dados.telefone).length < 10) return falha("Informe o telefone do cliente com DDD.");
     if (!data) return falha("Escolha a data.");
-    if (!hora) return falha("Escolha o horário.");
+    if (!hora) return falha(tipo === "entrega" ? "Escolha um horário disponível para a entrega." : "Digite o horário da retirada, por exemplo 14:30.");
     if (dados.valor === null) return falha("Informe o valor do pedido.");
     if (Number.isNaN(dados.valor)) return falha("Valor inválido. Use só números, por exemplo 89,90.");
 
@@ -1254,7 +1508,7 @@
       }
       $("pedSalvar").disabled = false;
       if (r.error) return falha("Não consegui salvar. Confira a internet e tente de novo.");
-      dlgPed.close(); toast("Pedido salvo."); carregarPedidos();
+      dlgPed.close(); toast("Pedido salvo."); carregarPedidos(); if (state.view === "monitor") carregarMonitor();
       return;
     }
     if (tipo === "retirada") {
