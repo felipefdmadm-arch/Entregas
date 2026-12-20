@@ -330,6 +330,7 @@
   .mt .c{font-weight:600;margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mt .p{font-size:13px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mt .f{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px}
+  .mt .nm{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
   .mdone{margin-top:4px}
   .mdone summary{cursor:pointer;font-weight:600;color:var(--ink-2);padding:8px 2px}
   .mdone .mgrid{margin-top:8px}
@@ -734,7 +735,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v16" : state.isBalcao ? "Tablet da loja · v16" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v17" : state.isBalcao ? "Tablet da loja · v17" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1521,7 +1522,7 @@
     $("monResumo").textContent = pH.length ? abertos + " em andamento" : "";
     const tile = (p) => {
       const k = stEf(p), ent = p.tipo === "entrega";
-      return '<button type="button" class="mt ' + k + '" data-id="' + p.id + '"><div class="h"><span>' + String(p.horario).slice(0, 5) + "</span><span>" + (ent ? "Entrega" : "Retirada") + '</span></div><div class="c">' + esc(p.cliente) + '</div><div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + '</span><span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span></div>" + statusEntrega(p, mapaEnt) + "</button>";
+      return '<button type="button" class="mt ' + k + '" data-id="' + p.id + '"><div class="h"><span>' + String(p.horario).slice(0, 5) + "</span><span>" + (ent ? "Entrega" : "Retirada") + '</span></div><div class="c">' + esc(p.cliente) + '</div>' + (p.numero ? '<div class="nm">#' + esc(p.numero) + "</div>" : "") + '<div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + '</span><span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span></div>" + statusEntrega(p, mapaEnt) + "</button>";
     };
     const ativos = ord.filter((p) => stEf(p) !== "concluido"), feitos = ord.filter((p) => stEf(p) === "concluido");
     let h = ativos.map(tile).join("");
@@ -1568,6 +1569,7 @@
     }
     $("monDet").innerHTML =
       "<h2>" + esc(p.cliente) + "</h2>" +
+      (p.numero ? '<div class="dl"><b>Pedido</b>#' + esc(p.numero) + "</div>" : "") +
       '<div class="dl"><b>' + (ent ? "Entrega" : "Retirada") + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
       (p.descricao ? '<div class="dl"><b>Descrição</b>' + esc(p.descricao) + "</div>" : "") +
       end +
@@ -1720,10 +1722,11 @@
       const r = await db.from("pedidos").insert({
         tipo: "retirada", cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, descricao: dados.descricao,
         data, horario: hora, valor: dados.valor, forma_pgto: dados.forma, pago: dados.pago
-      });
+      }).select("numero");
       $("pedSalvar").disabled = false;
-      if (r.error) return falha("Não consegui salvar. Confira a internet e se o passo do Supabase para pedidos foi feito.");
-      dlgPed.close(); toast("Retirada registrada."); carregarPedidos();
+      if (r.error) return falha("Não consegui salvar. Detalhe técnico: " + (r.error.message || r.error.code));
+      const nr = r.data && r.data[0] && r.data[0].numero;
+      dlgPed.close(); toast("Retirada registrada." + (nr ? " Pedido " + nr + "." : "")); carregarPedidos();
       return;
     }
     // entrega: segue para o formulário de endereço, que respeita vagas, encaixe e montagem
@@ -1760,6 +1763,7 @@
       }
       const ent = p.tipo === "entrega";
       html += '<div class="ped"><div class="top"><span class="cli">' + esc(p.cliente) + '</span><span class="hr">' + String(p.horario).slice(0, 5) + "</span></div>" +
+        (p.numero ? '<div class="sub2" style="margin:0">Pedido #' + esc(p.numero) + "</div>" : "") +
         '<div class="sub2">' + esc(p.produto) + (p.descricao ? ". " + esc(p.descricao) : "") + "</div>" +
         '<div class="tags"><span class="tg ent">' + (ent ? "Entrega" : "Retirada") + "</span>" +
         '<span class="tg">' + brl(p.valor || 0) + (p.forma_pgto ? " · " + esc(p.forma_pgto) : "") + "</span>" +
@@ -2342,17 +2346,18 @@
     let res, idSalvo = null, enderecoMudou = true;
     const edicao = !!state.editing;
     const ped = !edicao ? state.pedidoNovo : null;
-    let pedId = null;
+    let pedId = null, numPed = null;
     if (ped) {
       const rp = await db.from("pedidos").insert({
         tipo: "entrega", cliente, telefone, produto, descricao: ped.descricao, data: state.date, horario: state.slot,
         valor: ped.valor, forma_pgto: ped.forma, pago: ped.pago
-      }).select("id");
+      }).select("id,numero");
       if (rp.error || !rp.data || !rp.data[0]) {
         $("salvar").disabled = false;
         return falha("Não consegui salvar o pedido. Detalhe técnico: " + (rp.error ? (rp.error.message || rp.error.code) : "sem resposta do banco"));
       }
       pedId = rp.data[0].id;
+      numPed = rp.data[0].numero || null;
     }
     if (edicao) {
       enderecoMudou = chaveGeo(state.editing) !== chaveGeo({ rua, numero, bairro, cidade });
@@ -2378,7 +2383,7 @@
       await db.from("pedidos").update({ cliente, telefone, produto }).eq("id", state.editing.pedido_id);
     }
     dlg.close();
-    toast("Entrega salva.");
+    toast("Entrega salva." + (numPed ? " Pedido " + numPed + "." : ""));
     carregarDia();
     if (idSalvo && enderecoMudou) localizarEmSegundoPlano(idSalvo, { rua, numero, bairro, cidade }, edicao);
     if (state.view === "pedidos") carregarPedidos();
