@@ -331,6 +331,9 @@
   .mt .p{font-size:13px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mt .f{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px}
   .mt .nm{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+  a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center}
+  .btn.danger{color:#b3261e;border-color:#e8b9b5}
+  .ped .acts{flex-wrap:wrap}
   .mdone{margin-top:4px}
   .mdone summary{cursor:pointer;font-weight:600;color:var(--ink-2);padding:8px 2px}
   .mdone .mgrid{margin-top:8px}
@@ -735,7 +738,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v17" : state.isBalcao ? "Tablet da loja · v17" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v18" : state.isBalcao ? "Tablet da loja · v18" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1557,42 +1560,97 @@
     }
   }
 
-  async function abrirDetalhe(id) {
-    const p = state.mon.pedidos.find((x) => x.id === id);
+  function dataBR(iso) { return iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4); }
+  function textoAndamento(p, e) {
+    const ent = p.tipo === "entrega", k = stEf(p);
+    if (ent && e && e.entregue) return "Seu pedido foi entregue. Obrigado pela preferência!";
+    if (!ent && k === "concluido") return "Seu pedido foi retirado. Obrigado pela preferência!";
+    if (k === "concluido") return "Pedido concluído. Obrigado pela preferência!";
+    if (ent && e && e.saiu_em) return "Seu pedido saiu para entrega.";
+    if (k === "pronto") return ent ? "Seu pedido está pronto e aguarda a saída para entrega." : "Seu pedido está pronto para retirada na loja.";
+    if (k === "producao") return "Seu pedido está em produção com as nossas floristas.";
+    return "Recebemos o seu pedido.";
+  }
+  function msgComprovante(p, e) {
+    const ent = p.tipo === "entrega";
+    let t = "*Flor de Maria*\n*Comprovante do pedido #" + (p.numero || "") + "*\n\n" +
+      "Cliente: " + p.cliente + "\nProduto: " + p.produto + "\n" +
+      (p.descricao ? "Detalhes: " + p.descricao + "\n" : "") +
+      (ent ? "Entrega em " : "Retirada em ") + dataBR(p.data) + " às " + String(p.horario).slice(0, 5) + "\n" +
+      (ent && e ? "Endereço: " + e.rua + ", " + e.numero + " - " + e.bairro + ", " + (e.cidade || CIDADE_BASE) + (e.complemento ? " (" + e.complemento + ")" : "") + "\n" : "") +
+      "\nValor: " + brl(p.valor || 0) + (p.forma_pgto ? " (" + p.forma_pgto + ")" : "") + "\n" +
+      "Pagamento: " + (p.pago ? "PAGO" : "A RECEBER") + "\n\n" +
+      "Situação: " + textoAndamento(p, e);
+    return t;
+  }
+  function msgAndamento(p, e) {
+    return "*Flor de Maria*\nPedido #" + (p.numero || "") + "\n\n" + textoAndamento(p, e);
+  }
+  function linkZapPedido(p, msg) {
+    const n = numeroBR(p.telefone);
+    return n ? "https://wa.me/" + n + "?text=" + encodeURIComponent(msg) : "";
+  }
+
+  async function excluirPedido(p) {
+    const ent = p.tipo === "entrega";
+    const msg = "Excluir o pedido " + (p.numero ? "#" + p.numero + " " : "") + "de " + p.cliente + "?" + (ent ? " A entrega ligada a ele também será removida da agenda." : "") + " Isso não pode ser desfeito.";
+    if (!confirm(msg)) return false;
+    if (ent) {
+      const r1 = await db.from("entregas").delete().eq("pedido_id", p.id);
+      if (r1.error) { toast("Não consegui remover a entrega. Tente de novo."); return false; }
+    }
+    const r2 = await db.from("pedidos").delete().eq("id", p.id);
+    if (r2.error) { toast("Não consegui excluir o pedido. Tente de novo."); return false; }
+    state.mon.histTs = 0;
+    toast("Pedido excluído.");
+    if (state.view === "monitor") carregarMonitor(true);
+    if (state.view === "pedidos") carregarPedidos();
+    if (state.logged) carregarDia();
+    return true;
+  }
+
+  async function abrirDetalhe(id, obj) {
+    const p = obj || state.mon.pedidos.find((x) => x.id === id);
     if (!p) return;
     const k = stEf(p), ent = p.tipo === "entrega";
-    let end = "";
+    let end = "", e = null;
     if (ent) {
       const r = await db.from("entregas").select("rua,numero,bairro,cidade,complemento,entregue,saiu_em").eq("pedido_id", p.id).limit(1);
-      const e = r.data && r.data[0];
+      e = r.data && r.data[0];
       if (e) end = '<div class="dl"><b>Endereço</b>' + esc(e.rua) + ", " + esc(e.numero) + " - " + esc(e.bairro) + ", " + esc(e.cidade || CIDADE_BASE) + (e.complemento ? "<br>" + esc(e.complemento) : "") + "<br><small>" + (e.entregue ? "Entrega concluída" : e.saiu_em ? "Entregador em rota" : "Aguardando saída") + "</small></div>";
     }
+    const lc = linkZapPedido(p, msgComprovante(p, e)), la = linkZapPedido(p, msgAndamento(p, e));
     $("monDet").innerHTML =
       "<h2>" + esc(p.cliente) + "</h2>" +
       (p.numero ? '<div class="dl"><b>Pedido</b>#' + esc(p.numero) + "</div>" : "") +
-      '<div class="dl"><b>' + (ent ? "Entrega" : "Retirada") + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
+      '<div class="dl"><b>' + (ent ? "Entrega" : "Retirada") + " em " + dataBR(p.data) + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
       (p.descricao ? '<div class="dl"><b>Descrição</b>' + esc(p.descricao) + "</div>" : "") +
       end +
       '<div class="dl"><b>Contato</b>' + esc(p.telefone || "") + "</div>" +
       '<div class="dl"><b>Pagamento</b>' + brl(p.valor || 0) + (p.forma_pgto ? " · " + esc(p.forma_pgto) : "") + " · " + (p.pago ? "Pago" : "A receber") + "</div>" +
       '<div class="dl"><b>Status</b></div><div class="stbtns" id="stBtns">' +
       STATUS.map((x) => '<button type="button" class="chip" style="border-radius:12px" data-st="' + x[0] + '" aria-pressed="' + (x[0] === k) + '">' + x[1] + "</button>").join("") + "</div>" +
-      '<div class="actions"><button class="btn ghost" type="button" id="monEditar">Editar pedido</button><button class="btn" type="button" id="monFechar">Fechar</button></div>';
+      '<div class="dl"><b>Avisar o cliente pelo WhatsApp</b></div>' +
+      (lc ? '<div class="stbtns"><a class="btn ghost" id="zapComp" href="' + lc + '" target="_blank" rel="noopener">Enviar comprovante</a><a class="btn ghost" id="zapAnd" href="' + la + '" target="_blank" rel="noopener">Avisar andamento</a></div>' : '<p class="pnote">Telefone do cliente inválido para WhatsApp. Edite o pedido e informe o DDD.</p>') +
+      '<div class="actions"><button class="btn ghost" type="button" id="monEditar">Editar pedido</button><button class="btn" type="button" id="monFechar">Fechar</button></div>' +
+      (state.isOwner ? '<button class="btn ghost danger" type="button" id="monExcluir" style="width:100%;margin-top:8px">Excluir pedido</button>' : "");
     $("monFechar").addEventListener("click", () => $("dlgMon").close());
     $("monEditar").addEventListener("click", () => { $("dlgMon").close(); abrirPedido(p); });
-    $("stBtns").addEventListener("click", async (e) => {
-      const b = e.target.closest("[data-st]");
+    if ($("monExcluir")) $("monExcluir").addEventListener("click", async () => { if (await excluirPedido(p)) $("dlgMon").close(); });
+    $("stBtns").addEventListener("click", async (ev) => {
+      const b = ev.target.closest("[data-st]");
       if (!b) return;
       const novo = b.dataset.st;
       const r = await db.from("pedidos").update({ status: novo }).eq("id", p.id);
       if (r.error) return toast("Não consegui mudar o status. Tente de novo.");
       p.status = novo;
       state.mon.histTs = 0;
-      $("dlgMon").close();
-      toast("Status: " + stNome(novo));
-      desenharMonitor();
+      toast("Status: " + stNome(novo) + ". Toque em Avisar andamento para informar o cliente.");
+      if (state.view === "monitor") desenharMonitor();
+      if (state.view === "pedidos") desenharPedidos();
+      abrirDetalhe(p.id, p);
     });
-    $("dlgMon").showModal();
+    if (!$("dlgMon").open) $("dlgMon").showModal();
   }
   $("monGrid").addEventListener("click", (e) => {
     const b = e.target.closest(".mt");
@@ -1770,8 +1828,9 @@
         '<span class="tg' + (p.pago ? " pg" : "") + '">' + (p.pago ? "Pago" : "A receber") + "</span></div>" +
         '<div class="acts">' +
         (ent && !state.isBalcao ? '<button class="btn ghost" type="button" data-pa="agenda" data-id="' + p.id + '">Ver na agenda</button>' : "") +
+        '<button class="btn ghost" type="button" data-pa="detalhes" data-id="' + p.id + '">Detalhes e WhatsApp</button>' +
         '<button class="btn ghost" type="button" data-pa="editar" data-id="' + p.id + '">Editar</button>' +
-        (ent || state.isBalcao ? "" : '<button class="btn ghost" type="button" data-pa="remover" data-id="' + p.id + '">Remover</button>') +
+        (state.isOwner ? '<button class="btn ghost danger" type="button" data-pa="excluir" data-id="' + p.id + '">Excluir</button>' : "")+
         "</div></div>";
     });
     $("pedLista").innerHTML = html;
@@ -1783,12 +1842,8 @@
     if (!p) return;
     if (b.dataset.pa === "editar") abrirPedido(p);
     if (b.dataset.pa === "agenda") { state.date = p.data; setView("agenda"); carregarDia(); }
-    if (b.dataset.pa === "remover") {
-      if (!confirm("Remover a retirada de " + p.cliente + "?")) return;
-      const r = await db.from("pedidos").delete().eq("id", p.id);
-      if (r.error) return toast("Não consegui remover. Tente de novo.");
-      toast("Pedido removido."); carregarPedidos();
-    }
+    if (b.dataset.pa === "detalhes") abrirDetalhe(p.id, p);
+    if (b.dataset.pa === "excluir") excluirPedido(p);
   });
 
   /* ---- Mapa (Hortolândia) ---- */
