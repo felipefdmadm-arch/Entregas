@@ -469,7 +469,7 @@
     </section>
 
     <section id="viewMonitor" hidden>
-      <div class="mhead"><h3 id="monTitulo">Pedidos de hoje</h3><span id="monResumo"></span><button type="button" class="chip" id="btn48" hidden>Próximas 48h</button><button type="button" class="chip" id="btnFech" hidden>Fechamento do dia</button></div>
+      <div class="mhead"><h3 id="monTitulo">Pedidos de hoje</h3><span id="monResumo"></span><button type="button" class="chip" id="btn48" hidden>Próximas 48h</button><button type="button" class="chip" id="btnSom" hidden>🔔 Som</button><button type="button" class="chip" id="btnFech" hidden>Fechamento do dia</button></div>
       <div class="mgrid" id="monGrid"></div>
       <p class="pnote" style="margin:10px 0 16px">Atualiza sozinho a cada 30 segundos. Toque em um pedido para ver os detalhes e mudar o status.</p>
       <div class="bolsa" id="bolsa"></div>
@@ -783,7 +783,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v28" : state.isBalcao ? "Tablet da loja · v28" : state.isProducao ? "Produção · v28" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v29" : state.isBalcao ? "Tablet da loja · v29" : state.isProducao ? "Produção · v29" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1682,6 +1682,9 @@
     state.mon.ontem = rp.data.filter((p) => p.data === ontem);
     state.mon.fut = rp.data.filter((p) => p.data > hoje);
     state.mon.entregas = re.error ? [] : re.data.map((x) => ({ ...x, horario: String(x.horario).slice(0, 5) }));
+    state.mon.mapa = {}; state.mon.entregas.forEach((e) => { if (e.pedido_id) state.mon.mapa[e.pedido_id] = e; });
+    avisarNovos();
+    state.mon.entregas = re.error ? [] : re.data.map((x) => ({ ...x, horario: String(x.horario).slice(0, 5) }));
     if (state.view === "monitor") { desenharMonitor(); desenharAnalise(); }
     if (!state.isBalcao && !state.isProducao && (!state.mon.hist || Date.now() - state.mon.histTs > 300000)) {
       pedidosHistorico().then((h) => {
@@ -1759,6 +1762,59 @@
   /* ---- Foto de inspiração (1 por pedido, Storage privado) ---- */
   const BUCKET = "pedidos-fotos";
   const ANTECIPA_ATE = "09:30";
+
+  /* ---- Som de novo pedido (produção) ---- */
+  let ac = null;
+  function audio() {
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch (e) { /* sem áudio */ }
+    return ac;
+  }
+  document.addEventListener("pointerdown", () => { if (state.isProducao) audio(); });
+  function tocarAlerta(urgente) {
+    const a = audio();
+    if (!a || a.state !== "running") return false;
+    const t = a.currentTime, notas = urgente ? [988, 1319, 988, 1319] : [659, 880];
+    notas.forEach((f, i) => {
+      const o = a.createOscillator(), g = a.createGain(), ini = t + i * 0.2;
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, ini);
+      g.gain.exponentialRampToValueAtTime(0.4, ini + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ini + 0.4);
+      o.connect(g); g.connect(a.destination);
+      o.start(ini); o.stop(ini + 0.45);
+    });
+    try { if (navigator.vibrate) navigator.vibrate(urgente ? [200, 100, 200] : [200]); } catch (e) { /* ignora */ }
+    return true;
+  }
+  state.somOn = true;
+  try { if (localStorage.getItem("somProducao") === "0") state.somOn = false; } catch (e) { /* ignora */ }
+  function rotuloSom() {
+    const b = $("btnSom"); b.hidden = !state.isProducao;
+    b.textContent = !state.somOn ? "🔕 Som desligado" : (ac && ac.state === "running" ? "🔔 Som ligado" : "🔔 Toque aqui para ativar o som");
+  }
+  $("btnSom").addEventListener("click", () => {
+    audio();
+    state.somOn = ac && ac.state === "running" && state.somOn ? false : true;
+    try { localStorage.setItem("somProducao", state.somOn ? "1" : "0"); } catch (e) { /* ignora */ }
+    if (state.somOn) setTimeout(() => { tocarAlerta(false); rotuloSom(); }, 50);
+    rotuloSom();
+  });
+  // pedidos que a produção precisa ver na fila: novos de hoje + entregas/retiradas cedo de amanhã
+  function filaNova() {
+    const m = state.mon, hoje = hojeISO(), amanha = somaDias(hoje, 1);
+    return m.pedidos.concat((m.fut || []).filter((p) => (p.tipo === "entrega" || p.tipo === "retirada") && p.data === amanha && String(p.horario).slice(0, 5) <= ANTECIPA_ATE))
+      .filter((p) => stEf(p) === "novo");
+  }
+  function avisarNovos() {
+    if (!state.isProducao) return;
+    const fila = filaNova();
+    if (state.mon.vistos) {
+      const novos = fila.filter((p) => !state.mon.vistos.has(p.id));
+      if (novos.length && state.somOn) tocarAlerta(novos.some((p) => p.tipo === "togo"));
+    }
+    state.mon.vistos = new Set(fila.map((p) => p.id));
+    rotuloSom();
+  }
   function reduzirFoto(file) {
     return new Promise((res, rej) => {
       const img = new Image(), u = URL.createObjectURL(file);
