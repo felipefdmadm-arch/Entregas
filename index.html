@@ -393,6 +393,10 @@
 .fotoPrev{width:100%;max-height:200px;object-fit:cover;border-radius:12px;margin:6px 0}
 .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;z-index:99999;cursor:zoom-out}
 .lightbox img{max-width:96vw;max-height:92vh;border-radius:8px}
+.flc{padding:10px 0;border-top:1px solid #3a2228}
+.flc:first-of-type{border-top:0}
+.flh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.flh span{color:#e8d8da;font-size:.9rem}
 .aguardaprod{margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff4e0;color:#8a5a00;border:1px solid #E8B923;font-size:.85rem;font-weight:600}
 .tag.prontoret{background:#e3f7ea;color:#14633a;border:1px solid #3ddc84;font-weight:700}
 </style>
@@ -779,7 +783,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v27" : state.isBalcao ? "Tablet da loja · v27" : state.isProducao ? "Produção · v27" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v28" : state.isBalcao ? "Tablet da loja · v28" : state.isProducao ? "Produção · v28" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1464,6 +1468,24 @@
     const dsem = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
     const sem = agrupar(L, (p) => { const i = new Date(p.data + "T12:00:00").getDay(); return { id: i, nome: dsem[i] }; }).slice(0, 7);
 
+    // tempo de produção por produto (top 10 mais produzidos) e produtividade por florista
+    const nomeProd = (p) => String(p.produto || "").trim() || "Sem nome";
+    const prodMap = {};
+    tprod.forEach((x) => { const k = normTxt(nomeProd(x.p)), nm = nomeProd(x.p); const o = prodMap[k] || (prodMap[k] = { c: {}, n: 0, t: 0 }); o.c[nm] = (o.c[nm] || 0) + 1; o.n++; o.t += x.min; });
+    const prodRows = Object.values(prodMap).map((o) => ({ nome: Object.entries(o.c).sort((a, b) => b[1] - a[1])[0][0], n: o.n, m: o.t / o.n })).sort((a, b) => b.n - a.n || a.m - b.m).slice(0, 10);
+    const feitosFl = L.filter((p) => p.florista_id && p.pronto_em);
+    const flMap = {};
+    feitosFl.forEach((p) => {
+      const o = flMap[p.florista_id] || (flMap[p.florista_id] = { nome: (state.floristasMap[p.florista_id] || {}).nome || "Florista removida", n: 0, v: 0, t: 0, nt: 0, pr: {} });
+      o.n++; o.v += p.valor;
+      if (p.aceito_em) { const m = (new Date(p.pronto_em) - new Date(p.aceito_em)) / 60000; if (m >= 0 && m < 600) { o.t += m; o.nt++; const k = normTxt(nomeProd(p)), q = o.pr[k] || (o.pr[k] = { nome: nomeProd(p), n: 0, t: 0 }); q.n++; q.t += m; } }
+    });
+    const flRows = Object.values(flMap).sort((a, b) => b.n - a.n);
+    const flHtml = flRows.length ? flRows.map((o) => {
+      const pr = Object.values(o.pr).sort((a, b) => b.n - a.n).slice(0, 4);
+      return '<div class="flc"><div class="flh"><b>' + esc(o.nome) + "</b><span>" + o.n + " pedido(s) · " + brl(o.v) + " · média " + (o.nt ? (o.t / o.nt).toFixed(0) + " min" : "—") + "</span></div>" +
+        (pr.length ? minBars(pr.map((q) => ({ nome: q.nome, n: q.n, m: q.t / q.n }))) : "") + "</div>";
+    }).join("") : '<p class="pnote" style="color:#c9aab0">Ainda sem dados neste período.</p>';
     const chips = '<div class="chips" role="group" aria-label="Período">' + PERIODOS_AN.map((x) => '<button type="button" class="chip" data-per="' + x[0] + '" aria-pressed="' + (x[0] === state.monPer) + '">' + x[1] + "</button>").join("") + "</div>";
     const vazio = '<p class="pnote" style="color:#c9aab0">Sem pedidos neste período.</p>';
     el.innerHTML =
@@ -1484,6 +1506,8 @@
       '<div class="gr"><h3>Formas de pagamento</h3>' + (pag.length ? hbars(pag, tot) : vazio) + "</div>" +
       '<div class="gr"><h3>Vendas por dia da semana</h3>' + (sem.length ? hbars(sem, tot) : vazio) + "</div>" +
       '<div class="gr"><h3>Tempo de produção (aceite até pronto)</h3>' + (tprod.length ? '<p class="pnote" style="color:#e8d8da;margin:0 0 8px">Média geral: <b>' + mediaProd.toFixed(0) + " min</b> em " + tprod.length + " pedidos</p>" + minBars(grp((p) => (state.floristasMap[p.florista_id] || {}).nome || "Sem florista")) + '<div class="pdata" style="color:#c9aab0;margin:10px 0 6px;font-size:12px">Por tipo de pedido</div>' + minBars(grp((p) => tipoNome(p.tipo))) : '<p class="pnote" style="color:#c9aab0">Ainda sem dados. Os tempos começam a ser medidos quando as floristas aceitam e finalizam pedidos.</p>') + "</div>" +
+      '<div class="gr"><h3>Tempo de produção por produto (top 10)</h3>' + (prodRows.length ? '<p class="pnote" style="color:#e8d8da;margin:0 0 8px">Os 10 mais produzidos no período, com o tempo médio de cada um.</p>' + minBars(prodRows) : '<p class="pnote" style="color:#c9aab0">Ainda sem dados neste período.</p>') + "</div>" +
+      '<div class="gr" style="grid-column:1/-1"><h3>Produtividade das floristas</h3><p class="pnote" style="color:#e8d8da;margin:0 0 8px">Pedidos produzidos, valor e tempo médio por produto.</p>' + flHtml + "</div>" +
       "</div>";
   }
   $("bolsa2").addEventListener("click", (e) => {
