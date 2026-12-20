@@ -769,7 +769,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v20" : state.isBalcao ? "Tablet da loja · v20" : state.isProducao ? "Produção · v20" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v21" : state.isBalcao ? "Tablet da loja · v21" : state.isProducao ? "Produção · v21" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1050,8 +1050,13 @@
       else desenharProx();
     }
     if (state.view === "mapa") desenharMapa();
-    if (state.view === "monitor") carregarMonitor(true);
+    if (state.view === "monitor" && !document.hidden && (state.isProducao || state.isBalcao)) carregarMonitor(true);
+    else if (state.view === "monitor") carregarMonitor(true);
   }, 30000);
+  // produção e tablet: atualização rápida do quadro (pedido aceito/pronto aparece nas outras telas em segundos)
+  setInterval(() => {
+    if (state.logged && state.view === "monitor" && !document.hidden && !$("dlgMon").open && (state.isProducao || state.isBalcao || state.isOwner)) carregarMonitor(true);
+  }, 7000);
 
   /* ---- Agenda: desenho ---- */
   function desenhar() {
@@ -1577,9 +1582,15 @@
       const k = stEf(p), tp = p.tipo, fl = state.floristasMap[p.florista_id];
       return '<button type="button" class="mt ' + k + (tp === "togo" ? " togo" : "") + '" data-id="' + p.id + '"><div class="h"><span>' + String(p.horario).slice(0, 5) + "</span><span>" + tipoNome(tp) + '</span></div><div class="c">' + esc(p.cliente) + '</div>' + (p.numero ? '<div class="nm">#' + esc(p.numero) + "</div>" : "") + '<div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + "</span>" + (state.isProducao ? "" : '<span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span>") + "</div>" + (fl ? '<div class="ds fl"><i></i>Florista: ' + esc(fl.nome) + "</div>" : "") + statusEntrega(p, mapaEnt) + "</button>";
     };
-    const ativos = ord.filter((p) => stEf(p) !== "concluido"), feitos = ord.filter((p) => stEf(p) === "concluido");
+    if (state.isProducao) {
+      const fe = pH.filter((p) => ["pronto", "concluido"].indexOf(stEf(p)) >= 0 && p.florista_id);
+      const dur = fe.filter((p) => p.aceito_em && p.pronto_em).map((p) => (new Date(p.pronto_em) - new Date(p.aceito_em)) / 60000).filter((x) => x >= 0);
+      const med = dur.length ? Math.round(dur.reduce((a, b) => a + b, 0) / dur.length) : null;
+      $("monResumo").textContent = ord.filter((p) => ["novo", "producao"].indexOf(stEf(p)) >= 0).length + " na fila · feitos hoje: " + fe.length + (med !== null ? " · média " + med + " min" : "");
+    }
+    const ativos = ord.filter((p) => state.isProducao ? ["novo", "producao"].indexOf(stEf(p)) >= 0 : stEf(p) !== "concluido"), feitos = state.isProducao ? [] : ord.filter((p) => stEf(p) === "concluido");
     let h = ativos.map(tile).join("");
-    if (!ativos.length) h = '<p class="empty" style="grid-column:1/-1">' + (feitos.length ? "Nenhum pedido em andamento." : "Nenhum pedido para hoje.") + "</p>";
+    if (!ativos.length) h = '<p class="empty" style="grid-column:1/-1">' + (feitos.length || state.isProducao ? "Nenhum pedido em andamento." : "Nenhum pedido para hoje.") + "</p>";
     if (feitos.length) h += '<details class="mdone" style="grid-column:1/-1"' + (state.mon.feitosAberto ? " open" : "") + '><summary>Concluídos hoje (' + feitos.length + ')</summary><div class="mgrid">' + feitos.map(tile).join("") + "</div></details>";
     $("monGrid").innerHTML = h;
     const det = $("monGrid").querySelector(".mdone");
@@ -1688,11 +1699,7 @@
     if (k === "novo") {
       corpo += '<div class="dl"><b>Quem vai produzir? Toque no seu nome para aceitar</b></div>' + (ativas.length ? chips("data-aceitar", null) : '<p class="pnote">Nenhuma florista cadastrada. Peça à Matriz para cadastrar na aba Equipe.</p>');
     } else if (k === "producao") {
-      corpo += '<div class="dl"><b>Florista responsável (toque para trocar)</b></div>' + chips("data-troca", p.florista_id) +
-        '<button class="btn" type="button" id="btnPronto" style="width:100%;margin-top:6px">Marcar como pronto</button>' +
-        '<button class="btn ghost" type="button" id="btnDevolver" style="width:100%;margin-top:8px">Devolver para a fila</button>';
-    } else if (k === "pronto") {
-      corpo += '<button class="btn ghost" type="button" id="btnReabrir" style="width:100%">Reabrir produção</button>';
+      corpo += '<button class="btn" type="button" id="btnPronto" style="width:100%;margin-top:6px">Marcar como pronto</button>';
     }
     corpo += '<button class="btn ghost" type="button" id="monFechar" style="width:100%;margin-top:8px">Fechar</button>';
     $("monDet").innerHTML = corpo;
@@ -1703,14 +1710,22 @@
       $("dlgMon").close();
       desenharMonitor();
     };
+    const aceitar = async (fid) => {
+      const f = state.floristasMap[fid], c = { status: "producao", florista_id: f.id, aceito_em: new Date().toISOString(), pronto_em: null };
+      // só aceita se o pedido ainda estiver na fila (evita duas floristas aceitarem juntas)
+      const r = await db.from("pedidos").update(c).eq("id", p.id).eq("status", "novo").select("id");
+      if (r.error) return toast("Não consegui salvar. Tente de novo.");
+      if (!r.data || !r.data.length) { $("dlgMon").close(); toast("Esse pedido já foi aceito por outra florista."); carregarMonitor(true); return; }
+      Object.assign(p, c);
+      toast("Pedido aceito por " + f.nome + ".");
+      $("dlgMon").close();
+      desenharMonitor();
+    };
     $("monFechar").addEventListener("click", () => $("dlgMon").close());
     $("monDet").onclick = (ev) => {
-      const a = ev.target.closest("[data-aceitar]"), t = ev.target.closest("[data-troca]");
-      if (a) { const f = state.floristasMap[a.dataset.aceitar]; feito("producao", { florista_id: f.id, aceito_em: new Date().toISOString() }, "Pedido aceito por " + f.nome + "."); }
-      if (t) { const f = state.floristasMap[t.dataset.troca]; feito("producao", { florista_id: f.id }, "Responsável: " + f.nome + "."); }
+      const a = ev.target.closest("[data-aceitar]");
+      if (a) aceitar(a.dataset.aceitar);
       if (ev.target.closest("#btnPronto")) feito("pronto", {}, "Pedido pronto.");
-      if (ev.target.closest("#btnDevolver")) feito("novo", {}, "Pedido devolvido para a fila.");
-      if (ev.target.closest("#btnReabrir")) feito("producao", {}, "Produção reaberta.");
     };
     if (!$("dlgMon").open) $("dlgMon").showModal();
   }
