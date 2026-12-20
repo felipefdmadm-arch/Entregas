@@ -376,11 +376,19 @@
   .mt .ds{font-size:12px;margin-top:6px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
   .mt .ds i{width:9px;height:9px;border-radius:50%;background:#b9aeb0;display:inline-block}
   .mt .ds.rota i{background:#3B82C4}.mt .ds.ok i{background:#2E9E5B}
-  body.balcao #bolsa,body.balcao #bolsa2{display:none}
-  body.balcao .mgrid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
-  body.balcao .mt{padding:14px 16px}
-  body.balcao .mt .c{font-size:18px}
-  body.balcao .mt .h{font-size:18px}
+  body.balcao #bolsa,body.balcao #bolsa2,body.producao #bolsa,body.producao #bolsa2{display:none}
+  body.balcao .mgrid,body.producao .mgrid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+  body.balcao .mt,body.producao .mt{padding:14px 16px}
+  body.balcao .mt .c,body.producao .mt .c{font-size:18px}
+  body.balcao .mt .h,body.producao .mt .h{font-size:18px}
+  .mt.togo .h span:last-child{background:#E5322D;color:#fff;border-radius:999px;padding:0 10px;font-size:13px;align-self:center}
+  .mt .ds.fl i{background:#E8B923}
+  .eq{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 8px}
+  .eq.off{opacity:.6}
+  .eq .eqb{display:flex;gap:6px}
+  .eq .eqb .btn{min-height:38px;padding:6px 12px;font-size:14px}
+  .eqadd{display:flex;gap:8px;margin:0 0 14px}
+  .eqadd input{flex:1}
 </style>
 </head>
 <body>
@@ -421,6 +429,7 @@
       <button type="button" id="tabMapa" aria-current="false">Mapa</button>
       <button type="button" id="tabPainel" aria-current="false" hidden>Painel</button>
       <button type="button" id="tabReceb" aria-current="false">Recebíveis</button>
+      <button type="button" id="tabEquipe" aria-current="false" hidden>Equipe</button>
     </nav>
 
     <section id="viewAgenda">
@@ -484,6 +493,16 @@
       <div class="legenda" id="mapLegenda"></div>
       <div id="mapSem"></div>
       <p class="pnote">As posições são aproximadas e calculadas a partir do endereço. O mapa mostra só as entregas pendentes. Toque em um ponto para ver os detalhes.</p>
+    </section>
+
+    <section id="viewEquipe" hidden>
+      <div class="mhead"><h3>Quadro de funcionários</h3></div>
+      <p class="pnote" style="margin:0 0 12px">Cadastre as floristas uma única vez. Elas aparecem na tela da produção para aceitar pedidos.</p>
+      <form class="eqadd" id="eqForm" novalidate>
+        <input id="eqNome" type="text" autocomplete="off" placeholder="Nome da florista">
+        <button class="btn" type="submit">Adicionar</button>
+      </form>
+      <div id="eqLista"></div>
     </section>
 
     <section id="viewReceb" hidden>
@@ -553,8 +572,9 @@
     <div class="chips" id="pTipo" role="group" aria-label="Tipo do pedido">
       <button type="button" class="chip" data-t="entrega" aria-pressed="true">Entrega</button>
       <button type="button" class="chip" data-t="retirada" aria-pressed="false">Retirada</button>
+      <button type="button" class="chip" data-t="togo" aria-pressed="false">To-go (aguarda)</button>
     </div>
-    <div class="row">
+    <div class="row" id="pRowDH">
       <div>
         <label for="p_data">Data</label>
         <input id="p_data" type="date">
@@ -638,7 +658,7 @@
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   const $ = (id) => document.getElementById(id);
-  const state = { date: hojeISO(), items: [], editing: null, slot: null, logged: false, isOwner: true, view: "agenda", userId: null, perfis: {}, mapFiltro: "todas", mapMoveu: false, mapSig: "", mapChave: "", corteKey: "", pedidoNovo: null, pedidos: [], pedEdit: null };
+  const state = { date: hojeISO(), items: [], editing: null, slot: null, logged: false, isOwner: true, view: "agenda", userId: null, perfis: {}, mapFiltro: "todas", mapMoveu: false, mapSig: "", mapChave: "", corteKey: "", pedidoNovo: null, pedidos: [], pedEdit: null, isProducao: false, floristas: [], floristasMap: {} };
 
   const SLOTS = [];
   for (let m = HORA_INICIO * 60; m <= HORA_FIM * 60; m += 30) {
@@ -739,19 +759,31 @@
       const rb = await db.rpc("sou_balcao");
       state.isBalcao = !rb.error && rb.data === true;
     }
+    state.isProducao = false;
+    if (!state.isOwner && !state.isBalcao) {
+      const rq = await db.rpc("sou_producao");
+      state.isProducao = !rq.error && rq.data === true;
+    }
     document.body.classList.toggle("balcao", state.isBalcao);
+    document.body.classList.toggle("producao", state.isProducao);
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v19" : state.isBalcao ? "Tablet da loja · v19" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v20" : state.isBalcao ? "Tablet da loja · v20" : state.isProducao ? "Produção · v20" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
-    $("tabMonitor").hidden = !(state.isOwner || state.isBalcao);
-    $("tabAgenda").hidden = state.isBalcao;
-    $("tabMapa").hidden = state.isBalcao;
-    $("tabReceb").hidden = state.isBalcao;
-    if (state.isOwner || state.isBalcao) { carregarProdutos(); setView("monitor"); return; }
+    $("tabMonitor").hidden = !(state.isOwner || state.isBalcao || state.isProducao);
+    $("tabAgenda").hidden = state.isBalcao || state.isProducao;
+    $("tabMapa").hidden = state.isBalcao || state.isProducao;
+    $("tabReceb").hidden = state.isBalcao || state.isProducao;
+    $("tabEquipe").hidden = !state.isOwner;
+    if (state.isOwner || state.isBalcao || state.isProducao) {
+      carregarFloristas().then(() => { if (state.view === "monitor") desenharMonitor(); });
+      if (!state.isProducao) carregarProdutos();
+      setView("monitor");
+      return;
+    }
     setView("agenda");
     carregarDia();
   }
@@ -792,6 +824,9 @@
     $("viewMapa").hidden = v !== "mapa";
     $("viewPedidos").hidden = v !== "pedidos";
     $("viewMonitor").hidden = v !== "monitor";
+    $("viewEquipe").hidden = v !== "equipe";
+    $("tabEquipe").setAttribute("aria-current", v === "equipe" ? "page" : "false");
+    if (v === "equipe") carregarEquipe();
     $("tabMonitor").setAttribute("aria-current", v === "monitor" ? "page" : "false");
     if (v === "monitor") carregarMonitor();
     $("tabPedidos").setAttribute("aria-current", v === "pedidos" ? "page" : "false");
@@ -810,6 +845,7 @@
   $("tabMapa").addEventListener("click", () => setView("mapa"));
   $("tabPedidos").addEventListener("click", () => setView("pedidos"));
   $("tabMonitor").addEventListener("click", () => setView("monitor"));
+  $("tabEquipe").addEventListener("click", () => setView("equipe"));
 
   /* ---- Agenda: dados ---- */
   async function carregarDia() {
@@ -1295,7 +1331,8 @@
   async function pedidosHistorico() {
     let tudo = [], de = 0;
     for (;;) {
-      const r = await db.from("pedidos").select("data,horario,valor,forma_pgto,produto,tipo,pago").gte("data", iniHistorico()).order("data", { ascending: true }).range(de, de + 999);
+      let r = await db.from("pedidos").select("data,horario,valor,forma_pgto,produto,tipo,pago,florista_id,aceito_em,pronto_em").gte("data", iniHistorico()).order("data", { ascending: true }).range(de, de + 999);
+      if (r.error) r = await db.from("pedidos").select("data,horario,valor,forma_pgto,produto,tipo,pago").gte("data", iniHistorico()).order("data", { ascending: true }).range(de, de + 999);
       if (r.error) return null;
       tudo = tudo.concat(r.data);
       if (r.data.length < 1000 || de > 20000) break;
@@ -1353,7 +1390,7 @@
   }
 
   function desenharAnalise() {
-    if (state.isBalcao) return;
+    if (state.isBalcao || state.isProducao) return;
     const hist = state.mon.hist;
     const el = $("bolsa2");
     if (!hist) { el.innerHTML = '<h3>Análises</h3><p class="pnote" style="color:#c9aab0">Carregando análises…</p>'; return; }
@@ -1364,6 +1401,12 @@
     const ticket = L.length ? tot / L.length : 0;
     const areceber = L.filter((p) => !p.pago).reduce((s2, p) => s2 + p.valor, 0);
     const ent = L.filter((p) => p.tipo === "entrega").length;
+    const togoN = L.filter((p) => p.tipo === "togo").length;
+    const pc = (n) => (L.length ? ((n / L.length) * 100).toFixed(0) : 0);
+    const tprod = L.filter((p) => p.aceito_em && p.pronto_em).map((p) => ({ p, min: (new Date(p.pronto_em) - new Date(p.aceito_em)) / 60000 })).filter((x) => x.min >= 0 && x.min < 600);
+    const mediaProd = tprod.length ? tprod.reduce((a, x) => a + x.min, 0) / tprod.length : 0;
+    const grp = (chave) => { const mp = {}; tprod.forEach((x) => { const k = chave(x.p); const o = mp[k] || (mp[k] = { nome: k, n: 0, t: 0 }); o.n++; o.t += x.min; }); return Object.values(mp).map((o) => ({ nome: o.nome, n: o.n, m: o.t / o.n })).sort((a, b) => a.m - b.m); };
+    const minBars = (rows) => { const mx = Math.max(1, ...rows.map((r) => r.m)); return rows.map((r) => '<div class="hb"><span class="n">' + esc(r.nome) + '</span><div class="tr"><span style="width:' + ((r.m / mx) * 100).toFixed(0) + '%"></span></div><em><b>' + r.m.toFixed(0) + " min</b> · " + r.n + "</em></div>").join(""); };
 
     // meses
     const [y, m] = hoje.split("-").map(Number), dia = Number(hoje.slice(8));
@@ -1405,10 +1448,11 @@
       '<div class="tk"><small>Vendas até dia ' + dia + '</small><b>' + brl(atual.v) + '</b><span class="d ' + cresc.c + '">' + cresc.t + " vs mês passado</span></div>" +
       '<div class="tk"><small>Pedidos até dia ' + dia + '</small><b>' + atual.n + '</b><span class="d ' + crescN.c + '">' + crescN.t + "</span></div></div>" +
       graficoMeses(meses) + "</div>" +
-      '<div class="gr"><h3>Pedidos por horário</h3>' + graficoPico(cont) + '<div class="leg2"><span><i style="background:#ff6b6b"></i>Pico</span><span>Entrega ' + (L.length ? ((ent / L.length) * 100).toFixed(0) : 0) + "% · Retirada " + (L.length ? (100 - (ent / L.length) * 100).toFixed(0) : 0) + "%</span></div></div>" +
+      '<div class="gr"><h3>Pedidos por horário</h3>' + graficoPico(cont) + '<div class="leg2"><span><i style="background:#ff6b6b"></i>Pico</span><span>Entrega ' + pc(ent) + "% · Retirada " + pc(L.length - ent - togoN) + "% · To-go " + pc(togoN) + "%</span></div></div>" +
       '<div class="gr"><h3>Produtos mais vendidos</h3>' + (prod.length ? hbars(prod, tot) : vazio) + "</div>" +
       '<div class="gr"><h3>Formas de pagamento</h3>' + (pag.length ? hbars(pag, tot) : vazio) + "</div>" +
       '<div class="gr"><h3>Vendas por dia da semana</h3>' + (sem.length ? hbars(sem, tot) : vazio) + "</div>" +
+      '<div class="gr"><h3>Tempo de produção (aceite até pronto)</h3>' + (tprod.length ? '<p class="pnote" style="color:#e8d8da;margin:0 0 8px">Média geral: <b>' + mediaProd.toFixed(0) + " min</b> em " + tprod.length + " pedidos</p>" + minBars(grp((p) => (state.floristasMap[p.florista_id] || {}).nome || "Sem florista")) + '<div class="pdata" style="color:#c9aab0;margin:10px 0 6px;font-size:12px">Por tipo de pedido</div>' + minBars(grp((p) => tipoNome(p.tipo))) : '<p class="pnote" style="color:#c9aab0">Ainda sem dados. Os tempos começam a ser medidos quando as floristas aceitam e finalizam pedidos.</p>') + "</div>" +
       "</div>";
   }
   $("bolsa2").addEventListener("click", (e) => {
@@ -1526,11 +1570,12 @@
       '<div class="leg2"><span><i style="background:#3a2228"></i>Livre</span><span><i style="background:#E8B923"></i>1 vaga</span><span><i style="background:#ff6b6b"></i>Lotada</span><span><i style="background:#3ddc84"></i>Encaixe</span></div></div></div>' +
       '<div class="gr" style="margin:0"><h3>Ocupação dos próximos 7 dias</h3><div class="dias">' + dias + "</div></div>";
 
-    const ord = pH.slice().sort((a, b) => String(a.horario).localeCompare(String(b.horario)));
+    const rank = (p) => { const k = stEf(p); return k === "producao" ? 0 : k === "novo" ? (p.tipo === "togo" ? 1 : 2) : 3; };
+    const ord = pH.slice().sort((a, b) => rank(a) - rank(b) || String(a.horario).localeCompare(String(b.horario)));
     $("monResumo").textContent = pH.length ? abertos + " em andamento" : "";
     const tile = (p) => {
-      const k = stEf(p), ent = p.tipo === "entrega";
-      return '<button type="button" class="mt ' + k + '" data-id="' + p.id + '"><div class="h"><span>' + String(p.horario).slice(0, 5) + "</span><span>" + (ent ? "Entrega" : "Retirada") + '</span></div><div class="c">' + esc(p.cliente) + '</div>' + (p.numero ? '<div class="nm">#' + esc(p.numero) + "</div>" : "") + '<div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + '</span><span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span></div>" + statusEntrega(p, mapaEnt) + "</button>";
+      const k = stEf(p), tp = p.tipo, fl = state.floristasMap[p.florista_id];
+      return '<button type="button" class="mt ' + k + (tp === "togo" ? " togo" : "") + '" data-id="' + p.id + '"><div class="h"><span>' + String(p.horario).slice(0, 5) + "</span><span>" + tipoNome(tp) + '</span></div><div class="c">' + esc(p.cliente) + '</div>' + (p.numero ? '<div class="nm">#' + esc(p.numero) + "</div>" : "") + '<div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + "</span>" + (state.isProducao ? "" : '<span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span>") + "</div>" + (fl ? '<div class="ds fl"><i></i>Florista: ' + esc(fl.nome) + "</div>" : "") + statusEntrega(p, mapaEnt) + "</button>";
     };
     const ativos = ord.filter((p) => stEf(p) !== "concluido"), feitos = ord.filter((p) => stEf(p) === "concluido");
     let h = ativos.map(tile).join("");
@@ -1542,7 +1587,7 @@
   }
 
   async function carregarMonitor(silencioso) {
-    if (!silencioso) $("monGrid").innerHTML = '<p class="loading" style="grid-column:1/-1">Carregando…</p>';
+    if (!silencioso) { $("monGrid").innerHTML = '<p class="loading" style="grid-column:1/-1">Carregando…</p>'; carregarFloristas(); }
     const hoje = hojeISO(), ontem = somaDias(hoje, -1), fim = somaDias(hoje, 6);
     const [rp, re] = await Promise.all([
       db.from("pedidos").select("*").gte("data", ontem).lte("data", hoje).order("horario", { ascending: true }),
@@ -1557,12 +1602,117 @@
     state.mon.ontem = rp.data.filter((p) => p.data === ontem);
     state.mon.entregas = re.error ? [] : re.data.map((x) => ({ ...x, horario: String(x.horario).slice(0, 5) }));
     if (state.view === "monitor") { desenharMonitor(); desenharAnalise(); }
-    if (!state.isBalcao && (!state.mon.hist || Date.now() - state.mon.histTs > 300000)) {
+    if (!state.isBalcao && !state.isProducao && (!state.mon.hist || Date.now() - state.mon.histTs > 300000)) {
       pedidosHistorico().then((h) => {
         if (h) { state.mon.hist = h; state.mon.histTs = Date.now(); }
         if (state.view === "monitor") desenharAnalise();
       });
     }
+  }
+
+  /* ---- Equipe (floristas) e produção ---- */
+  const tipoNome = (t) => (t === "entrega" ? "Entrega" : t === "togo" ? "To-go" : "Retirada");
+  async function carregarFloristas() {
+    const r = await db.from("floristas").select("id,nome,ativo").order("nome", { ascending: true });
+    state.floristas = r.error || !r.data ? [] : r.data;
+    state.floristasMap = {};
+    state.floristas.forEach((f) => { state.floristasMap[f.id] = f; });
+  }
+  async function carregarEquipe() {
+    $("eqLista").innerHTML = '<p class="loading">Carregando…</p>';
+    await carregarFloristas();
+    desenharEquipe();
+  }
+  function desenharEquipe() {
+    const linha = (f) => '<div class="eq' + (f.ativo ? "" : " off") + '"><span>' + esc(f.nome) + '</span><div class="eqb">' +
+      '<button class="btn ghost" type="button" data-ea="renomear" data-id="' + f.id + '">Renomear</button>' +
+      '<button class="btn ghost" type="button" data-ea="' + (f.ativo ? "desativar" : "reativar") + '" data-id="' + f.id + '">' + (f.ativo ? "Desativar" : "Reativar") + "</button></div></div>";
+    const at = state.floristas.filter((f) => f.ativo), off = state.floristas.filter((f) => !f.ativo);
+    $("eqLista").innerHTML = (at.length ? at.map(linha).join("") : '<p class="empty">Nenhuma florista cadastrada ainda.</p>') +
+      (off.length ? '<div class="pdata">Desativadas</div>' + off.map(linha).join("") : "");
+  }
+  $("eqForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const nome = $("eqNome").value.trim();
+    if (!nome) return toast("Digite o nome da florista.");
+    if (state.floristas.some((f) => normTxt(f.nome) === normTxt(nome))) return toast("Essa florista já está cadastrada.");
+    const r = await db.from("floristas").insert({ nome });
+    if (r.error) return toast("Não consegui cadastrar. Confira se o passo do Supabase para a equipe foi feito.");
+    $("eqNome").value = "";
+    toast("Florista cadastrada.");
+    carregarEquipe();
+  });
+  $("eqLista").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-ea]");
+    if (!b) return;
+    const f = state.floristasMap[b.dataset.id];
+    if (!f) return;
+    let r;
+    if (b.dataset.ea === "renomear") {
+      const nome = (prompt("Novo nome da florista:", f.nome) || "").trim();
+      if (!nome || nome === f.nome) return;
+      r = await db.from("floristas").update({ nome }).eq("id", f.id);
+    } else {
+      r = await db.from("floristas").update({ ativo: b.dataset.ea === "reativar" }).eq("id", f.id);
+    }
+    if (r.error) return toast("Não consegui salvar. Tente de novo.");
+    carregarEquipe();
+  });
+
+  // muda o status e registra os horários usados para medir o tempo de produção
+  async function aplicarStatus(p, novo, extra) {
+    const c = { status: novo, ...(extra || {}) };
+    const agora = new Date().toISOString();
+    if (novo === "novo") { c.florista_id = null; c.aceito_em = null; c.pronto_em = null; }
+    if (novo === "producao") { if (!("aceito_em" in c) && !p.aceito_em) c.aceito_em = agora; c.pronto_em = null; }
+    if (novo === "pronto" && !("pronto_em" in c)) c.pronto_em = agora;
+    let r = await db.from("pedidos").update(c).eq("id", p.id);
+    if (r.error) {
+      r = await db.from("pedidos").update({ status: novo }).eq("id", p.id);
+      if (!r.error) { p.status = novo; return r; }
+    }
+    if (!r.error) Object.assign(p, c);
+    return r;
+  }
+
+  async function abrirDetalheProducao(p) {
+    const k = stEf(p), fl = state.floristasMap[p.florista_id];
+    const ativas = state.floristas.filter((f) => f.ativo);
+    const chips = (attr, atual) => '<div class="stbtns">' + ativas.map((f) => '<button type="button" class="chip" style="border-radius:12px" ' + attr + '="' + f.id + '" aria-pressed="' + (f.id === atual) + '">' + esc(f.nome) + "</button>").join("") + "</div>";
+    let corpo =
+      "<h2>" + esc(p.cliente) + "</h2>" +
+      (p.numero ? '<div class="dl"><b>Pedido</b>#' + esc(p.numero) + "</div>" : "") +
+      '<div class="dl"><b>' + tipoNome(p.tipo) + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
+      (p.descricao ? '<div class="dl"><b>Descrição</b>' + esc(p.descricao) + "</div>" : "") +
+      (fl ? '<div class="dl"><b>Florista responsável</b>' + esc(fl.nome) + "</div>" : "");
+    if (k === "novo") {
+      corpo += '<div class="dl"><b>Quem vai produzir? Toque no seu nome para aceitar</b></div>' + (ativas.length ? chips("data-aceitar", null) : '<p class="pnote">Nenhuma florista cadastrada. Peça à Matriz para cadastrar na aba Equipe.</p>');
+    } else if (k === "producao") {
+      corpo += '<div class="dl"><b>Florista responsável (toque para trocar)</b></div>' + chips("data-troca", p.florista_id) +
+        '<button class="btn" type="button" id="btnPronto" style="width:100%;margin-top:6px">Marcar como pronto</button>' +
+        '<button class="btn ghost" type="button" id="btnDevolver" style="width:100%;margin-top:8px">Devolver para a fila</button>';
+    } else if (k === "pronto") {
+      corpo += '<button class="btn ghost" type="button" id="btnReabrir" style="width:100%">Reabrir produção</button>';
+    }
+    corpo += '<button class="btn ghost" type="button" id="monFechar" style="width:100%;margin-top:8px">Fechar</button>';
+    $("monDet").innerHTML = corpo;
+    const feito = async (novo, extra, msg) => {
+      const r = await aplicarStatus(p, novo, extra);
+      if (r.error) return toast("Não consegui salvar. Tente de novo.");
+      toast(msg);
+      $("dlgMon").close();
+      desenharMonitor();
+    };
+    $("monFechar").addEventListener("click", () => $("dlgMon").close());
+    $("monDet").onclick = (ev) => {
+      const a = ev.target.closest("[data-aceitar]"), t = ev.target.closest("[data-troca]");
+      if (a) { const f = state.floristasMap[a.dataset.aceitar]; feito("producao", { florista_id: f.id, aceito_em: new Date().toISOString() }, "Pedido aceito por " + f.nome + "."); }
+      if (t) { const f = state.floristasMap[t.dataset.troca]; feito("producao", { florista_id: f.id }, "Responsável: " + f.nome + "."); }
+      if (ev.target.closest("#btnPronto")) feito("pronto", {}, "Pedido pronto.");
+      if (ev.target.closest("#btnDevolver")) feito("novo", {}, "Pedido devolvido para a fila.");
+      if (ev.target.closest("#btnReabrir")) feito("producao", {}, "Produção reaberta.");
+    };
+    if (!$("dlgMon").open) $("dlgMon").showModal();
   }
 
   function dataBR(iso) { return iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4); }
@@ -1572,7 +1722,7 @@
     if (!ent && k === "concluido") return "Seu pedido foi retirado. Obrigado pela preferência!";
     if (k === "concluido") return "Pedido concluído. Obrigado pela preferência!";
     if (ent && e && e.saiu_em) return "Seu pedido saiu para entrega.";
-    if (k === "pronto") return ent ? "Seu pedido está pronto e aguarda a saída para entrega." : "Seu pedido está pronto para retirada na loja.";
+    if (k === "pronto") return ent ? "Seu pedido está pronto e aguarda a saída para entrega." : p.tipo === "togo" ? "Seu pedido está pronto! Pode retirar no balcão." : "Seu pedido está pronto para retirada na loja.";
     if (k === "producao") return "Seu pedido está em produção com as nossas floristas.";
     return "Recebemos o seu pedido.";
   }
@@ -1581,7 +1731,7 @@
     let t = "*Flor de Maria*\n*Comprovante do pedido #" + (p.numero || "") + "*\n\n" +
       "Cliente: " + p.cliente + "\nProduto: " + p.produto + "\n" +
       (p.descricao ? "Detalhes: " + p.descricao + "\n" : "") +
-      (ent ? "Entrega em " : "Retirada em ") + dataBR(p.data) + " às " + String(p.horario).slice(0, 5) + "\n" +
+      (ent ? "Entrega em " : p.tipo === "togo" ? "Pedido no balcão (to-go) em " : "Retirada em ") + dataBR(p.data) + " às " + String(p.horario).slice(0, 5) + "\n" +
       (ent && e ? "Endereço: " + e.rua + ", " + e.numero + " - " + e.bairro + ", " + (e.cidade || CIDADE_BASE) + (e.complemento ? " (" + e.complemento + ")" : "") + "\n" : "") +
       "\nValor: " + brl(p.valor || 0) + (p.forma_pgto ? " (" + p.forma_pgto + ")" : "") + "\n" +
       "Pagamento: " + (p.pago ? "PAGO" : "A RECEBER") + "\n\n" +
@@ -1617,7 +1767,8 @@
   async function abrirDetalhe(id, obj) {
     const p = obj || state.mon.pedidos.find((x) => x.id === id);
     if (!p) return;
-    const k = stEf(p), ent = p.tipo === "entrega";
+    if (state.isProducao) return abrirDetalheProducao(p);
+    const k = stEf(p), ent = p.tipo === "entrega", fl = state.floristasMap[p.florista_id];
     let end = "", e = null;
     if (ent) {
       const r = await db.from("entregas").select("rua,numero,bairro,cidade,complemento,entregue,saiu_em").eq("pedido_id", p.id).limit(1);
@@ -1628,8 +1779,9 @@
     $("monDet").innerHTML =
       "<h2>" + esc(p.cliente) + "</h2>" +
       (p.numero ? '<div class="dl"><b>Pedido</b>#' + esc(p.numero) + "</div>" : "") +
-      '<div class="dl"><b>' + (ent ? "Entrega" : "Retirada") + " em " + dataBR(p.data) + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
+      '<div class="dl"><b>' + tipoNome(p.tipo) + " em " + dataBR(p.data) + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
       (p.descricao ? '<div class="dl"><b>Descrição</b>' + esc(p.descricao) + "</div>" : "") +
+      (fl ? '<div class="dl"><b>Florista responsável</b>' + esc(fl.nome) + "</div>" : "") +
       end +
       '<div class="dl"><b>Contato</b>' + esc(p.telefone || "") + "</div>" +
       '<div class="dl"><b>Pagamento</b>' + brl(p.valor || 0) + (p.forma_pgto ? " · " + esc(p.forma_pgto) : "") + " · " + (p.pago ? "Pago" : "A receber") + "</div>" +
@@ -1646,9 +1798,8 @@
       const b = ev.target.closest("[data-st]");
       if (!b) return;
       const novo = b.dataset.st;
-      const r = await db.from("pedidos").update({ status: novo }).eq("id", p.id);
+      const r = await aplicarStatus(p, novo, {});
       if (r.error) return toast("Não consegui mudar o status. Tente de novo.");
-      p.status = novo;
       state.mon.histTs = 0;
       toast("Status: " + stNome(novo) + ". Toque em Avisar andamento para informar o cliente.");
       if (state.view === "monitor") desenharMonitor();
@@ -1750,10 +1901,11 @@
   }
   function ajustarTipo(t) {
     document.querySelectorAll("#pTipo .chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.t === t)));
+    $("pRowDH").style.display = t === "togo" ? "none" : "";
     $("p_horaSel").hidden = t !== "entrega";
     $("p_hora").hidden = t !== "retirada";
     $("p_horaLbl").textContent = t === "entrega" ? "Horário da entrega" : "Horário da retirada";
-    $("pedSalvar").textContent = state.pedEdit ? "Salvar alterações" : (t === "entrega" ? "Continuar para o endereço" : "Salvar pedido");
+    $("pedSalvar").textContent = state.pedEdit ? "Salvar alterações" : (t === "entrega" ? "Continuar para o endereço" : t === "togo" ? "Salvar pedido to-go" : "Salvar pedido");
     if (t === "entrega" && !state.pedEdit) atualizarHoras();
   }
   $("pTipo").addEventListener("click", (e) => {
@@ -1780,6 +1932,7 @@
     $("p_pago").checked = item ? !!item.pago : false;
     // pedido de entrega já criado: data e horário mudam pela agenda
     const trava = !!item && item.tipo === "entrega";
+    state.pedTogoEdit = !!item && item.tipo === "togo";
     $("p_data").disabled = trava; $("p_horaSel").disabled = trava; $("p_hora").disabled = trava;
     $("pedErr").hidden = true;
     ajustarTipo(t);
@@ -1802,10 +1955,15 @@
       forma: $("p_forma").value,
       pago: $("p_pago").checked
     };
-    const data = $("p_data").value;
-    const hora = tipo === "entrega" ? $("p_horaSel").value : parseHora($("p_hora").value);
+    let data = $("p_data").value;
+    let hora = tipo === "entrega" ? $("p_horaSel").value : parseHora($("p_hora").value);
+    if (tipo === "togo") {
+      if (state.pedEdit) { data = state.pedEdit.data; hora = String(state.pedEdit.horario).slice(0, 5); }
+      else { const n = new Date(); data = hojeISO(); hora = String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0"); }
+    }
     if (!dados.cliente || !dados.produto) return falha("Preencha cliente e produto.");
-    if (digitos(dados.telefone).length < 10) return falha("Informe o telefone do cliente com DDD.");
+    const nd = digitos(dados.telefone).length;
+    if (tipo === "togo" ? (nd > 0 && nd < 10) : nd < 10) return falha("Informe o telefone do cliente com DDD.");
     if (!data) return falha("Escolha a data.");
     if (!hora) return falha(tipo === "entrega" ? "Escolha um horário disponível para a entrega." : "Digite o horário da retirada, por exemplo 14:30.");
     if (dados.valor === null) return falha("Informe o valor do pedido.");
@@ -1825,16 +1983,16 @@
       dlgPed.close(); toast("Pedido salvo."); carregarProdutos(); carregarPedidos(); if (state.view === "monitor") carregarMonitor();
       return;
     }
-    if (tipo === "retirada") {
+    if (tipo === "retirada" || tipo === "togo") {
       $("pedSalvar").disabled = true;
       const r = await db.from("pedidos").insert({
-        tipo: "retirada", cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, descricao: dados.descricao,
+        tipo, cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, descricao: dados.descricao,
         data, horario: hora, valor: dados.valor, forma_pgto: dados.forma, pago: dados.pago
       }).select("numero");
       $("pedSalvar").disabled = false;
       if (r.error) return falha("Não consegui salvar. Detalhe técnico: " + (r.error.message || r.error.code));
       const nr = r.data && r.data[0] && r.data[0].numero;
-      dlgPed.close(); toast("Retirada registrada." + (nr ? " Pedido " + nr + "." : "")); carregarProdutos(); carregarPedidos();
+      dlgPed.close(); toast((tipo === "togo" ? "Pedido to-go registrado." : "Retirada registrada.") + (nr ? " Pedido " + nr + "." : "")); carregarProdutos(); carregarPedidos();
       return;
     }
     // entrega: segue para o formulário de endereço, que respeita vagas, encaixe e montagem
@@ -1873,7 +2031,7 @@
       html += '<div class="ped"><div class="top"><span class="cli">' + esc(p.cliente) + '</span><span class="hr">' + String(p.horario).slice(0, 5) + "</span></div>" +
         (p.numero ? '<div class="sub2" style="margin:0">Pedido #' + esc(p.numero) + "</div>" : "") +
         '<div class="sub2">' + esc(p.produto) + (p.descricao ? ". " + esc(p.descricao) : "") + "</div>" +
-        '<div class="tags"><span class="tg ent">' + (ent ? "Entrega" : "Retirada") + "</span>" +
+        '<div class="tags"><span class="tg ent">' + tipoNome(p.tipo) + "</span>" +
         '<span class="tg">' + brl(p.valor || 0) + (p.forma_pgto ? " · " + esc(p.forma_pgto) : "") + "</span>" +
         '<span class="tg' + (p.pago ? " pg" : "") + '">' + (p.pago ? "Pago" : "A receber") + "</span></div>" +
         '<div class="acts">' +
