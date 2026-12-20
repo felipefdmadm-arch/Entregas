@@ -330,6 +330,9 @@
   .mt .c{font-weight:600;margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mt .p{font-size:13px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mt .f{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px}
+  .mdone{margin-top:4px}
+  .mdone summary{cursor:pointer;font-weight:600;color:var(--ink-2);padding:8px 2px}
+  .mdone .mgrid{margin-top:8px}
   .mt.novo{--st:#E8B923}.mt.producao{--st:#3B82C4}.mt.pronto{--st:#2E9E5B}.mt.concluido{--st:#b9aeb0;opacity:.6}
   .sb{border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;background:var(--gold-soft);color:var(--gold-ink)}
   .mt.producao .sb{background:#dfeaf6;color:#1f4d7d}.mt.pronto .sb{background:#e0f1e7;color:#1f6b3f}.mt.concluido .sb{background:#eee;color:#666}
@@ -731,7 +734,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v15" : state.isBalcao ? "Tablet da loja · v15" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v16" : state.isBalcao ? "Tablet da loja · v16" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1410,7 +1413,7 @@
   const STATUS = [["novo", "Novo"], ["producao", "Em produção"], ["pronto", "Pronto"], ["concluido", "Concluído"]];
   const stNome = (k) => (STATUS.find((x) => x[0] === k) || STATUS[0])[1];
   const stKey = (k) => (STATUS.some((x) => x[0] === k) ? k : "novo");
-  state.mon = { pedidos: [], ontem: [], entregas: [], sig: "", hist: null, histTs: 0 };
+  state.mon = { pedidos: [], ontem: [], entregas: [], sig: "", hist: null, histTs: 0, mapa: {} };
 
   function pct(v, ref) {
     if (!ref) return v ? { t: "novo", c: "up" } : { t: "—", c: "eq" };
@@ -1468,6 +1471,11 @@
     return { usos, pct: cap ? (ocup / cap) * 100 : 0, cap };
   }
 
+  function stEf(p) {
+    const e = state.mon.mapa && state.mon.mapa[p.id];
+    if (p.tipo === "entrega" && e && e.entregue) return "concluido";
+    return stKey(p.status);
+  }
   function statusEntrega(p, mapa) {
     if (p.tipo !== "entrega") return "";
     const e = mapa[p.id];
@@ -1478,13 +1486,16 @@
   }
   function desenharMonitor() {
     const m = state.mon, hoje = hojeISO();
+    const mapaEnt = {};
+    m.entregas.forEach((e) => { if (e.pedido_id) mapaEnt[e.pedido_id] = e; });
+    m.mapa = mapaEnt;
     const pH = m.pedidos, pO = m.ontem;
     const vend = pH.reduce((s, p) => s + Number(p.valor || 0), 0);
     const vendO = pO.reduce((s, p) => s + Number(p.valor || 0), 0);
     const entH = m.entregas.filter((e) => e.data === hoje);
     const oc = ocupacao(entH, hoje);
     const dV = pct(vend, vendO), dP = pct(pH.length, pO.length);
-    const abertos = pH.filter((p) => stKey(p.status) !== "concluido").length;
+    const abertos = pH.filter((p) => stEf(p) !== "concluido").length;
 
     let dias = "";
     for (let k = 0; k < 7; k++) {
@@ -1506,14 +1517,19 @@
       '<div class="leg2"><span><i style="background:#3a2228"></i>Livre</span><span><i style="background:#E8B923"></i>1 vaga</span><span><i style="background:#ff6b6b"></i>Lotada</span><span><i style="background:#3ddc84"></i>Encaixe</span></div></div></div>' +
       '<div class="gr" style="margin:0"><h3>Ocupação dos próximos 7 dias</h3><div class="dias">' + dias + "</div></div>";
 
-    const ord = pH.slice().sort((a, b) => (stKey(a.status) === "concluido") - (stKey(b.status) === "concluido") || String(a.horario).localeCompare(String(b.horario)));
+    const ord = pH.slice().sort((a, b) => String(a.horario).localeCompare(String(b.horario)));
     $("monResumo").textContent = pH.length ? abertos + " em andamento" : "";
-    const mapaEnt = {};
-    m.entregas.forEach((e) => { if (e.pedido_id) mapaEnt[e.pedido_id] = e; });
-    $("monGrid").innerHTML = ord.length ? ord.map((p) => {
-      const k = stKey(p.status), ent = p.tipo === "entrega";
+    const tile = (p) => {
+      const k = stEf(p), ent = p.tipo === "entrega";
       return '<button type="button" class="mt ' + k + '" data-id="' + p.id + '"><div class="h"><span>' + String(p.horario).slice(0, 5) + "</span><span>" + (ent ? "Entrega" : "Retirada") + '</span></div><div class="c">' + esc(p.cliente) + '</div><div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + '</span><span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span></div>" + statusEntrega(p, mapaEnt) + "</button>";
-    }).join("") : '<p class="empty" style="grid-column:1/-1">Nenhum pedido para hoje.</p>';
+    };
+    const ativos = ord.filter((p) => stEf(p) !== "concluido"), feitos = ord.filter((p) => stEf(p) === "concluido");
+    let h = ativos.map(tile).join("");
+    if (!ativos.length) h = '<p class="empty" style="grid-column:1/-1">' + (feitos.length ? "Nenhum pedido em andamento." : "Nenhum pedido para hoje.") + "</p>";
+    if (feitos.length) h += '<details class="mdone" style="grid-column:1/-1"' + (state.mon.feitosAberto ? " open" : "") + '><summary>Concluídos hoje (' + feitos.length + ')</summary><div class="mgrid">' + feitos.map(tile).join("") + "</div></details>";
+    $("monGrid").innerHTML = h;
+    const det = $("monGrid").querySelector(".mdone");
+    if (det) det.addEventListener("toggle", () => { state.mon.feitosAberto = det.open; });
   }
 
   async function carregarMonitor(silencioso) {
@@ -1543,7 +1559,7 @@
   async function abrirDetalhe(id) {
     const p = state.mon.pedidos.find((x) => x.id === id);
     if (!p) return;
-    const k = stKey(p.status), ent = p.tipo === "entrega";
+    const k = stEf(p), ent = p.tipo === "entrega";
     let end = "";
     if (ent) {
       const r = await db.from("entregas").select("rua,numero,bairro,cidade,complemento,entregue,saiu_em").eq("pedido_id", p.id).limit(1);
