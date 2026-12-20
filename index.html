@@ -779,7 +779,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v26" : state.isBalcao ? "Tablet da loja · v26" : state.isProducao ? "Produção · v26" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v27" : state.isBalcao ? "Tablet da loja · v27" : state.isProducao ? "Produção · v27" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1162,6 +1162,7 @@
           '<a class="pill" href="' + linkMapa(it) + '" target="_blank" rel="noopener">Mapa</a>' +
           (tel ? '<a class="pill" href="tel:+' + numeroBR(it.telefone) + '">Ligar</a>' : "") +
           (zap ? '<a class="pill" href="' + zap + '" target="_blank" rel="noopener">WhatsApp</a>' : "") +
+          (dono && !it.pedido_id && !it.entregue ? '<button class="pill" type="button" data-act="vincular" data-id="' + it.id + '">Enviar ao Monitor</button>' : "") +
           (it.entregue
             ? (dono ? '<button class="pill" type="button" data-act="troca" data-id="' + it.id + '">Quem entregou</button>' : "")
             : (it.saiu_em
@@ -1192,18 +1193,13 @@
         '<div class="card ' + cls + '"><div class="head">' +
         (dono ? '<div class="dots" aria-hidden="true">' + dots + "</div>" : "") +
         '<div class="status">' + status + "</div>" +
-        (dono && !aberto && urgentePossivel(state.date, h)
-          ? '<button class="add urg" data-act="add" data-slot="' + h + '" aria-label="Encaixe urgente às ' + h + '">Encaixe urgente</button>'
-          : "") +
-        (dono && aberto
-          ? '<button class="add" data-act="add" data-slot="' + h + '" aria-label="' + (uso >= LIMITE ? "Encaixar" : "Adicionar") + " entrega às " + h + '">' + (uso >= LIMITE ? "Encaixar" : "Adicionar") + "</button>"
-          : "") +
         "</div>" +
         (itens ? '<div class="items">' + itens + "</div>" : "") +
         "</div></div>";
     });
 
     if (!html) html = '<p class="empty">' + (dono && state.date >= hojeISO() ? "Não há mais horários disponíveis neste dia." : "Nenhuma entrega neste dia.") + "</p>";
+    if (dono) html = '<p class="pnote">Agenda só para conferência. Para registrar um pedido, use a aba Pedidos.</p>' + html;
     $("lista").innerHTML = html;
 
     $("strip").innerHTML = dono
@@ -2671,6 +2667,20 @@
       if (ids.length) saida(ids, true);
     }
     if (act === "desfsaida") saida([b.dataset.id], false);
+    if (act === "vincular") {
+      const it = state.items.find((i) => i.id === b.dataset.id);
+      if (!it) return;
+      const v = prompt("Esta entrega não tem pedido no Monitor. Informe o valor do pedido (R$) para criar:", "0,00");
+      if (v === null) return;
+      const valor = lerFrete(v);
+      if (valor === null || Number.isNaN(valor)) return toast("Valor inválido. Use só números, por exemplo 89,90.");
+      const rp = await db.from("pedidos").insert({ tipo: "entrega", cliente: it.cliente, telefone: it.telefone || "", produto: it.produto || "Entrega", descricao: "", data: it.data, horario: it.horario, valor, forma_pgto: "Pix", pago: false }).select("id,numero");
+      if (rp.error || !rp.data || !rp.data[0]) return toast("Não consegui criar o pedido. Detalhe: " + (rp.error ? rp.error.message : "sem resposta"));
+      const ru = await db.from("entregas").update({ pedido_id: rp.data[0].id }).eq("id", it.id);
+      if (ru.error) { await db.from("pedidos").delete().eq("id", rp.data[0].id); return toast("Não consegui ligar ao pedido. Tente de novo."); }
+      toast("Enviado ao Monitor. Pedido " + (rp.data[0].numero || "") + ".");
+      carregarDia();
+    }
     if (act === "troca") {
       const it = state.items.find((i) => i.id === b.dataset.id);
       if (it) escolherQuem(it, "trocar");
