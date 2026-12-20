@@ -334,6 +334,11 @@
   a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center}
   .btn.danger{color:#b3261e;border-color:#e8b9b5}
   .ped .acts{flex-wrap:wrap}
+  .sug{border:1px solid var(--line);border-radius:12px;background:#fff;margin:4px 0 6px;overflow:hidden}
+  .sug button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 14px;font:inherit;color:var(--ink);cursor:pointer}
+  .sug button:last-child{border-bottom:0}
+  .sug button:active,.sug button:hover{background:var(--gold-soft)}
+  .sug small{color:var(--ink-2);white-space:nowrap}
   .mdone{margin-top:4px}
   .mdone summary{cursor:pointer;font-weight:600;color:var(--ink-2);padding:8px 2px}
   .mdone .mgrid{margin-top:8px}
@@ -738,7 +743,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v18" : state.isBalcao ? "Tablet da loja · v18" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v19" : state.isBalcao ? "Tablet da loja · v19" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -746,7 +751,7 @@
     $("tabAgenda").hidden = state.isBalcao;
     $("tabMapa").hidden = state.isBalcao;
     $("tabReceb").hidden = state.isBalcao;
-    if (state.isOwner || state.isBalcao) { setView("monitor"); return; }
+    if (state.isOwner || state.isBalcao) { carregarProdutos(); setView("monitor"); return; }
     setView("agenda");
     carregarDia();
   }
@@ -1657,6 +1662,51 @@
     if (b) abrirDetalhe(b.dataset.id);
   });
 
+  /* ---- Sugestões de produto ---- */
+  state.produtos = [];
+  async function carregarProdutos() {
+    const r = await db.from("pedidos").select("produto").order("criado_em", { ascending: false }).limit(2000);
+    if (r.error || !r.data) return;
+    const mp = {};
+    r.data.forEach((x) => {
+      const nome = String(x.produto || "").trim();
+      if (!nome) return;
+      const k = normTxt(nome);
+      const o = mp[k] || (mp[k] = { k, n: 0, c: {} });
+      o.n++; o.c[nome] = (o.c[nome] || 0) + 1;
+    });
+    state.produtos = Object.values(mp).map((o) => ({ k: o.k, n: o.n, nome: Object.entries(o.c).sort((a, b) => b[1] - a[1])[0][0] }));
+  }
+  function ligarSugestoes(input) {
+    const box = document.createElement("div");
+    box.className = "sug";
+    box.hidden = true;
+    input.insertAdjacentElement("afterend", box);
+    const mostrar = () => {
+      const q = normTxt(input.value);
+      let lista = state.produtos.filter((x) => !q || x.k.includes(q));
+      lista.sort((a, b) => (b.k.startsWith(q) - a.k.startsWith(q)) || b.n - a.n || a.nome.localeCompare(b.nome));
+      lista = lista.filter((x) => x.k !== q).slice(0, 6);
+      if (!lista.length) { box.hidden = true; return; }
+      box.innerHTML = lista.map((x, i) => '<button type="button" data-i="' + i + '"><span>' + esc(x.nome) + "</span><small>" + x.n + (x.n === 1 ? " pedido" : " pedidos") + "</small></button>").join("");
+      box._lista = lista;
+      box.hidden = false;
+    };
+    input.addEventListener("input", mostrar);
+    input.addEventListener("focus", mostrar);
+    input.addEventListener("blur", () => setTimeout(() => { box.hidden = true; }, 200));
+    box.addEventListener("pointerdown", (e) => e.preventDefault());
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-i]");
+      if (!b) return;
+      input.value = box._lista[Number(b.dataset.i)].nome;
+      box.hidden = true;
+      input.dispatchEvent(new Event("change"));
+    });
+  }
+  ligarSugestoes($("p_prod"));
+  ligarSugestoes($("f_produto"));
+
   /* ---- Pedidos (PDV) ---- */
   const dlgPed = $("dlgPed");
   $("p_horaSel").innerHTML = "";
@@ -1772,7 +1822,7 @@
       }
       $("pedSalvar").disabled = false;
       if (r.error) return falha("Não consegui salvar. Confira a internet e tente de novo.");
-      dlgPed.close(); toast("Pedido salvo."); carregarPedidos(); if (state.view === "monitor") carregarMonitor();
+      dlgPed.close(); toast("Pedido salvo."); carregarProdutos(); carregarPedidos(); if (state.view === "monitor") carregarMonitor();
       return;
     }
     if (tipo === "retirada") {
@@ -1784,7 +1834,7 @@
       $("pedSalvar").disabled = false;
       if (r.error) return falha("Não consegui salvar. Detalhe técnico: " + (r.error.message || r.error.code));
       const nr = r.data && r.data[0] && r.data[0].numero;
-      dlgPed.close(); toast("Retirada registrada." + (nr ? " Pedido " + nr + "." : "")); carregarPedidos();
+      dlgPed.close(); toast("Retirada registrada." + (nr ? " Pedido " + nr + "." : "")); carregarProdutos(); carregarPedidos();
       return;
     }
     // entrega: segue para o formulário de endereço, que respeita vagas, encaixe e montagem
@@ -2441,6 +2491,7 @@
     toast("Entrega salva." + (numPed ? " Pedido " + numPed + "." : ""));
     carregarDia();
     if (idSalvo && enderecoMudou) localizarEmSegundoPlano(idSalvo, { rua, numero, bairro, cidade }, edicao);
+    if (ped) carregarProdutos();
     if (state.view === "pedidos") carregarPedidos();
     if (state.view === "monitor") carregarMonitor(true);
   });
