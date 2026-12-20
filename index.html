@@ -465,7 +465,7 @@
     </section>
 
     <section id="viewMonitor" hidden>
-      <div class="mhead"><h3>Pedidos de hoje</h3><span id="monResumo"></span><button type="button" class="chip" id="btnFech" hidden>Fechamento do dia</button></div>
+      <div class="mhead"><h3 id="monTitulo">Pedidos de hoje</h3><span id="monResumo"></span><button type="button" class="chip" id="btn48" hidden>Próximas 48h</button><button type="button" class="chip" id="btnFech" hidden>Fechamento do dia</button></div>
       <div class="mgrid" id="monGrid"></div>
       <p class="pnote" style="margin:10px 0 16px">Atualiza sozinho a cada 30 segundos. Toque em um pedido para ver os detalhes e mudar o status.</p>
       <div class="bolsa" id="bolsa"></div>
@@ -779,7 +779,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v24" : state.isBalcao ? "Tablet da loja · v24" : state.isProducao ? "Produção · v24" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v26" : state.isBalcao ? "Tablet da loja · v26" : state.isProducao ? "Produção · v26" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1606,18 +1606,36 @@
       '<div class="gr" style="margin:0"><h3>Ocupação dos próximos 7 dias</h3><div class="dias">' + dias + "</div></div>";
 
     const rank = (p) => { const k = stEf(p); return k === "producao" ? 0 : k === "novo" ? (p.tipo === "togo" ? 1 : 2) : 3; };
-    const ord = pH.slice().sort((a, b) => rank(a) - rank(b) || String(a.horario).localeCompare(String(b.horario)));
+    // entregas de amanhã até 09:30 já entram na produção de hoje (precisam amanhecer prontas)
+    const fut = m.fut || [], amanha = somaDias(hoje, 1);
+    const antec = state.isProducao ? fut.filter((p) => (p.tipo === "entrega" || p.tipo === "retirada") && p.data === amanha && String(p.horario).slice(0, 5) <= ANTECIPA_ATE) : [];
+    const ord = pH.concat(antec).sort((a, b) => rank(a) - rank(b) || String(a.data).localeCompare(String(b.data)) || String(a.horario).localeCompare(String(b.horario)));
+    const rotDia = (iso) => (iso === hoje ? "" : (iso === amanha ? "Amanhã" : dataBR(iso).slice(0, 5)) + " ");
     $("btnFech").hidden = !state.isOwner;
     $("monResumo").textContent = pH.length ? abertos + " em andamento" : "";
     const tile = (p) => {
       const k = stEf(p), tp = p.tipo, fl = state.floristasMap[p.florista_id];
-      return '<button type="button" class="mt ' + k + (tp === "togo" ? " togo" : "") + '" data-id="' + p.id + '"><div class="h"><span>' + String(p.horario).slice(0, 5) + "</span><span>" + (p.foto_path ? "📷 " : "") + tipoNome(tp) + '</span></div><div class="c">' + esc(p.cliente) + '</div>' + (p.numero ? '<div class="nm">#' + esc(p.numero) + "</div>" : "") + '<div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + "</span>" + (state.isProducao ? "" : '<span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span>") + "</div>" + (fl ? '<div class="ds fl"><i></i>Florista: ' + esc(fl.nome) + "</div>" : "") + statusEntrega(p, mapaEnt) + "</button>";
+      return '<button type="button" class="mt ' + k + (tp === "togo" ? " togo" : "") + '" data-id="' + p.id + '"><div class="h"><span>' + rotDia(p.data) + String(p.horario).slice(0, 5) + "</span><span>" + (p.foto_path ? "📷 " : "") + tipoNome(tp) + '</span></div><div class="c">' + esc(p.cliente) + '</div>' + (p.numero ? '<div class="nm">#' + esc(p.numero) + "</div>" : "") + '<div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + "</span>" + (state.isProducao ? "" : '<span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span>") + "</div>" + (fl ? '<div class="ds fl"><i></i>Florista: ' + esc(fl.nome) + "</div>" : "") + statusEntrega(p, mapaEnt) + "</button>";
     };
     if (state.isProducao) {
       const fe = pH.filter((p) => ["pronto", "concluido"].indexOf(stEf(p)) >= 0 && p.florista_id);
       const dur = fe.filter((p) => p.aceito_em && p.pronto_em).map((p) => (new Date(p.pronto_em) - new Date(p.aceito_em)) / 60000).filter((x) => x >= 0);
       const med = dur.length ? Math.round(dur.reduce((a, b) => a + b, 0) / dur.length) : null;
       $("monResumo").textContent = ord.filter((p) => ["novo", "producao"].indexOf(stEf(p)) >= 0).length + " na fila · feitos hoje: " + fe.length + (med !== null ? " · média " + med + " min" : "");
+    }
+    $("btn48").hidden = !state.isProducao;
+    $("btn48").textContent = state.mon.v48 ? "Voltar para hoje" : "Próximas 48h";
+    $("monTitulo").textContent = state.isProducao && state.mon.v48 ? "Próximas 48 horas" : "Pedidos de hoje";
+    if (state.isProducao && state.mon.v48) {
+      let h48 = "";
+      [1, 2].forEach((k) => {
+        const iso = somaDias(hoje, k), L = fut.filter((p) => p.data === iso).sort((a, b) => String(a.horario).localeCompare(String(b.horario)));
+        h48 += '<div class="pdata" style="grid-column:1/-1">' + (k === 1 ? "Amanhã" : "Depois de amanhã") + " · " + dataBR(iso).slice(0, 5) + "</div>" +
+          (L.length ? L.map(tile).join("") : '<p class="empty" style="grid-column:1/-1">Nenhum pedido.</p>');
+      });
+      $("monResumo").textContent = fut.length + " pedido(s)";
+      $("monGrid").innerHTML = h48;
+      return;
     }
     const ativos = ord.filter((p) => state.isProducao ? ["novo", "producao"].indexOf(stEf(p)) >= 0 : stEf(p) !== "concluido"), feitos = state.isProducao ? [] : ord.filter((p) => stEf(p) === "concluido");
     let h = ativos.map(tile).join("");
@@ -1632,7 +1650,7 @@
     if (!silencioso) { $("monGrid").innerHTML = '<p class="loading" style="grid-column:1/-1">Carregando…</p>'; carregarFloristas(); }
     const hoje = hojeISO(), ontem = somaDias(hoje, -1), fim = somaDias(hoje, 6);
     const [rp, re] = await Promise.all([
-      db.from("pedidos").select("*").gte("data", ontem).lte("data", hoje).order("horario", { ascending: true }),
+      db.from("pedidos").select("*").gte("data", ontem).lte("data", somaDias(hoje, 2)).order("horario", { ascending: true }),
       db.from("entregas").select("data,horario,cidade,pedido_id,entregue,entregue_em,saiu_em").gte("data", hoje).lte("data", fim)
     ]);
     if (rp.error) {
@@ -1642,6 +1660,7 @@
     }
     state.mon.pedidos = rp.data.filter((p) => p.data === hoje);
     state.mon.ontem = rp.data.filter((p) => p.data === ontem);
+    state.mon.fut = rp.data.filter((p) => p.data > hoje);
     state.mon.entregas = re.error ? [] : re.data.map((x) => ({ ...x, horario: String(x.horario).slice(0, 5) }));
     if (state.view === "monitor") { desenharMonitor(); desenharAnalise(); }
     if (!state.isBalcao && !state.isProducao && (!state.mon.hist || Date.now() - state.mon.histTs > 300000)) {
@@ -1719,6 +1738,7 @@
 
   /* ---- Foto de inspiração (1 por pedido, Storage privado) ---- */
   const BUCKET = "pedidos-fotos";
+  const ANTECIPA_ATE = "09:30";
   function reduzirFoto(file) {
     return new Promise((res, rej) => {
       const img = new Image(), u = URL.createObjectURL(file);
@@ -1823,6 +1843,7 @@
     };
   }
   $("btnFech").addEventListener("click", abrirFechamento);
+  $("btn48").addEventListener("click", () => { state.mon.v48 = !state.mon.v48; desenharMonitor(); });
 
   async function abrirDetalheProducao(p) {
     const k = stEf(p), fl = state.floristasMap[p.florista_id];
@@ -1831,7 +1852,7 @@
     let corpo =
       "<h2>" + esc(p.cliente) + "</h2>" +
       (p.numero ? '<div class="dl"><b>Pedido</b>#' + esc(p.numero) + "</div>" : "") +
-      '<div class="dl"><b>' + tipoNome(p.tipo) + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
+      '<div class="dl"><b>' + tipoNome(p.tipo) + (p.data !== hojeISO() ? " em " + dataBR(p.data).slice(0, 5) : "") + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
       (p.descricao ? '<div class="dl"><b>Descrição</b>' + esc(p.descricao) + "</div>" : "") +
       '<div id="fotoBloco"></div>' +
       (fl ? '<div class="dl"><b>Florista responsável</b>' + esc(fl.nome) + "</div>" : "");
@@ -1921,7 +1942,7 @@
   }
 
   async function abrirDetalhe(id, obj) {
-    const p = obj || state.mon.pedidos.find((x) => x.id === id);
+    const p = obj || state.mon.pedidos.find((x) => x.id === id) || (state.mon.fut || []).find((x) => x.id === id);
     if (!p) return;
     if (state.isProducao) return abrirDetalheProducao(p);
     const k = stEf(p), ent = p.tipo === "entrega", fl = state.floristasMap[p.florista_id];
