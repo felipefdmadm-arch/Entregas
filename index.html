@@ -389,6 +389,7 @@
   .eq .eqb .btn{min-height:38px;padding:6px 12px;font-size:14px}
   .eqadd{display:flex;gap:8px;margin:0 0 14px}
   .eqadd input{flex:1}
+.aguardaprod{margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff4e0;color:#8a5a00;border:1px solid #E8B923;font-size:.85rem;font-weight:600}
 .tag.prontoret{background:#e3f7ea;color:#14633a;border:1px solid #3ddc84;font-weight:700}
 </style>
 </head>
@@ -770,7 +771,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v22" : state.isBalcao ? "Tablet da loja · v22" : state.isProducao ? "Produção · v22" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v23" : state.isBalcao ? "Tablet da loja · v23" : state.isProducao ? "Produção · v23" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -933,9 +934,15 @@
     const m = (new Date(it.entregue_em) - new Date(it.saiu_em)) / 60000;
     return m >= 0 && m <= TEMPO_MAX_MIN ? m : null;
   }
+  // só pode sair da loja com pedido pronto (entregas antigas, sem pedido ligado, seguem livres)
+  function liberadaSaida(i) { return !i.pedido_id || i.pedido_pronto === true; }
   async function saida(ids, valor) {
+    if (valor) {
+      const bloq = state.items.filter((i) => ids.indexOf(i.id) >= 0 && !liberadaSaida(i));
+      if (bloq.length) { toast("Pedido ainda não está pronto. Aguarde a produção."); return carregarDia(true); }
+    }
     const { error } = await db.rpc("marcar_saida", { p_ids: ids, p_valor: valor });
-    if (error) return toast("Não consegui registrar a saída. Tente de novo.");
+    if (error) return toast(/pronto/i.test(error.message || "") ? "Pedido ainda não está pronto. Aguarde a produção." : "Não consegui registrar a saída. Tente de novo.");
     toast(valor ? "Saída registrada. Boa entrega!" : "Saída desfeita.");
     carregarDia();
   }
@@ -1115,10 +1122,14 @@
       }
 
       let itens = "";
-      const semSaida = lista.filter((i) => !i.entregue && !i.saiu_em);
+      const pend = lista.filter((i) => !i.entregue && !i.saiu_em);
+      const semSaida = pend.filter(liberadaSaida), espera = pend.filter((i) => !liberadaSaida(i));
       if (state.date === hojeISO() && semSaida.length) {
         itens += '<button class="btn ghost full saida" type="button" data-act="saida" data-slot="' + h + '">Saí da loja' +
           (semSaida.length > 1 ? " com " + semSaida.length + " entregas" : "") + "</button>";
+      }
+      if (state.date === hojeISO() && espera.length) {
+        itens += '<div class="aguardaprod">Aguardando a produção: ' + (espera.length > 1 ? espera.length + " pedidos ainda não estão prontos" : "pedido ainda não está pronto") + ". A saída só libera quando ficar pronto.</div>";
       }
       lista.forEach((it) => {
         const fora = peso(it.cidade) === 2;
@@ -2494,7 +2505,7 @@
       }
     }
     if (act === "saida") {
-      const ids = state.items.filter((i) => i.horario === b.dataset.slot && !i.entregue && !i.saiu_em).map((i) => i.id);
+      const ids = state.items.filter((i) => i.horario === b.dataset.slot && !i.entregue && !i.saiu_em && liberadaSaida(i)).map((i) => i.id);
       if (ids.length) saida(ids, true);
     }
     if (act === "desfsaida") saida([b.dataset.id], false);
