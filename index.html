@@ -389,6 +389,7 @@
   .eq .eqb .btn{min-height:38px;padding:6px 12px;font-size:14px}
   .eqadd{display:flex;gap:8px;margin:0 0 14px}
   .eqadd input{flex:1}
+.tag.prontoret{background:#e3f7ea;color:#14633a;border:1px solid #3ddc84;font-weight:700}
 </style>
 </head>
 <body>
@@ -769,7 +770,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v21" : state.isBalcao ? "Tablet da loja · v21" : state.isProducao ? "Produção · v21" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v22" : state.isBalcao ? "Tablet da loja · v22" : state.isProducao ? "Produção · v22" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -848,8 +849,8 @@
   $("tabEquipe").addEventListener("click", () => setView("equipe"));
 
   /* ---- Agenda: dados ---- */
-  async function carregarDia() {
-    $("lista").innerHTML = '<p class="loading">Carregando…</p>';
+  async function carregarDia(silencioso) {
+    if (!silencioso) $("lista").innerHTML = '<p class="loading">Carregando…</p>';
     const { data, error } = await db
       .from("entregas")
       .select("*")
@@ -860,7 +861,12 @@
       $("lista").innerHTML = '<p class="empty">Não consegui carregar as entregas. Confira a internet e toque em Hoje para tentar de novo.</p>';
       return;
     }
-    state.items = data.map((x) => ({ ...x, horario: String(x.horario).slice(0, 5) }));
+    const novos = data.map((x) => ({ ...x, horario: String(x.horario).slice(0, 5) }));
+    if (silencioso) {
+      const ch = (a) => JSON.stringify(a.map((x) => [x.id, x.pedido_pronto, x.entregue, x.saiu_em]));
+      if (ch(novos) === ch(state.items)) return;
+    }
+    state.items = novos;
     desenhar();
   }
 
@@ -1053,6 +1059,10 @@
     if (state.view === "monitor" && !document.hidden && (state.isProducao || state.isBalcao)) carregarMonitor(true);
     else if (state.view === "monitor") carregarMonitor(true);
   }, 30000);
+  // entregador: avisos de "pedido pronto" chegam sozinhos
+  setInterval(() => {
+    if (state.logged && state.view === "agenda" && !state.isOwner && !document.hidden && !document.querySelector("dialog[open]")) carregarDia(true);
+  }, 10000);
   // produção e tablet: atualização rápida do quadro (pedido aceito/pronto aparece nas outras telas em segundos)
   setInterval(() => {
     if (state.logged && state.view === "monitor" && !document.hidden && !$("dlgMon").open && (state.isProducao || state.isBalcao || state.isOwner)) carregarMonitor(true);
@@ -1116,6 +1126,7 @@
         const zap = linkZap(it);
         const tempo = tempoEntrega(it);
         const tags =
+          (!it.entregue && it.pedido_pronto ? '<span class="tag prontoret">✓ Pedido pronto para retirada na loja</span>' : "") +
           (it.entregue ? '<span class="tag done">Entregue às ' + horaLocal(it.entregue_em) + esc(quemTxt(it)) + "</span>" : "") +
           (!it.entregue && it.saiu_em ? '<span class="tag go">Em rota desde ' + horaLocal(it.saiu_em) + "</span>" : "") +
           (tempo != null ? '<span class="tag go">Tempo de entrega: ' + dur(tempo) + "</span>" : "") +
