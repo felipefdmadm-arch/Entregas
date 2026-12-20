@@ -357,6 +357,18 @@
     .gtxt{font-size:7px}
     .bolsa .duo{display:grid;grid-template-columns:1.4fr 1fr;gap:24px}
   }
+
+  .pg2{border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
+  .pg2.pago{background:#e0f1e7;color:#1f6b3f}
+  .pg2.areceber{background:#fde7d6;color:#a4400b}
+  .mt .ds{font-size:12px;margin-top:6px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+  .mt .ds i{width:9px;height:9px;border-radius:50%;background:#b9aeb0;display:inline-block}
+  .mt .ds.rota i{background:#3B82C4}.mt .ds.ok i{background:#2E9E5B}
+  body.balcao #bolsa,body.balcao #bolsa2{display:none}
+  body.balcao .mgrid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+  body.balcao .mt{padding:14px 16px}
+  body.balcao .mt .c{font-size:18px}
+  body.balcao .mt .h{font-size:18px}
 </style>
 </head>
 <body>
@@ -710,15 +722,24 @@
     $("app").hidden = false;
     const { data, error } = await db.rpc("sou_dono");
     state.isOwner = error ? true : data === true;
+    state.isBalcao = false;
+    if (!state.isOwner) {
+      const rb = await db.rpc("sou_balcao");
+      state.isBalcao = !rb.error && rb.data === true;
+    }
+    document.body.classList.toggle("balcao", state.isBalcao);
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v14" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v15" : state.isBalcao ? "Tablet da loja · v15" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
-    $("tabPedidos").hidden = !state.isOwner;
-    $("tabMonitor").hidden = !state.isOwner;
-    if (state.isOwner) { setView("monitor"); return; }
+    $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
+    $("tabMonitor").hidden = !(state.isOwner || state.isBalcao);
+    $("tabAgenda").hidden = state.isBalcao;
+    $("tabMapa").hidden = state.isBalcao;
+    $("tabReceb").hidden = state.isBalcao;
+    if (state.isOwner || state.isBalcao) { setView("monitor"); return; }
     setView("agenda");
     carregarDia();
   }
@@ -1320,6 +1341,7 @@
   }
 
   function desenharAnalise() {
+    if (state.isBalcao) return;
     const hist = state.mon.hist;
     const el = $("bolsa2");
     if (!hist) { el.innerHTML = '<h3>Análises</h3><p class="pnote" style="color:#c9aab0">Carregando análises…</p>'; return; }
@@ -1446,6 +1468,14 @@
     return { usos, pct: cap ? (ocup / cap) * 100 : 0, cap };
   }
 
+  function statusEntrega(p, mapa) {
+    if (p.tipo !== "entrega") return "";
+    const e = mapa[p.id];
+    if (!e) return "";
+    if (e.entregue) return '<div class="ds ok"><i></i>Entregue' + (e.entregue_em ? " às " + horaLocal(e.entregue_em) : "") + "</div>";
+    if (e.saiu_em) return '<div class="ds rota"><i></i>Em rota desde ' + horaLocal(e.saiu_em) + "</div>";
+    return '<div class="ds"><i></i>Aguardando saída</div>';
+  }
   function desenharMonitor() {
     const m = state.mon, hoje = hojeISO();
     const pH = m.pedidos, pO = m.ontem;
@@ -1478,9 +1508,11 @@
 
     const ord = pH.slice().sort((a, b) => (stKey(a.status) === "concluido") - (stKey(b.status) === "concluido") || String(a.horario).localeCompare(String(b.horario)));
     $("monResumo").textContent = pH.length ? abertos + " em andamento" : "";
+    const mapaEnt = {};
+    m.entregas.forEach((e) => { if (e.pedido_id) mapaEnt[e.pedido_id] = e; });
     $("monGrid").innerHTML = ord.length ? ord.map((p) => {
       const k = stKey(p.status), ent = p.tipo === "entrega";
-      return '<button type="button" class="mt ' + k + '" data-id="' + p.id + '"><div class="h"><span>' + String(p.horario).slice(0, 5) + "</span><span>" + (ent ? "Entrega" : "Retirada") + '</span></div><div class="c">' + esc(p.cliente) + '</div><div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + "</span><span>" + brl(p.valor || 0) + "</span></div></button>";
+      return '<button type="button" class="mt ' + k + '" data-id="' + p.id + '"><div class="h"><span>' + String(p.horario).slice(0, 5) + "</span><span>" + (ent ? "Entrega" : "Retirada") + '</span></div><div class="c">' + esc(p.cliente) + '</div><div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + '</span><span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span></div>" + statusEntrega(p, mapaEnt) + "</button>";
     }).join("") : '<p class="empty" style="grid-column:1/-1">Nenhum pedido para hoje.</p>';
   }
 
@@ -1489,7 +1521,7 @@
     const hoje = hojeISO(), ontem = somaDias(hoje, -1), fim = somaDias(hoje, 6);
     const [rp, re] = await Promise.all([
       db.from("pedidos").select("*").gte("data", ontem).lte("data", hoje).order("horario", { ascending: true }),
-      db.from("entregas").select("data,horario,cidade").gte("data", hoje).lte("data", fim)
+      db.from("entregas").select("data,horario,cidade,pedido_id,entregue,entregue_em,saiu_em").gte("data", hoje).lte("data", fim)
     ]);
     if (rp.error) {
       $("bolsa").innerHTML = "";
@@ -1500,7 +1532,7 @@
     state.mon.ontem = rp.data.filter((p) => p.data === ontem);
     state.mon.entregas = re.error ? [] : re.data.map((x) => ({ ...x, horario: String(x.horario).slice(0, 5) }));
     if (state.view === "monitor") { desenharMonitor(); desenharAnalise(); }
-    if (!state.mon.hist || Date.now() - state.mon.histTs > 300000) {
+    if (!state.isBalcao && (!state.mon.hist || Date.now() - state.mon.histTs > 300000)) {
       pedidosHistorico().then((h) => {
         if (h) { state.mon.hist = h; state.mon.histTs = Date.now(); }
         if (state.view === "monitor") desenharAnalise();
@@ -1683,7 +1715,7 @@
     if (data < hojeISO()) return falha("Esta data já passou.");
     dlgPed.close();
     state.date = data;
-    setView("agenda");
+    if (!state.isBalcao) setView("agenda");
     await carregarDia();
     state.pedidoNovo = dados;
     abrirForm(hora, null);
@@ -1717,9 +1749,9 @@
         '<span class="tg">' + brl(p.valor || 0) + (p.forma_pgto ? " · " + esc(p.forma_pgto) : "") + "</span>" +
         '<span class="tg' + (p.pago ? " pg" : "") + '">' + (p.pago ? "Pago" : "A receber") + "</span></div>" +
         '<div class="acts">' +
-        (ent ? '<button class="btn ghost" type="button" data-pa="agenda" data-id="' + p.id + '">Ver na agenda</button>' : "") +
+        (ent && !state.isBalcao ? '<button class="btn ghost" type="button" data-pa="agenda" data-id="' + p.id + '">Ver na agenda</button>' : "") +
         '<button class="btn ghost" type="button" data-pa="editar" data-id="' + p.id + '">Editar</button>' +
-        (ent ? "" : '<button class="btn ghost" type="button" data-pa="remover" data-id="' + p.id + '">Remover</button>') +
+        (ent || state.isBalcao ? "" : '<button class="btn ghost" type="button" data-pa="remover" data-id="' + p.id + '">Remover</button>') +
         "</div></div>";
     });
     $("pedLista").innerHTML = html;
@@ -2333,6 +2365,8 @@
     toast("Entrega salva.");
     carregarDia();
     if (idSalvo && enderecoMudou) localizarEmSegundoPlano(idSalvo, { rua, numero, bairro, cidade }, edicao);
+    if (state.view === "pedidos") carregarPedidos();
+    if (state.view === "monitor") carregarMonitor(true);
   });
 
   iniciar();
