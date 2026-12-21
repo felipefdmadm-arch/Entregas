@@ -820,7 +820,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v36" : state.isBalcao ? "Tablet da loja · v36" : state.isProducao ? "Produção · v36" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v38" : state.isBalcao ? "Tablet da loja · v38" : state.isProducao ? "Produção · v38" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -3031,6 +3031,7 @@
     $("f_cidade").value = item ? (item.cidade || CIDADE_BASE) : CIDADE_BASE;
     $("f_compl").value = item ? (item.complemento || "") : "";
     $("f_frete").value = item ? Number(item.frete || 0).toFixed(2).replace(".", ",") : "";
+    $("f_frete").dataset.auto = "0";
     $("f_flag").checked = false;
     $("f_dest").value = item ? (item.destinatario || "") : "";
     $("f_cartao").checked = item ? !!item.cartao : false;
@@ -3090,25 +3091,74 @@
   }
   ["f_rua", "f_bairro", "f_cidade"].forEach((id) => $(id).addEventListener("input", atualizarForm));
   /* ---- Busca de endereço pelo CEP (ViaCEP; BrasilAPI como reserva) ---- */
-  async function buscarCep(c) {
-    const m = $("f_cepMsg"); m.style.color = ""; m.textContent = "Buscando…";
+  const CEP_LOJA = "13184458", FRETE_CIDADE = 15, FRETE_KM = 3, FRETE_MIN = 20;
+  const freteForaDe = (km) => Math.max(FRETE_MIN, Math.round((FRETE_KM * km) / 5) * 5);
+  async function consultaCep(c) {
     const tenta = async (url, mapa) => { const r = await fetch(url); if (!r.ok) throw new Error("http"); return mapa(await r.json()); };
+    try { return await tenta("https://viacep.com.br/ws/" + c + "/json/", (j) => (j.erro ? null : { rua: j.logradouro, bairro: j.bairro, cidade: j.localidade, uf: j.uf })); }
+    catch (e) { return await tenta("https://brasilapi.com.br/api/cep/v1/" + c, (j) => ({ rua: j.street, bairro: j.neighborhood, cidade: j.city, uf: j.state })); }
+  }
+  function haversineKm(a, b) {
+    const R = 6371, rad = (x) => (x * Math.PI) / 180, dLa = rad(b.lat - a.lat), dLo = rad(b.lng - a.lng);
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLo / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  async function origemLoja() {
+    try { const c = JSON.parse(localStorage.getItem("origemLoja:" + CEP_LOJA) || "null"); if (c && c.lat) return c; } catch (e) {}
+    const d = await consultaCep(CEP_LOJA);
+    if (!d) return null;
+    const g = await geocodificar({ rua: d.rua, numero: "", bairro: d.bairro, cidade: d.cidade });
+    if (g) { try { localStorage.setItem("origemLoja:" + CEP_LOJA, JSON.stringify({ lat: g.lat, lng: g.lng })); } catch (e) {} return { lat: g.lat, lng: g.lng }; }
+    return null;
+  }
+  async function distanciaKm(o, d) {
+    try {
+      const r = await fetch("https://router.project-osrm.org/route/v1/driving/" + o.lng + "," + o.lat + ";" + d.lng + "," + d.lat + "?overview=false");
+      if (r.ok) { const j = await r.json(); if (j.routes && j.routes[0]) return { km: j.routes[0].distance / 1000, estimada: false }; }
+    } catch (e) {}
+    return { km: haversineKm(o, d) * 1.3, estimada: true };
+  }
+  let cepSeq = 0;
+  async function buscarCep(c) {
+    const seq = ++cepSeq;
+    const m = $("f_cepMsg"); m.style.color = ""; m.textContent = "Buscando…";
     let d = null;
-    try { d = await tenta("https://viacep.com.br/ws/" + c + "/json/", (j) => (j.erro ? null : { rua: j.logradouro, bairro: j.bairro, cidade: j.localidade, uf: j.uf })); }
-    catch (e) {
-      try { d = await tenta("https://brasilapi.com.br/api/cep/v1/" + c, (j) => ({ rua: j.street, bairro: j.neighborhood, cidade: j.city, uf: j.state })); }
-      catch (e2) { m.style.color = "#b3261e"; m.textContent = "Sem conexão com a busca de CEP. Preencha a rua à mão."; return; }
-    }
+    try { d = await consultaCep(c); }
+    catch (e2) { m.style.color = "#b3261e"; m.textContent = "Sem conexão com a busca de CEP. Preencha a rua à mão."; return; }
+    if (seq !== cepSeq) return;
     if (!d) { m.style.color = "#b3261e"; m.textContent = "CEP não encontrado. Confira os números ou preencha à mão."; return; }
     if (d.rua) $("f_rua").value = d.rua;
     if (d.bairro) $("f_bairro").value = d.bairro;
     if (d.cidade) $("f_cidade").value = d.cidade;
     ["f_rua", "f_bairro", "f_cidade"].forEach((id) => $(id).dispatchEvent(new Event("input", { bubbles: true })));
     const fora = String(d.cidade || "").trim().toLowerCase() !== CIDADE_BASE.toLowerCase();
-    m.style.color = fora ? "#8a5a00" : "#1d4a35";
-    m.textContent = (d.rua ? "✓ " + d.rua + ", " + (d.bairro || "") + " - " + d.cidade + "/" + d.uf : "✓ CEP geral de " + d.cidade + "/" + d.uf + ". Digite a rua.") + (fora ? " (fora da cidade)" : "");
+    const base = (d.rua ? "✓ " + d.rua + ", " + (d.bairro || "") + " - " + d.cidade + "/" + d.uf : "✓ CEP geral de " + d.cidade + "/" + d.uf + ". Digite a rua.");
+    const fr = $("f_frete"), podeAuto = () => !fr.value.trim() || fr.dataset.auto === "1";
     (d.rua ? $("f_numero") : $("f_rua")).focus();
+    if (!fora) {
+      m.style.color = "#1d4a35";
+      if (podeAuto()) { fr.value = FRETE_CIDADE.toFixed(2).replace(".", ","); fr.dataset.auto = "1"; m.textContent = base + " · Frete R$ 15,00 (Hortolândia)"; }
+      else m.textContent = base;
+      return;
+    }
+    m.style.color = "#8a5a00";
+    m.textContent = base + " · Calculando o frete pela distância…";
+    if (fr.dataset.auto === "1") { fr.value = ""; fr.dataset.auto = "0"; }
+    try {
+      const [o, dest] = await Promise.all([origemLoja(), geocodificar({ rua: d.rua || "", numero: "", bairro: d.bairro || "", cidade: d.cidade })]);
+      if (seq !== cepSeq) return;
+      if (!o || !dest) throw new Error("sem coordenadas");
+      const dist = await distanciaKm(o, dest);
+      if (seq !== cepSeq) return;
+      const v = freteForaDe(dist.km), kmTxt = dist.km.toFixed(1).replace(".", ",");
+      if (podeAuto()) { fr.value = v.toFixed(2).replace(".", ","); fr.dataset.auto = "1"; }
+      m.textContent = base + " · " + (dist.estimada ? "~" : "") + kmTxt + " km → frete R$ " + v.toFixed(2).replace(".", ",") + (dist.estimada ? " (distância estimada; confira)" : "") + " (R$ 3/km, mín. R$ 20, de 5 em 5)";
+    } catch (e3) {
+      if (seq !== cepSeq) return;
+      m.textContent = base + " · Fora da cidade: não consegui calcular a distância. Digite o frete.";
+    }
   }
+  $("f_frete").addEventListener("input", () => { $("f_frete").dataset.auto = "0"; });
   $("f_cep").addEventListener("input", () => {
     const v = $("f_cep").value.replace(/\D/g, "").slice(0, 8);
     $("f_cep").value = v.length > 5 ? v.slice(0, 5) + "-" + v.slice(5) : v;
