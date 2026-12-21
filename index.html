@@ -552,6 +552,9 @@
     <input id="f_dest" type="text" autocomplete="off">
     <label for="f_produto">Produto a entregar</label>
     <input id="f_produto" type="text" autocomplete="off" placeholder="Ex.: buquê de rosas vermelhas">
+    <label for="f_cep">CEP (digite só os números e a rua aparece sozinha)</label>
+    <input id="f_cep" type="text" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="00000-000">
+    <p id="f_cepMsg" class="hint" style="min-height:18px;margin:2px 0 8px"></p>
     <label for="f_rua">Rua</label>
     <input id="f_rua" type="text" autocomplete="off">
     <div class="row">
@@ -817,7 +820,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v35" : state.isBalcao ? "Tablet da loja · v35" : state.isProducao ? "Produção · v35" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v36" : state.isBalcao ? "Tablet da loja · v36" : state.isProducao ? "Produção · v36" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -3021,6 +3024,7 @@
     $("f_cliente").value = item ? item.cliente : "";
     $("f_telefone").value = item ? (item.telefone || "") : "";
     $("f_produto").value = item ? (item.produto || "") : "";
+    $("f_cep").value = ""; $("f_cepMsg").textContent = "";
     $("f_rua").value = item ? item.rua : "";
     $("f_numero").value = item ? item.numero : "";
     $("f_bairro").value = item ? item.bairro : "";
@@ -3085,6 +3089,33 @@
     }
   }
   ["f_rua", "f_bairro", "f_cidade"].forEach((id) => $(id).addEventListener("input", atualizarForm));
+  /* ---- Busca de endereço pelo CEP (ViaCEP; BrasilAPI como reserva) ---- */
+  async function buscarCep(c) {
+    const m = $("f_cepMsg"); m.style.color = ""; m.textContent = "Buscando…";
+    const tenta = async (url, mapa) => { const r = await fetch(url); if (!r.ok) throw new Error("http"); return mapa(await r.json()); };
+    let d = null;
+    try { d = await tenta("https://viacep.com.br/ws/" + c + "/json/", (j) => (j.erro ? null : { rua: j.logradouro, bairro: j.bairro, cidade: j.localidade, uf: j.uf })); }
+    catch (e) {
+      try { d = await tenta("https://brasilapi.com.br/api/cep/v1/" + c, (j) => ({ rua: j.street, bairro: j.neighborhood, cidade: j.city, uf: j.state })); }
+      catch (e2) { m.style.color = "#b3261e"; m.textContent = "Sem conexão com a busca de CEP. Preencha a rua à mão."; return; }
+    }
+    if (!d) { m.style.color = "#b3261e"; m.textContent = "CEP não encontrado. Confira os números ou preencha à mão."; return; }
+    if (d.rua) $("f_rua").value = d.rua;
+    if (d.bairro) $("f_bairro").value = d.bairro;
+    if (d.cidade) $("f_cidade").value = d.cidade;
+    ["f_rua", "f_bairro", "f_cidade"].forEach((id) => $(id).dispatchEvent(new Event("input", { bubbles: true })));
+    const fora = String(d.cidade || "").trim().toLowerCase() !== CIDADE_BASE.toLowerCase();
+    m.style.color = fora ? "#8a5a00" : "#1d4a35";
+    m.textContent = (d.rua ? "✓ " + d.rua + ", " + (d.bairro || "") + " - " + d.cidade + "/" + d.uf : "✓ CEP geral de " + d.cidade + "/" + d.uf + ". Digite a rua.") + (fora ? " (fora da cidade)" : "");
+    (d.rua ? $("f_numero") : $("f_rua")).focus();
+  }
+  $("f_cep").addEventListener("input", () => {
+    const v = $("f_cep").value.replace(/\D/g, "").slice(0, 8);
+    $("f_cep").value = v.length > 5 ? v.slice(0, 5) + "-" + v.slice(5) : v;
+    $("f_cepMsg").textContent = "";
+    if (v.length === 8) buscarCep(v);
+  });
+
 
   $("cancelar").addEventListener("click", () => dlg.close());
   dlg.addEventListener("close", () => { state.pedidoNovo = null; });
