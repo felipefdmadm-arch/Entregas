@@ -405,6 +405,9 @@
 .ccat{margin:8px 0 6px;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:#9b1c55;font-weight:700}
 .cbox p{font-size:1.18rem;line-height:1.45;color:#5a1a2b;font-weight:600;margin:0 0 18px}
 @keyframes carpop{from{transform:scale(.3) rotate(-15deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
+.ped.fin{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;font:inherit;padding:9px 14px;background:#f6f1f2;border:0;border-radius:12px;color:#7a6a6e;cursor:pointer;margin-bottom:8px}
+.ped.fin .cli{font-weight:600;font-size:.95rem}
+.ped.fin .hr{color:#14633a;font-weight:700;font-size:.85rem}
 .aguardaprod{margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff4e0;color:#8a5a00;border:1px solid #E8B923;font-size:.85rem;font-weight:600}
 .tag.prontoret{background:#e3f7ea;color:#14633a;border:1px solid #3ddc84;font-weight:700}
 </style>
@@ -801,7 +804,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v32" : state.isBalcao ? "Tablet da loja · v32" : state.isProducao ? "Produção · v32" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v33" : state.isBalcao ? "Tablet da loja · v33" : state.isProducao ? "Produção · v33" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -2416,6 +2419,11 @@
         html += '<div class="pdata">' + (p.data === hojeISO() ? "Hoje, " : "") + d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }) + "</div>";
       }
       const ent = p.tipo === "entrega";
+      if (stEf(p) === "concluido") {
+        // finalizado: só o número e a palavra "Finalizado" (toque abre os detalhes)
+        html += '<button type="button" class="ped fin" data-pa="detalhes" data-id="' + p.id + '"><span class="cli">' + (p.numero ? "#" + esc(p.numero) : "Pedido") + '</span><span class="hr">Finalizado</span></button>';
+        return;
+      }
       html += '<div class="ped"><div class="top"><span class="cli">' + esc(p.cliente) + '</span><span class="hr">' + String(p.horario).slice(0, 5) + "</span></div>" +
         (p.numero ? '<div class="sub2" style="margin:0">Pedido #' + esc(p.numero) + "</div>" : "") +
         '<div class="sub2">' + esc(p.produto) + (p.descricao ? ". " + esc(p.descricao) : "") + "</div>" +
@@ -2432,7 +2440,7 @@
     $("pedLista").innerHTML = html;
   }
   $("pedLista").addEventListener("click", async (e) => {
-    const b = e.target.closest("button[data-pa]");
+    const b = e.target.closest("[data-pa]");
     if (!b) return;
     const p = state.pedidos.find((x) => x.id === b.dataset.id);
     if (!p) return;
