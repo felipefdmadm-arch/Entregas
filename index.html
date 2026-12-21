@@ -397,6 +397,7 @@
 .flc:first-of-type{border-top:0}
 .flh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .flh span{color:#e8d8da;font-size:.9rem}
+.tag.cartao{background:#fde7f1;color:#9b1c55;border:1px solid #e58fb5;font-weight:700}
 .aguardaprod{margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff4e0;color:#8a5a00;border:1px solid #E8B923;font-size:.85rem;font-weight:600}
 .tag.prontoret{background:#e3f7ea;color:#14633a;border:1px solid #3ddc84;font-weight:700}
 </style>
@@ -532,6 +533,8 @@
     <input id="f_cliente" type="text" autocomplete="off">
     <label for="f_telefone">Telefone do cliente</label>
     <input id="f_telefone" type="tel" inputmode="tel" autocomplete="off" placeholder="(19) 99999-9999">
+    <label for="f_dest">Quem vai receber (se for outra pessoa)</label>
+    <input id="f_dest" type="text" autocomplete="off">
     <label for="f_produto">Produto a entregar</label>
     <input id="f_produto" type="text" autocomplete="off" placeholder="Ex.: buquê de rosas vermelhas">
     <label for="f_rua">Rua</label>
@@ -558,6 +561,7 @@
     </div>
     <label for="f_compl">Complemento e instruções (opcional)</label>
     <textarea id="f_compl" rows="2" placeholder="Bloco, AP, ramal, empresa, setor ou recado para a entrega"></textarea>
+    <label class="check"><input type="checkbox" id="f_cartao"><span>Acompanha cartão</span></label>
     <p id="hint" class="hint" hidden></p>
     <p id="hint2" class="hint warn" hidden></p>
     <label class="check" id="flagWrap" hidden>
@@ -599,10 +603,15 @@
     <input id="p_cliente" type="text" autocomplete="off">
     <label for="p_tel">Telefone do cliente</label>
     <input id="p_tel" type="tel" inputmode="tel" autocomplete="off" placeholder="(19) 99999-9999">
+    <div id="pRowDest"><label for="p_dest" id="p_destLbl">Quem vai receber</label>
+    <input id="p_dest" type="text" autocomplete="off" placeholder="Só se for outra pessoa"></div>
     <label for="p_prod">Produto</label>
     <input id="p_prod" type="text" autocomplete="off" placeholder="Ex.: buquê de rosas vermelhas">
     <label for="p_desc">Descrição do pedido (opcional)</label>
-    <textarea id="p_desc" rows="2" placeholder="Cores, cartão, mensagem, detalhes para a produção"></textarea>
+    <textarea id="p_desc" rows="2" placeholder="Cores, detalhes para a produção"></textarea>
+    <label class="check"><input type="checkbox" id="p_cartao"><span>Acompanha cartão</span></label>
+    <div id="pCartaoBox" hidden><label for="p_cartaoMsg">Mensagem do cartão (opcional)</label>
+    <textarea id="p_cartaoMsg" rows="2" placeholder="Texto que a florista vai escrever no cartão"></textarea></div>
     <div class="row">
       <div>
         <label for="p_valor">Valor do pedido (R$)</label>
@@ -783,7 +792,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v29" : state.isBalcao ? "Tablet da loja · v29" : state.isProducao ? "Produção · v29" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v30" : state.isBalcao ? "Tablet da loja · v30" : state.isProducao ? "Produção · v30" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1154,13 +1163,15 @@
           (!it.entregue && it.saiu_em ? '<span class="tag go">Em rota desde ' + horaLocal(it.saiu_em) + "</span>" : "") +
           (tempo != null ? '<span class="tag go">Tempo de entrega: ' + dur(tempo) + "</span>" : "") +
           (fora ? '<span class="tag warn">Fora de ' + esc(CIDADE_BASE) + ", ocupa 2 vagas</span>" : "") +
+          (it.cartao ? '<span class="tag cartao">🎴 Com cartão</span>' : "") +
           (it.mesmo_itinerario ? '<span class="tag">Encaixe no itinerário</span>' : "");
         const podeAcao = !it.entregue || dono || it.entregue_por === state.userId;
         const detalhes =
           (it.produto ? '<div class="prod">' + esc(it.produto) + "</div>" : "") +
+          (it.destinatario ? '<div class="where"><b>Encomendado por ' + esc(it.cliente) + "</b></div>" : "") +
           '<div class="where">' + esc(it.rua) + ", " + esc(it.numero) + " - " + esc(it.bairro) + ", " + esc(it.cidade || CIDADE_BASE) + "</div>" +
           (it.complemento ? '<div class="where compl">' + esc(it.complemento) + "</div>" : "") +
-          (it.telefone ? '<div class="where">Contato: ' + esc(it.telefone) + "</div>" : "") +
+          (it.telefone ? '<div class="where">Contato' + (it.destinatario ? " de " + esc(it.cliente) : "") + ": " + esc(it.telefone) + "</div>" : "") +
           '<div class="frete">Frete ' + brl(it.frete) + "</div>" + tags +
           '<div class="acts grid">' +
           '<a class="pill" href="' + linkMapa(it) + '" target="_blank" rel="noopener">Mapa</a>' +
@@ -1185,10 +1196,10 @@
               "</div>"
             : "");
         if (it.entregue) {
-          itens += '<details class="item done"><summary><span class="who">' + esc(it.cliente) + '</span><span class="fin">Entregue às ' + horaLocal(it.entregue_em) +
+          itens += '<details class="item done"><summary><span class="who">' + esc(it.destinatario || it.cliente) + '</span><span class="fin">Entregue às ' + horaLocal(it.entregue_em) +
             '</span></summary><div class="ibody">' + detalhes + "</div></details>";
         } else {
-          itens += '<div class="item"><div class="who">' + esc(it.cliente) + "</div>" + detalhes + "</div>";
+          itens += '<div class="item"><div class="who">' + (it.destinatario ? "Para " : "") + esc(it.destinatario || it.cliente) + "</div>" + detalhes + "</div>";
         }
       });
 
@@ -1635,7 +1646,7 @@
     $("monResumo").textContent = pH.length ? abertos + " em andamento" : "";
     const tile = (p) => {
       const k = stEf(p), tp = p.tipo, fl = state.floristasMap[p.florista_id];
-      return '<button type="button" class="mt ' + k + (tp === "togo" ? " togo" : "") + '" data-id="' + p.id + '"><div class="h"><span>' + rotDia(p.data) + String(p.horario).slice(0, 5) + "</span><span>" + (p.foto_path ? "📷 " : "") + tipoNome(tp) + '</span></div><div class="c">' + esc(p.cliente) + '</div>' + (p.numero ? '<div class="nm">#' + esc(p.numero) + "</div>" : "") + '<div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + "</span>" + (state.isProducao ? "" : '<span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span>") + "</div>" + (fl ? '<div class="ds fl"><i></i>Florista: ' + esc(fl.nome) + "</div>" : "") + statusEntrega(p, mapaEnt) + "</button>";
+      return '<button type="button" class="mt ' + k + (tp === "togo" ? " togo" : "") + '" data-id="' + p.id + '"><div class="h"><span>' + rotDia(p.data) + String(p.horario).slice(0, 5) + "</span><span>" + (p.cartao ? "🎴 " : "") + (p.foto_path ? "📷 " : "") + tipoNome(tp) + '</span></div><div class="c">' + esc(p.cliente) + '</div>' + (p.destinatario ? '<div class="nm">' + (p.tipo === "retirada" ? "Retira: " : "Para: ") + esc(p.destinatario) + "</div>" : "") + (p.numero ? '<div class="nm">#' + esc(p.numero) + "</div>" : "") + '<div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + "</span>" + (state.isProducao ? "" : '<span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span>") + "</div>" + (fl ? '<div class="ds fl"><i></i>Florista: ' + esc(fl.nome) + "</div>" : "") + statusEntrega(p, mapaEnt) + "</button>";
     };
     if (state.isProducao) {
       const fe = pH.filter((p) => ["pronto", "concluido"].indexOf(stEf(p)) >= 0 && p.florista_id);
@@ -1930,6 +1941,8 @@
       (p.numero ? '<div class="dl"><b>Pedido</b>#' + esc(p.numero) + "</div>" : "") +
       '<div class="dl"><b>' + tipoNome(p.tipo) + (p.data !== hojeISO() ? " em " + dataBR(p.data).slice(0, 5) : "") + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
       (p.descricao ? '<div class="dl"><b>Descrição</b>' + esc(p.descricao) + "</div>" : "") +
+      (p.destinatario ? '<div class="dl"><b>' + (p.tipo === "retirada" ? "Quem retira" : "Quem recebe") + "</b>" + esc(p.destinatario) + "</div>" : "") +
+      (p.cartao ? '<div class="dl"><b>Cartão</b>Sim' + (p.cartao_msg ? ": " + esc(p.cartao_msg) : " (sem mensagem informada)") + "</div>" : "") +
       '<div id="fotoBloco"></div>' +
       (fl ? '<div class="dl"><b>Florista responsável</b>' + esc(fl.nome) + "</div>" : "");
     if (k === "novo") {
@@ -1983,6 +1996,8 @@
     let t = "*Flor de Maria*\n*Comprovante do pedido #" + (p.numero || "") + "*\n\n" +
       "Cliente: " + p.cliente + "\nProduto: " + p.produto + "\n" +
       (p.descricao ? "Detalhes: " + p.descricao + "\n" : "") +
+      (p.destinatario ? (p.tipo === "retirada" ? "Quem retira: " : "Quem recebe: ") + p.destinatario + "\n" : "") +
+      (p.cartao ? "Cartão: sim" + (p.cartao_msg ? " (\"" + p.cartao_msg + "\")" : "") + "\n" : "") +
       (ent ? "Entrega em " : p.tipo === "togo" ? "Pedido no balcão (to-go) em " : "Retirada em ") + dataBR(p.data) + " às " + String(p.horario).slice(0, 5) + "\n" +
       (ent && e ? "Endereço: " + e.rua + ", " + e.numero + " - " + e.bairro + ", " + (e.cidade || CIDADE_BASE) + (e.complemento ? " (" + e.complemento + ")" : "") + "\n" : "") +
       "\nValor: " + brl(p.valor || 0) + (p.forma_pgto ? " (" + p.forma_pgto + ")" : "") + "\n" +
@@ -2034,6 +2049,8 @@
       (p.numero ? '<div class="dl"><b>Pedido</b>#' + esc(p.numero) + "</div>" : "") +
       '<div class="dl"><b>' + tipoNome(p.tipo) + " em " + dataBR(p.data) + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
       (p.descricao ? '<div class="dl"><b>Descrição</b>' + esc(p.descricao) + "</div>" : "") +
+      (p.destinatario ? '<div class="dl"><b>' + (p.tipo === "retirada" ? "Quem retira" : "Quem recebe") + "</b>" + esc(p.destinatario) + "</div>" : "") +
+      (p.cartao ? '<div class="dl"><b>Cartão</b>Sim' + (p.cartao_msg ? ": " + esc(p.cartao_msg) : " (sem mensagem informada)") + "</div>" : "") +
       '<div id="fotoBloco"></div>' +
       (fl ? '<div class="dl"><b>Florista responsável</b>' + esc(fl.nome) + "</div>" : "") +
       end +
@@ -2154,7 +2171,13 @@
   function pedTipo() {
     return document.querySelector("#pTipo .chip[aria-pressed=\"true\"]").dataset.t;
   }
+  // campos opcionais: só vão ao banco quando usados (assim nada quebra se o SQL ainda não foi rodado)
+  const extraPed = (dest, cartao, msg) => { const o = {}; if (dest) o.destinatario = dest; if (cartao) { o.cartao = true; if (msg) o.cartao_msg = msg; } return o; };
+  const extraEdit = (it, dest, cartao, msg) => { const o = {}; if (dest || it.destinatario) o.destinatario = dest || null; if (cartao || it.cartao) { o.cartao = !!cartao; o.cartao_msg = cartao && msg ? msg : null; } return o; };
+  $("p_cartao").addEventListener("change", () => { $("pCartaoBox").hidden = !$("p_cartao").checked; });
   function ajustarTipo(t) {
+    $("pRowDest").style.display = t === "togo" ? "none" : "";
+    $("p_destLbl").textContent = t === "retirada" ? "Quem vai retirar" : "Quem vai receber";
     document.querySelectorAll("#pTipo .chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.t === t)));
     $("pRowDH").style.display = t === "togo" ? "none" : "";
     $("p_horaSel").hidden = t !== "entrega";
@@ -2200,6 +2223,10 @@
     $("p_valor").value = item ? Number(item.valor || 0).toFixed(2).replace(".", ",") : "";
     $("p_forma").value = item && item.forma_pgto ? item.forma_pgto : "Pix";
     $("p_pago").checked = item ? !!item.pago : false;
+    $("p_dest").value = item ? (item.destinatario || "") : "";
+    $("p_cartao").checked = item ? !!item.cartao : false;
+    $("p_cartaoMsg").value = item ? (item.cartao_msg || "") : "";
+    $("pCartaoBox").hidden = !$("p_cartao").checked;
     // pedido de entrega já criado: data e horário mudam pela agenda
     const trava = !!item && item.tipo === "entrega";
     state.pedTogoEdit = !!item && item.tipo === "togo";
@@ -2223,7 +2250,10 @@
       descricao: $("p_desc").value.trim(),
       valor: lerFrete($("p_valor").value),
       forma: $("p_forma").value,
-      pago: $("p_pago").checked
+      pago: $("p_pago").checked,
+      dest: tipo === "togo" ? "" : $("p_dest").value.trim(),
+      cartao: $("p_cartao").checked,
+      cartaoMsg: $("p_cartaoMsg").value.trim()
     };
     let data = $("p_data").value;
     let hora = tipo === "entrega" ? $("p_horaSel").value : parseHora($("p_hora").value);
@@ -2242,11 +2272,11 @@
     if (state.pedEdit) {
       const it = state.pedEdit;
       $("pedSalvar").disabled = true;
-      const campos = { cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, descricao: dados.descricao, valor: dados.valor, forma_pgto: dados.forma, pago: dados.pago };
+      const campos = { cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, descricao: dados.descricao, valor: dados.valor, forma_pgto: dados.forma, pago: dados.pago, ...extraEdit(it, dados.dest, dados.cartao, dados.cartaoMsg) };
       if (it.tipo === "retirada") { campos.data = data; campos.horario = hora; }
       const r = await db.from("pedidos").update(campos).eq("id", it.id);
       if (!r.error && it.tipo === "entrega") {
-        await db.from("entregas").update({ cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto }).eq("pedido_id", it.id);
+        await db.from("entregas").update({ cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, ...(("destinatario" in campos) ? { destinatario: campos.destinatario } : {}), ...(("cartao" in campos) ? { cartao: campos.cartao } : {}) }).eq("pedido_id", it.id);
       }
       let fotoErr = null;
       if (!r.error && state.pedFoto) { const rf = await salvarFoto(it.id, state.pedFoto); if (rf.error) fotoErr = rf.error; else it.foto_path = it.id + ".jpg"; }
@@ -2260,7 +2290,8 @@
       $("pedSalvar").disabled = true;
       const r = await db.from("pedidos").insert({
         tipo, cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, descricao: dados.descricao,
-        data, horario: hora, valor: dados.valor, forma_pgto: dados.forma, pago: dados.pago
+        data, horario: hora, valor: dados.valor, forma_pgto: dados.forma, pago: dados.pago,
+        ...extraPed(dados.dest, dados.cartao, dados.cartaoMsg)
       }).select("id,numero");
       if (!r.error && state.pedFoto && r.data && r.data[0]) { const rf = await salvarFoto(r.data[0].id, state.pedFoto); if (rf.error) toast("Pedido salvo, mas a foto não subiu: " + (rf.error.message || rf.error.code)); }
       $("pedSalvar").disabled = false;
@@ -2812,11 +2843,15 @@
     $("f_compl").value = item ? (item.complemento || "") : "";
     $("f_frete").value = item ? Number(item.frete || 0).toFixed(2).replace(".", ",") : "";
     $("f_flag").checked = false;
+    $("f_dest").value = item ? (item.destinatario || "") : "";
+    $("f_cartao").checked = item ? !!item.cartao : false;
     $("formErr").hidden = true;
     if (!item && state.pedidoNovo) {
       $("f_cliente").value = state.pedidoNovo.cliente;
       $("f_telefone").value = state.pedidoNovo.telefone;
       $("f_produto").value = state.pedidoNovo.produto;
+      $("f_dest").value = state.pedidoNovo.dest || "";
+      $("f_cartao").checked = !!state.pedidoNovo.cartao;
       $("dlgTitle").textContent = "Endereço da entrega às " + slot;
     }
     atualizarForm();
@@ -2882,6 +2917,7 @@
     const cidade = $("f_cidade").value.trim();
     const complemento = $("f_compl").value.trim();
     const frete = lerFrete($("f_frete").value);
+    const dest = $("f_dest").value.trim(), cartao = $("f_cartao").checked;
 
     const falha = (msg) => { err.textContent = msg; err.hidden = false; };
 
@@ -2895,6 +2931,8 @@
 
     $("salvar").disabled = true;
     const campos = { cliente, telefone, produto, rua, numero, bairro, cidade, complemento, frete };
+    if (state.editing) { if (dest || state.editing.destinatario) campos.destinatario = dest || null; if (cartao || state.editing.cartao) campos.cartao = cartao; }
+    else { if (dest) campos.destinatario = dest; if (cartao) campos.cartao = true; }
     let res, idSalvo = null, enderecoMudou = true;
     const edicao = !!state.editing;
     const ped = !edicao ? state.pedidoNovo : null;
@@ -2902,7 +2940,8 @@
     if (ped) {
       const rp = await db.from("pedidos").insert({
         tipo: "entrega", cliente, telefone, produto, descricao: ped.descricao, data: state.date, horario: state.slot,
-        valor: ped.valor, forma_pgto: ped.forma, pago: ped.pago
+        valor: ped.valor, forma_pgto: ped.forma, pago: ped.pago,
+        ...extraPed(dest, cartao, ped.cartaoMsg)
       }).select("id,numero");
       if (rp.error || !rp.data || !rp.data[0]) {
         $("salvar").disabled = false;
@@ -2933,7 +2972,10 @@
       return falha("Não consegui salvar. Confira a internet e tente de novo.");
     }
     if (edicao && state.editing.pedido_id) {
-      await db.from("pedidos").update({ cliente, telefone, produto }).eq("id", state.editing.pedido_id);
+      const up = { cliente, telefone, produto };
+      if (dest || state.editing.destinatario) up.destinatario = dest || null;
+      if (cartao || state.editing.cartao) { up.cartao = cartao; if (!cartao) up.cartao_msg = null; }
+      await db.from("pedidos").update(up).eq("id", state.editing.pedido_id);
     }
     dlg.close();
     toast("Entrega salva." + (numPed ? " Pedido " + numPed + "." : ""));
