@@ -801,7 +801,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v31" : state.isBalcao ? "Tablet da loja · v31" : state.isProducao ? "Produção · v31" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v32" : state.isBalcao ? "Tablet da loja · v32" : state.isProducao ? "Produção · v32" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -2211,24 +2211,30 @@
   // horários de entrega que o PDV oferece: os mesmos critérios da agenda
   let horasTok = 0;
   async function atualizarHoras() {
-    const iso = $("p_data").value, sel = $("p_horaSel");
-    if (!iso || state.pedEdit) return;
+    const ed = state.pedEdit, iso = $("p_data").value, sel = $("p_horaSel");
+    if (!iso || (ed && ed.tipo !== "entrega")) return;
     const tok = ++horasTok;
     sel.innerHTML = '<option value="">Carregando…</option>';
-    const r = await db.from("entregas").select("horario,cidade").eq("data", iso);
+    const r = await db.from("entregas").select("horario,cidade,pedido_id").eq("data", iso);
     if (tok !== horasTok) return;
-    const rows = (r.data || []).map((x) => ({ horario: String(x.horario).slice(0, 5), cidade: x.cidade }));
+    // ao editar, a própria entrega não ocupa vaga dela mesma
+    const rows = (r.data || []).filter((x) => !(ed && x.pedido_id === ed.id)).map((x) => ({ horario: String(x.horario).slice(0, 5), cidade: x.cidade }));
+    state.horasUso = {};
     const ops = [];
     SLOTS.forEach((h) => {
+      const atual = !!ed && ed.data === iso && String(ed.horario).slice(0, 5) === h;
       const aberto = slotAberto(iso, h), urg = urgentePossivel(iso, h);
-      if (!aberto && !urg) return;
       const uso = usado(rows.filter((x) => x.horario === h));
+      state.horasUso[h] = uso;
+      if (!aberto && !urg && !atual) return;
       const livres = LIMITE - uso;
       let t = h + " · " + (livres <= 0 ? "lotado, só encaixe" : livres + (livres === 1 ? " vaga" : " vagas"));
-      if (!aberto) t += " · urgente";
+      if (!aberto && !atual) t += " · urgente";
+      if (atual) t += " · atual";
       ops.push('<option value="' + h + '">' + t + "</option>");
     });
     sel.innerHTML = ops.length ? ops.join("") : '<option value="">Sem horários neste dia</option>';
+    if (ed && ed.data === iso) sel.value = String(ed.horario).slice(0, 5);
   }
   $("p_data").addEventListener("change", atualizarHoras);
 
@@ -2279,6 +2285,7 @@
     $("p_data").value = item ? item.data : state.date >= hojeISO() ? state.date : hojeISO();
     const h = item ? String(item.horario).slice(0, 5) : "";
     if (item) $("p_horaSel").innerHTML = '<option value="' + h + '">' + h + "</option>";
+    if (item && item.tipo === "entrega") setTimeout(atualizarHoras, 0);
     $("p_hora").value = h;
     $("p_cliente").value = item ? item.cliente : "";
     $("p_tel").value = item ? (item.telefone || "") : "";
@@ -2292,9 +2299,8 @@
     $("p_cartaoMsg").value = item ? (item.cartao_msg || "") : "";
     $("pCartaoBox").hidden = !$("p_cartao").checked;
     // pedido de entrega já criado: data e horário mudam pela agenda
-    const trava = !!item && item.tipo === "entrega";
     state.pedTogoEdit = !!item && item.tipo === "togo";
-    $("p_data").disabled = trava; $("p_horaSel").disabled = trava; $("p_hora").disabled = trava;
+    $("p_data").disabled = false; $("p_horaSel").disabled = false; $("p_hora").disabled = false;
     $("pedErr").hidden = true;
     ajustarTipo(t);
     dlgPed.showModal();
@@ -2335,19 +2341,31 @@
 
     if (state.pedEdit) {
       const it = state.pedEdit;
+      const mudou = it.tipo === "entrega" && (data !== it.data || hora !== String(it.horario).slice(0, 5));
+      if (mudou) {
+        if (data < hojeISO()) return falha("Esta data já passou.");
+        if (data === hojeISO() && !slotAberto(data, hora) && !urgentePossivel(data, hora)) return falha("Este horário já passou.");
+      }
       $("pedSalvar").disabled = true;
       const campos = { cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, descricao: dados.descricao, valor: dados.valor, forma_pgto: dados.forma, pago: dados.pago, ...extraEdit(it, dados.dest, dados.cartao, dados.cartaoMsg) };
       if (it.tipo === "retirada") { campos.data = data; campos.horario = hora; }
+      let mov = {};
+      if (mudou) {
+        campos.data = data; campos.horario = hora;
+        const ee = await db.from("entregas").select("cidade").eq("pedido_id", it.id);
+        const pc = peso(ee.data && ee.data[0] && ee.data[0].cidade ? ee.data[0].cidade : CIDADE_BASE);
+        mov = { data, horario: hora, mesmo_itinerario: ((state.horasUso || {})[hora] || 0) + pc > LIMITE };
+      }
       const r = await db.from("pedidos").update(campos).eq("id", it.id);
       if (!r.error && it.tipo === "entrega") {
-        await db.from("entregas").update({ cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, ...(("destinatario" in campos) ? { destinatario: campos.destinatario } : {}), ...(("cartao" in campos) ? { cartao: campos.cartao } : {}) }).eq("pedido_id", it.id);
+        await db.from("entregas").update({ cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, ...(("destinatario" in campos) ? { destinatario: campos.destinatario } : {}), ...(("cartao" in campos) ? { cartao: campos.cartao } : {}), ...mov }).eq("pedido_id", it.id);
       }
       let fotoErr = null;
       if (!r.error && state.pedFoto) { const rf = await salvarFoto(it.id, state.pedFoto); if (rf.error) fotoErr = rf.error; else it.foto_path = it.id + ".jpg"; }
       $("pedSalvar").disabled = false;
       if (r.error) return falha("Não consegui salvar. Confira a internet e tente de novo.");
       if (fotoErr) toast("Pedido salvo, mas a foto não subiu: " + (fotoErr.message || fotoErr.code));
-      dlgPed.close(); if (!fotoErr) toast("Pedido salvo."); carregarProdutos(); carregarPedidos(); if (state.view === "monitor") carregarMonitor();
+      dlgPed.close(); if (!fotoErr) toast(mudou ? "Pedido salvo. Nova data e horário: " + dataBR(data).slice(0, 5) + " às " + hora + "." : "Pedido salvo."); carregarProdutos(); carregarPedidos(); carregarDia(true); if (state.view === "monitor") carregarMonitor();
       return;
     }
     if (tipo === "retirada" || tipo === "togo") {
