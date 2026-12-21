@@ -512,6 +512,12 @@
       <div class="chips" role="group" aria-label="Filtro do mapa">
         <button type="button" class="chip" id="mapHoje">Hoje</button>
       </div>
+      <div id="calcFrete" class="gr" hidden style="margin:12px 0">
+        <h3 style="margin:0 0 6px">Calculadora de frete</h3>
+        <p class="pnote" style="margin:0 0 8px">Digite o CEP do cliente para ver a distância, o tempo estimado e o frete. Não cria pedido.</p>
+        <input id="cfCep" type="text" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="CEP (00000-000)">
+        <div id="cfRes" style="margin-top:10px"></div>
+      </div>
       <p class="pnote" id="mapStatus"></p>
       <div id="mapa" role="application" aria-label="Mapa das entregas"></div>
       <div class="legenda" id="mapLegenda"></div>
@@ -820,13 +826,14 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v38" : state.isBalcao ? "Tablet da loja · v38" : state.isProducao ? "Produção · v38" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v39" : state.isBalcao ? "Tablet da loja · v39" : state.isProducao ? "Produção · v39" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
     $("tabMonitor").hidden = !(state.isOwner || state.isBalcao || state.isProducao);
     $("tabAgenda").hidden = state.isBalcao || state.isProducao;
     $("tabMapa").hidden = state.isBalcao || state.isProducao;
+    $("calcFrete").hidden = !state.isOwner;
     $("tabReceb").hidden = state.isBalcao || state.isProducao;
     $("tabEquipe").hidden = !state.isOwner;
     if (state.isOwner || state.isBalcao || state.isProducao) {
@@ -3114,9 +3121,9 @@
   async function distanciaKm(o, d) {
     try {
       const r = await fetch("https://router.project-osrm.org/route/v1/driving/" + o.lng + "," + o.lat + ";" + d.lng + "," + d.lat + "?overview=false");
-      if (r.ok) { const j = await r.json(); if (j.routes && j.routes[0]) return { km: j.routes[0].distance / 1000, estimada: false }; }
+      if (r.ok) { const j = await r.json(); if (j.routes && j.routes[0]) return { km: j.routes[0].distance / 1000, min: j.routes[0].duration / 60, estimada: false }; }
     } catch (e) {}
-    return { km: haversineKm(o, d) * 1.3, estimada: true };
+    { const km = haversineKm(o, d) * 1.3; return { km, min: (km / 40) * 60, estimada: true }; }
   }
   let cepSeq = 0;
   async function buscarCep(c) {
@@ -3158,6 +3165,42 @@
       m.textContent = base + " · Fora da cidade: não consegui calcular a distância. Digite o frete.";
     }
   }
+
+  /* ---- Calculadora de frete avulsa (Mapa, só dono) ---- */
+  let cfSeq = 0;
+  async function calcularFreteAvulso(c) {
+    const seq = ++cfSeq, r = $("cfRes");
+    const msg = (h, cor) => { r.innerHTML = '<p style="margin:0;color:' + (cor || "inherit") + '">' + h + "</p>"; };
+    msg("Buscando o endereço…");
+    let d = null;
+    try { d = await consultaCep(c); } catch (e) { return msg("Sem conexão com a busca de CEP. Tente de novo.", "#b3261e"); }
+    if (seq !== cfSeq) return;
+    if (!d) return msg("CEP não encontrado. Confira os números.", "#b3261e");
+    const fora = String(d.cidade || "").trim().toLowerCase() !== CIDADE_BASE.toLowerCase();
+    const end = (d.rua ? esc(d.rua) + ", " : "") + (d.bairro ? esc(d.bairro) + " · " : "") + esc(d.cidade) + "/" + esc(d.uf);
+    msg("<strong>" + end + "</strong><br>Calculando a distância…");
+    let dist = null;
+    try {
+      const [o, dest] = await Promise.all([origemLoja(), geocodificar({ rua: d.rua || "", numero: "", bairro: d.bairro || "", cidade: d.cidade })]);
+      if (o && dest) dist = await distanciaKm(o, dest);
+    } catch (e) { dist = null; }
+    if (seq !== cfSeq) return;
+    const frete = fora ? (dist ? freteForaDe(dist.km) : null) : FRETE_CIDADE;
+    const br = (v) => "R$ " + v.toFixed(2).replace(".", ",");
+    const hm = (m) => { const t = Math.max(1, Math.round(m / 5) * 5); return t >= 60 ? Math.floor(t / 60) + " h" + (t % 60 ? " " + (t % 60) + " min" : "") : t + " min"; };
+    let h = "<strong>" + end + "</strong>" + (d.rua ? "" : "<br><small>CEP geral da cidade: a distância é aproximada.</small>");
+    if (dist) h += "<br>Distância: <strong>" + (dist.estimada ? "~" : "") + dist.km.toFixed(1).replace(".", ",") + " km</strong> · Trânsito: <strong>~" + hm(dist.min) + "</strong> <small>(sem trânsito" + (dist.estimada ? ", estimado" : "") + "; em horário de pico pode levar mais)</small>";
+    else h += "<br><small>Não consegui calcular a distância.</small>";
+    h += frete != null
+      ? '<div style="font-size:26px;font-weight:800;margin-top:8px">Frete: ' + br(frete) + "</div><small>" + (fora ? "R$ 3 por km, mínimo R$ 20, de 5 em 5" : "Hortolândia: frete fixo") + (dist && dist.estimada ? " · distância estimada, confira" : "") + "</small>"
+      : '<div style="margin-top:8px"><strong>Frete: digite à mão</strong> <small>(sem distância não dá para calcular)</small></div>';
+    r.innerHTML = h;
+  }
+  $("cfCep").addEventListener("input", () => {
+    const v = $("cfCep").value.replace(/\D/g, "").slice(0, 8);
+    $("cfCep").value = v.length > 5 ? v.slice(0, 5) + "-" + v.slice(5) : v;
+    if (v.length === 8) calcularFreteAvulso(v); else { cfSeq++; $("cfRes").innerHTML = ""; }
+  });
   $("f_frete").addEventListener("input", () => { $("f_frete").dataset.auto = "0"; });
   $("f_cep").addEventListener("input", () => {
     const v = $("f_cep").value.replace(/\D/g, "").slice(0, 8);
