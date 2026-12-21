@@ -408,6 +408,9 @@
 .ped.fin{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;font:inherit;padding:9px 14px;background:#f6f1f2;border:0;border-radius:12px;color:#7a6a6e;cursor:pointer;margin-bottom:8px}
 .ped.fin .cli{font-weight:600;font-size:.95rem}
 .ped.fin .hr{color:#14633a;font-weight:700;font-size:.85rem}
+.prodrow{display:flex;gap:6px;align-items:flex-start;margin-top:6px}
+.prodin{position:relative;flex:1;min-width:0}
+.prodrow .xrem{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:1.3rem;color:#8a1c3a;cursor:pointer}
 .aguardaprod{margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff4e0;color:#8a5a00;border:1px solid #E8B923;font-size:.85rem;font-weight:600}
 .tag.prontoret{background:#e3f7ea;color:#14633a;border:1px solid #3ddc84;font-weight:700}
 </style>
@@ -619,6 +622,8 @@
     <input id="p_dest" type="text" autocomplete="off" placeholder="Só se for outra pessoa"></div>
     <label for="p_prod">Produto</label>
     <input id="p_prod" type="text" autocomplete="off" placeholder="Ex.: buquê de rosas vermelhas">
+    <div id="pProdExtra"></div>
+    <button type="button" class="btn ghost" id="pProdAdd" style="margin:6px 0">+ Adicionar outro produto</button>
     <label for="p_desc">Descrição do pedido (opcional)</label>
     <textarea id="p_desc" rows="2" placeholder="Cores, detalhes para a produção"></textarea>
     <label class="check"><input type="checkbox" id="p_cartao"><span>Acompanha cartão</span></label>
@@ -804,7 +809,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v33" : state.isBalcao ? "Tablet da loja · v33" : state.isProducao ? "Produção · v33" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v34" : state.isBalcao ? "Tablet da loja · v34" : state.isProducao ? "Produção · v34" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1389,7 +1394,8 @@
   async function pedidosHistorico() {
     let tudo = [], de = 0;
     for (;;) {
-      let r = await db.from("pedidos").select("data,horario,valor,forma_pgto,produto,tipo,pago,florista_id,aceito_em,pronto_em").gte("data", iniHistorico()).order("data", { ascending: true }).range(de, de + 999);
+      let r = await db.from("pedidos").select("data,horario,valor,forma_pgto,produto,itens,tipo,pago,florista_id,aceito_em,pronto_em").gte("data", iniHistorico()).order("data", { ascending: true }).range(de, de + 999);
+      if (r.error) r = await db.from("pedidos").select("data,horario,valor,forma_pgto,produto,tipo,pago,florista_id,aceito_em,pronto_em").gte("data", iniHistorico()).order("data", { ascending: true }).range(de, de + 999);
       if (r.error) r = await db.from("pedidos").select("data,horario,valor,forma_pgto,produto,tipo,pago").gte("data", iniHistorico()).order("data", { ascending: true }).range(de, de + 999);
       if (r.error) return null;
       tudo = tudo.concat(r.data);
@@ -1485,7 +1491,9 @@
     const cont = horas.map((h) => ({ h: h + "h", n: L.filter((p) => p.horario.slice(0, 2) === h).length }));
     const pk = cont.reduce((a, b) => (b.n > a.n ? b : a), { h: "—", n: 0 });
 
-    const prod = agrupar(L, (p) => { const n = String(p.produto || "").trim() || "Sem nome"; return { id: normTxt(n), nome: n }; }).slice(0, 5);
+    // pedido com vários produtos: cada produto conta uma vez, e o valor do pedido é dividido igualmente entre eles
+    const Lp = L.flatMap((p) => { const it = itensDe(p); return it.map((n) => ({ ...p, produto: n, valor: p.valor / it.length })); });
+    const prod = agrupar(Lp, (p) => { const n = String(p.produto || "").trim() || "Sem nome"; return { id: normTxt(n), nome: n }; }).slice(0, 5);
     prod.forEach((r) => { r.nome = Object.entries(r.c).sort((a, b) => b[1] - a[1])[0][0]; });
     const pag = agrupar(L, (p) => { const n = p.forma_pgto || "Não informado"; return { id: n, nome: n }; });
     const dsem = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -1494,14 +1502,14 @@
     // tempo de produção por produto (top 10 mais produzidos) e produtividade por florista
     const nomeProd = (p) => String(p.produto || "").trim() || "Sem nome";
     const prodMap = {};
-    tprod.forEach((x) => { const k = normTxt(nomeProd(x.p)), nm = nomeProd(x.p); const o = prodMap[k] || (prodMap[k] = { c: {}, n: 0, t: 0 }); o.c[nm] = (o.c[nm] || 0) + 1; o.n++; o.t += x.min; });
+    tprod.forEach((x0) => itensDe(x0.p).forEach((n0) => { const x = { p: { produto: n0 }, min: x0.min }; const k = normTxt(nomeProd(x.p)), nm = nomeProd(x.p); const o = prodMap[k] || (prodMap[k] = { c: {}, n: 0, t: 0 }); o.c[nm] = (o.c[nm] || 0) + 1; o.n++; o.t += x.min; }));
     const prodRows = Object.values(prodMap).map((o) => ({ nome: Object.entries(o.c).sort((a, b) => b[1] - a[1])[0][0], n: o.n, m: o.t / o.n })).sort((a, b) => b.n - a.n || a.m - b.m).slice(0, 10);
     const feitosFl = L.filter((p) => p.florista_id && p.pronto_em);
     const flMap = {};
     feitosFl.forEach((p) => {
       const o = flMap[p.florista_id] || (flMap[p.florista_id] = { nome: (state.floristasMap[p.florista_id] || {}).nome || "Florista removida", n: 0, v: 0, t: 0, nt: 0, pr: {} });
       o.n++; o.v += p.valor;
-      if (p.aceito_em) { const m = (new Date(p.pronto_em) - new Date(p.aceito_em)) / 60000; if (m >= 0 && m < 600) { o.t += m; o.nt++; const k = normTxt(nomeProd(p)), q = o.pr[k] || (o.pr[k] = { nome: nomeProd(p), n: 0, t: 0 }); q.n++; q.t += m; } }
+      if (p.aceito_em) { const m = (new Date(p.pronto_em) - new Date(p.aceito_em)) / 60000; if (m >= 0 && m < 600) { o.t += m; o.nt++; itensDe(p).forEach((n0) => { const k = normTxt(String(n0 || "Sem nome")), q = o.pr[k] || (o.pr[k] = { nome: String(n0 || "Sem nome"), n: 0, t: 0 }); q.n++; q.t += m; }); } }
     });
     const flRows = Object.values(flMap).sort((a, b) => b.n - a.n);
     const flHtml = flRows.length ? flRows.map((o) => {
@@ -2006,7 +2014,7 @@
     let corpo =
       "<h2>" + esc(p.cliente) + "</h2>" +
       (p.numero ? '<div class="dl"><b>Pedido</b>#' + esc(p.numero) + "</div>" : "") +
-      '<div class="dl"><b>' + tipoNome(p.tipo) + (p.data !== hojeISO() ? " em " + dataBR(p.data).slice(0, 5) : "") + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
+      '<div class="dl"><b>' + tipoNome(p.tipo) + (p.data !== hojeISO() ? " em " + dataBR(p.data).slice(0, 5) : "") + " às " + String(p.horario).slice(0, 5) + "</b>" + prodHtml(p) + "</div>" +
       (p.descricao ? '<div class="dl"><b>Descrição</b>' + esc(p.descricao) + "</div>" : "") +
       (p.destinatario ? '<div class="dl"><b>' + (p.tipo === "retirada" ? "Quem retira" : "Quem recebe") + "</b>" + esc(p.destinatario) + "</div>" : "") +
       (p.cartao ? '<div class="dl"><b>Cartão</b>Sim' + (p.cartao_msg ? ": " + esc(p.cartao_msg) : " (sem mensagem informada)") + "</div>" : "") +
@@ -2061,7 +2069,7 @@
   function msgComprovante(p, e) {
     const ent = p.tipo === "entrega";
     let t = "*Flor de Maria*\n*Comprovante do pedido #" + (p.numero || "") + "*\n\n" +
-      "Cliente: " + p.cliente + "\nProduto: " + p.produto + "\n" +
+      "Cliente: " + p.cliente + (itensDe(p).length > 1 ? "\nProdutos:\n" + itensDe(p).map((x) => "- " + x).join("\n") : "\nProduto: " + p.produto) + "\n" +
       (p.descricao ? "Detalhes: " + p.descricao + "\n" : "") +
       (p.destinatario ? (p.tipo === "retirada" ? "Quem retira: " : "Quem recebe: ") + p.destinatario + "\n" : "") +
       (p.cartao ? "Cartão: sim" + (p.cartao_msg ? " (\"" + p.cartao_msg + "\")" : "") + "\n" : "") +
@@ -2114,7 +2122,7 @@
     $("monDet").innerHTML =
       "<h2>" + esc(p.cliente) + "</h2>" +
       (p.numero ? '<div class="dl"><b>Pedido</b>#' + esc(p.numero) + "</div>" : "") +
-      '<div class="dl"><b>' + tipoNome(p.tipo) + " em " + dataBR(p.data) + " às " + String(p.horario).slice(0, 5) + "</b>" + esc(p.produto) + "</div>" +
+      '<div class="dl"><b>' + tipoNome(p.tipo) + " em " + dataBR(p.data) + " às " + String(p.horario).slice(0, 5) + "</b>" + prodHtml(p) + "</div>" +
       (p.descricao ? '<div class="dl"><b>Descrição</b>' + esc(p.descricao) + "</div>" : "") +
       (p.destinatario ? '<div class="dl"><b>' + (p.tipo === "retirada" ? "Quem retira" : "Quem recebe") + "</b>" + esc(p.destinatario) + "</div>" : "") +
       (p.cartao ? '<div class="dl"><b>Cartão</b>Sim' + (p.cartao_msg ? ": " + esc(p.cartao_msg) : " (sem mensagem informada)") + "</div>" : "") +
@@ -2155,17 +2163,37 @@
   /* ---- Sugestões de produto ---- */
   state.produtos = [];
   async function carregarProdutos() {
-    const r = await db.from("pedidos").select("produto").order("criado_em", { ascending: false }).limit(2000);
+    let r = await db.from("pedidos").select("produto,itens").order("criado_em", { ascending: false }).limit(2000);
+    if (r.error) r = await db.from("pedidos").select("produto").order("criado_em", { ascending: false }).limit(2000);
     if (r.error || !r.data) return;
     const mp = {};
     r.data.forEach((x) => {
-      const nome = String(x.produto || "").trim();
-      if (!nome) return;
-      const k = normTxt(nome);
-      const o = mp[k] || (mp[k] = { k, n: 0, c: {} });
-      o.n++; o.c[nome] = (o.c[nome] || 0) + 1;
+      itensDe(x).forEach((n0) => {
+        const nome = String(n0 || "").trim();
+        if (!nome) return;
+        const k = normTxt(nome);
+        const o = mp[k] || (mp[k] = { k, n: 0, c: {} });
+        o.n++; o.c[nome] = (o.c[nome] || 0) + 1;
+      });
     });
     state.produtos = Object.values(mp).map((o) => ({ k: o.k, n: o.n, nome: Object.entries(o.c).sort((a, b) => b[1] - a[1])[0][0] }));
+  }
+  // vários produtos no mesmo pedido: 'itens' guarda a lista; 'produto' guarda o texto juntado
+  const itensDe = (p) => (Array.isArray(p.itens) && p.itens.length ? p.itens.map((x) => String(x)) : [p.produto]);
+  const prodHtml = (p) => { const l = itensDe(p); return l.length > 1 ? l.map((x) => "• " + esc(x)).join("<br>") : esc(l[0] || ""); };
+  function addLinhaProduto(valor) {
+    const row = document.createElement("div");
+    row.className = "prodrow";
+    row.innerHTML = '<div class="prodin"><input type="text" autocomplete="off" placeholder="Outro produto"></div><button type="button" class="xrem" aria-label="Remover este produto">×</button>';
+    $("pProdExtra").appendChild(row);
+    const inp = row.querySelector("input");
+    inp.value = valor || "";
+    ligarSugestoes(inp);
+    row.querySelector("button").onclick = () => row.remove();
+    return inp;
+  }
+  function listaProdutos() {
+    return [$("p_prod").value].concat([...document.querySelectorAll("#pProdExtra input")].map((i) => i.value)).map((x) => x.trim()).filter(Boolean);
   }
   function ligarSugestoes(input) {
     const box = document.createElement("div");
@@ -2195,6 +2223,7 @@
     });
   }
   ligarSugestoes($("p_prod"));
+  $("pProdAdd").addEventListener("click", () => addLinhaProduto("").focus());
   ligarSugestoes($("f_produto"));
 
   /* ---- Pedidos (PDV) ---- */
@@ -2292,7 +2321,10 @@
     $("p_hora").value = h;
     $("p_cliente").value = item ? item.cliente : "";
     $("p_tel").value = item ? (item.telefone || "") : "";
-    $("p_prod").value = item ? item.produto : "";
+    $("pProdExtra").innerHTML = "";
+    const itensAbrir = item ? itensDe(item) : [""];
+    $("p_prod").value = itensAbrir[0] || "";
+    itensAbrir.slice(1).forEach((x) => addLinhaProduto(x));
     $("p_desc").value = item ? (item.descricao || "") : "";
     $("p_valor").value = item ? Number(item.valor || 0).toFixed(2).replace(".", ",") : "";
     $("p_forma").value = item && item.forma_pgto ? item.forma_pgto : "Pix";
@@ -2319,7 +2351,8 @@
     const dados = {
       cliente: $("p_cliente").value.trim(),
       telefone: $("p_tel").value.trim(),
-      produto: $("p_prod").value.trim(),
+      produto: listaProdutos().join(" + "),
+      itens: listaProdutos().length > 1 ? listaProdutos() : null,
       descricao: $("p_desc").value.trim(),
       valor: lerFrete($("p_valor").value),
       forma: $("p_forma").value,
@@ -2351,6 +2384,7 @@
       }
       $("pedSalvar").disabled = true;
       const campos = { cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, descricao: dados.descricao, valor: dados.valor, forma_pgto: dados.forma, pago: dados.pago, ...extraEdit(it, dados.dest, dados.cartao, dados.cartaoMsg) };
+      if (dados.itens || it.itens) campos.itens = dados.itens;
       if (it.tipo === "retirada") { campos.data = data; campos.horario = hora; }
       let mov = {};
       if (mudou) {
@@ -2376,7 +2410,7 @@
       const r = await db.from("pedidos").insert({
         tipo, cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, descricao: dados.descricao,
         data, horario: hora, valor: dados.valor, forma_pgto: dados.forma, pago: dados.pago,
-        ...extraPed(dados.dest, dados.cartao, dados.cartaoMsg)
+        ...extraPed(dados.dest, dados.cartao, dados.cartaoMsg), ...(dados.itens ? { itens: dados.itens } : {})
       }).select("id,numero");
       if (!r.error && state.pedFoto && r.data && r.data[0]) { const rf = await salvarFoto(r.data[0].id, state.pedFoto); if (rf.error) toast("Pedido salvo, mas a foto não subiu: " + (rf.error.message || rf.error.code)); }
       $("pedSalvar").disabled = false;
@@ -3031,7 +3065,7 @@
       const rp = await db.from("pedidos").insert({
         tipo: "entrega", cliente, telefone, produto, descricao: ped.descricao, data: state.date, horario: state.slot,
         valor: ped.valor, forma_pgto: ped.forma, pago: ped.pago,
-        ...extraPed(dest, cartao, ped.cartaoMsg)
+        ...extraPed(dest, cartao, ped.cartaoMsg), ...(ped.itens ? { itens: ped.itens } : {})
       }).select("id,numero");
       if (rp.error || !rp.data || !rp.data[0]) {
         $("salvar").disabled = false;
