@@ -398,6 +398,13 @@
 .flh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .flh span{color:#e8d8da;font-size:.9rem}
 .tag.cartao{background:#fde7f1;color:#9b1c55;border:1px solid #e58fb5;font-weight:700}
+.carinho{border:0;border-radius:22px;padding:0;width:min(92vw,420px);background:linear-gradient(160deg,#fff 0%,#fde7f1 100%);box-shadow:0 20px 60px rgba(90,26,43,.35)}
+.carinho::backdrop{background:rgba(60,10,25,.55)}
+.cbox{padding:28px 24px 24px;text-align:center}
+.cflor{font-size:56px;line-height:1;animation:carpop .55s cubic-bezier(.2,1.4,.4,1)}
+.ccat{margin:8px 0 6px;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:#9b1c55;font-weight:700}
+.cbox p{font-size:1.18rem;line-height:1.45;color:#5a1a2b;font-weight:600;margin:0 0 18px}
+@keyframes carpop{from{transform:scale(.3) rotate(-15deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
 .aguardaprod{margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff4e0;color:#8a5a00;border:1px solid #E8B923;font-size:.85rem;font-weight:600}
 .tag.prontoret{background:#e3f7ea;color:#14633a;border:1px solid #3ddc84;font-weight:700}
 </style>
@@ -525,6 +532,8 @@
     </section>
   </main>
 </div>
+
+<dialog id="dlgCarinho" class="carinho"><div class="cbox"><div class="cflor" id="carFlor">🌸</div><div class="ccat" id="carCat"></div><p id="carMsg"></p><button type="button" class="btn" id="carOk">Bora! 💪</button></div></dialog>
 
 <dialog id="dlg">
   <form class="sheet" id="form" method="dialog" novalidate>
@@ -792,7 +801,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v30" : state.isBalcao ? "Tablet da loja · v30" : state.isProducao ? "Produção · v30" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v31" : state.isBalcao ? "Tablet da loja · v31" : state.isProducao ? "Produção · v31" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1771,6 +1780,61 @@
   }
 
   /* ---- Foto de inspiração (1 por pedido, Storage privado) ---- */
+  /* ---- Mensagens carinhosas ao aceitar um pedido ---- */
+  const CARINHOS = [
+    ["Reconhecimento", "{n}, o seu capricho aparece em cada arranjo. Os clientes sentem isso."],
+    ["Reconhecimento", "Obrigada por cuidar de cada flor com tanto carinho, {n}. A Flor de Maria é mais bonita com você."],
+    ["Reconhecimento", "{n}, o que você faz com as mãos vira sorriso na porta de alguém. Isso é lindo."],
+    ["Reconhecimento", "Seu olhar para as cores e os detalhes faz toda a diferença, {n}."],
+    ["Reconhecimento", "{n}, a loja confia no seu trabalho de olhos fechados. Obrigada por isso!"],
+    ["Reconhecimento", "Poucas pessoas transformam flores em emoção como você, {n}."],
+    ["Reconhecimento", "{n}, você deixa o trabalho da equipe mais leve só de estar aqui. Obrigada!"],
+    ["Reconhecimento", "Cada pedido bem feito é seu talento em ação, {n}. Parabéns pelo cuidado de sempre."],
+    ["Motivação", "{n}, este pedido vai ficar lindo, porque vai passar pelas suas mãos. Vamos nessa!"],
+    ["Motivação", "Respira fundo, {n}: você já fez centenas de arranjos lindos. Mais um vem aí!"],
+    ["Motivação", "{n}, hoje é dia de criar algo que alguém vai guardar na memória. Mão na massa!"],
+    ["Motivação", "Um pedido de cada vez, {n}. Você tem o ritmo e a técnica para isso."],
+    ["Motivação", "{n}, flor bonita nasce de calma e capricho. Você tem os dois."],
+    ["Motivação", "Bora, {n}! Alguém vai abrir um sorriso quando receber o que você vai montar."],
+    ["Motivação", "{n}, confie no seu toque. Seu jeito de montar é único."],
+    ["Motivação", "Que esta montagem flua leve, {n}. Você nasceu para isso!"],
+    ["Carinho", "{n}, lembre de beber uma água e respirar um pouquinho entre um pedido e outro. Você merece cuidado também."],
+    ["Carinho", "Você é muito querida por aqui, {n}. Obrigada por fazer parte desta equipe."],
+    ["Carinho", "{n}, que seu dia seja tão bonito quanto as flores que você monta. 🌷"],
+    ["Carinho", "Um abraço apertado para você, {n}. Seguimos juntas!"],
+    ["Carinho", "{n}, sua presença deixa a loja mais perfumada e mais alegre."],
+    ["Carinho", "Cuide de você também, {n}. A gente cuida da gente por aqui."],
+    ["Carinho", "{n}, você traz delicadeza para tudo que toca. Que bom ter você com a gente."],
+    ["Carinho", "Se der, dê um sorriso para a colega do lado, {n}. Ele vale mais que perfume."],
+    ["Incentivo", "{n}, cada pedido que você termina é um passo para a loja crescer. Continue assim!"],
+    ["Incentivo", "Você está evoluindo a cada arranjo, {n}. Dá para ver o capricho aumentando."],
+    ["Incentivo", "{n}, seu talento merece palco. Mostre do que é capaz neste pedido!"],
+    ["Incentivo", "Vai com tudo, {n}! Seu trabalho é o coração da Flor de Maria."],
+    ["Incentivo", "{n}, quem faz com amor sempre vai longe. E você faz com amor."],
+    ["Incentivo", "Dê o seu melhor neste pedido, {n}, e deixe o resto com a gente."],
+    ["Incentivo", "{n}, a meta de hoje é capricho. E nisso você já é campeã!"],
+    ["Incentivo", "Cada flor no lugar certo, {n}. Você tem o dom de saber onde é."]
+  ];
+  const FLORES = ["🌸", "🌷", "🌹", "🌻", "🌺", "🪻", "💐", "🌼"];
+  const baralho = {};
+  function mostrarCarinho(f, nHoje) {
+    const dk = f.id;
+    if (!baralho[dk] || !baralho[dk].length) {
+      baralho[dk] = CARINHOS.map((_, i) => i);
+      for (let i = baralho[dk].length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [baralho[dk][i], baralho[dk][j]] = [baralho[dk][j], baralho[dk][i]]; }
+    }
+    const [cat, tx] = CARINHOS[baralho[dk].pop()];
+    const nome = String(f.nome).split(" ")[0];
+    let msg = tx.replace(/\{n\}/g, nome);
+    if (nHoje >= 2 && Math.random() < 0.4) msg = "Este é o seu " + nHoje + "º pedido de hoje, " + nome + "! Que ritmo lindo. 🌟";
+    $("carFlor").textContent = FLORES[Math.floor(Math.random() * FLORES.length)];
+    $("carCat").textContent = cat;
+    $("carMsg").textContent = msg;
+    const d = $("dlgCarinho");
+    if (!d.open) d.showModal();
+    clearTimeout(d._t); d._t = setTimeout(() => { if (d.open) d.close(); }, 8000);
+  }
+  $("carOk").addEventListener("click", () => $("dlgCarinho").close());
   const BUCKET = "pedidos-fotos";
   const ANTECIPA_ATE = "09:30";
 
@@ -1967,9 +2031,9 @@
       if (r.error) return toast("Não consegui salvar. Tente de novo.");
       if (!r.data || !r.data.length) { $("dlgMon").close(); toast("Esse pedido já foi aceito por outra florista."); carregarMonitor(true); return; }
       Object.assign(p, c);
-      toast("Pedido aceito por " + f.nome + ".");
       $("dlgMon").close();
       desenharMonitor();
+      mostrarCarinho(f, state.mon.pedidos.filter((x) => x.florista_id === f.id && x.aceito_em && new Date(x.aceito_em) >= new Date(new Date().setHours(0, 0, 0, 0))).length);
     };
     $("monFechar").addEventListener("click", () => $("dlgMon").close());
     $("monDet").onclick = (ev) => {
