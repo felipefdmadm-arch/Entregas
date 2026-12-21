@@ -483,7 +483,7 @@
     </section>
 
     <section id="viewMonitor" hidden>
-      <div class="mhead"><h3 id="monTitulo">Pedidos de hoje</h3><span id="monResumo"></span><button type="button" class="chip" id="btn48" hidden>Próximas 48h</button><button type="button" class="chip" id="btnSom" hidden>🔔 Som</button><button type="button" class="chip" id="btnFech" hidden>Fechamento do dia</button></div>
+      <div class="mhead"><h3 id="monTitulo">Pedidos de hoje</h3><span id="monResumo"></span><button type="button" class="chip" id="btn48" hidden>Próximas 48h</button><button type="button" class="chip" id="btnSom" hidden>🔔 Som</button><button type="button" class="chip" id="btnFech" hidden>Fechamento do dia</button><button type="button" class="chip" id="btnImp" hidden>🖨 Modo impressão</button></div>
       <div class="mgrid" id="monGrid"></div>
       <p class="pnote" style="margin:10px 0 16px">Atualiza sozinho a cada 30 segundos. Toque em um pedido para ver os detalhes e mudar o status.</p>
       <div class="bolsa" id="bolsa"></div>
@@ -591,6 +591,14 @@
   </form>
 </dialog>
 
+<div id="printMode" hidden style="position:fixed;inset:0;z-index:9999;background:#14090c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center">
+  <div style="font-size:48px">🖨</div>
+  <h2 style="margin:0">Impressão automática ligada</h2>
+  <p id="prStatus" style="margin:0;opacity:.85;max-width:520px">Aguardando pedidos novos…</p>
+  <p id="prCont" style="margin:0;font-size:22px;font-weight:700">Impressos nesta tela: 0</p>
+  <p style="margin:0;opacity:.6;max-width:520px;font-size:13px">Deixe esta tela aberta no computador da loja. Cada pedido novo é impresso sozinho, uma única vez.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button type="button" class="btn ghost" id="prTeste">Imprimir teste</button><button type="button" class="btn ghost" id="prSair">Sair do modo impressão</button></div>
+</div>
 <dialog id="dlgMon">
   <div class="sheet" id="monDet"></div>
 </dialog>
@@ -809,7 +817,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v34" : state.isBalcao ? "Tablet da loja · v34" : state.isProducao ? "Produção · v34" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v35" : state.isBalcao ? "Tablet da loja · v35" : state.isProducao ? "Produção · v35" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1663,6 +1671,7 @@
     const ord = pH.concat(antec).sort((a, b) => rank(a) - rank(b) || String(a.data).localeCompare(String(b.data)) || String(a.horario).localeCompare(String(b.horario)));
     const rotDia = (iso) => (iso === hoje ? "" : (iso === amanha ? "Amanhã" : dataBR(iso).slice(0, 5)) + " ");
     $("btnFech").hidden = !state.isOwner;
+    $("btnImp").hidden = !state.isOwner;
     $("monResumo").textContent = pH.length ? abertos + " em andamento" : "";
     const tile = (p) => {
       const k = stEf(p), tp = p.tipo, fl = state.floristasMap[p.florista_id];
@@ -2005,6 +2014,58 @@
     };
   }
   $("btnFech").addEventListener("click", abrirFechamento);
+  /* ---- Impressão automática (computador da loja, impressora térmica 80 mm) ---- */
+  const imp = { on: false, timer: null, n: 0, busy: false };
+  function textoCupom(p, e) {
+    const t = msgComprovante(p, e).replace(/\*/g, "");
+    return t;
+  }
+  function imprimirHtml(corpo) {
+    return new Promise((resolve) => {
+      const f = document.createElement("iframe");
+      f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+      document.body.appendChild(f);
+      const d = f.contentWindow.document;
+      d.open();
+      d.write('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:80mm auto;margin:0}html,body{margin:0;padding:0}body{width:72mm;padding:3mm 4mm 8mm;font:13px/1.35 "Courier New",monospace;color:#000}h1{font-size:18px;text-align:center;margin:0 0 2px}.num{font-size:26px;font-weight:700;text-align:center;margin:4px 0}pre{white-space:pre-wrap;word-wrap:break-word;margin:6px 0;font:inherit}.l{border-top:1px dashed #000;margin:6px 0}.c{text-align:center}</style></head><body>' + corpo + "</body></html>");
+      d.close();
+      setTimeout(() => {
+        try { f.contentWindow.focus(); f.contentWindow.print(); } catch (err) { /* ignora */ }
+        setTimeout(() => { f.remove(); resolve(); }, 1500);
+      }, 400);
+    });
+  }
+  function cupomHtml(p, e) {
+    const tp = p.tipo === "entrega" ? "ENTREGA" : p.tipo === "togo" ? "TO-GO" : "RETIRADA";
+    return "<h1>FLOR DE MARIA</h1><div class=\"c\">" + tp + (p.cartao ? " · COM CARTÃO" : "") + "</div><div class=\"num\">#" + esc(p.numero || "") + "</div><div class=\"l\"></div><pre>" + esc(textoCupom(p, e)) + "</pre><div class=\"l\"></div><div class=\"c\">Obrigado pela preferência!</div>";
+  }
+  async function ciclImpressao() {
+    if (!imp.on || imp.busy) return;
+    imp.busy = true;
+    try {
+      const r = await db.from("pedidos").select("*").is("impresso_em", null).order("criado_em", { ascending: true }).limit(5);
+      if (r.error) { $("prStatus").textContent = "Não consegui consultar (rode o SQL da impressão). Detalhe: " + (r.error.message || r.error.code || ""); return; }
+      if (!r.data.length) { $("prStatus").textContent = "Aguardando pedidos novos… (" + new Date().toLocaleTimeString("pt-BR").slice(0, 5) + ")"; return; }
+      for (const p of r.data) {
+        const c = await db.from("pedidos").update({ impresso_em: new Date().toISOString() }).eq("id", p.id).is("impresso_em", null).select("id");
+        if (c.error || !c.data || !c.data.length) continue; // outro aparelho já pegou
+        let e = null;
+        if (p.tipo === "entrega") { const re = await db.from("entregas").select("*").eq("pedido_id", p.id).limit(1); e = re.data && re.data[0] || null; }
+        $("prStatus").textContent = "Imprimindo pedido #" + (p.numero || "") + " de " + p.cliente + "…";
+        await imprimirHtml(cupomHtml(p, e));
+        imp.n++; $("prCont").textContent = "Impressos nesta tela: " + imp.n;
+      }
+    } finally { imp.busy = false; }
+  }
+  function ligarImpressao() {
+    imp.on = true; $("printMode").hidden = false;
+    ciclImpressao(); imp.timer = setInterval(ciclImpressao, 5000);
+  }
+  function desligarImpressao() { imp.on = false; clearInterval(imp.timer); $("printMode").hidden = true; }
+  $("btnImp").addEventListener("click", ligarImpressao);
+  $("prSair").addEventListener("click", desligarImpressao);
+  $("prTeste").addEventListener("click", () => imprimirHtml("<h1>FLOR DE MARIA</h1><div class=\"c\">TESTE DE IMPRESSÃO</div><div class=\"l\"></div><pre>Se este papel saiu inteiro e foi cortado, a impressora está pronta.</pre>"));
+
   $("btn48").addEventListener("click", () => { state.mon.v48 = !state.mon.v48; desenharMonitor(); });
 
   async function abrirDetalheProducao(p) {
