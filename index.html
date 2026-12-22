@@ -492,6 +492,7 @@
 
     <section id="viewPedidos" hidden>
       <button class="btn full" type="button" id="novoPedido">Novo pedido</button>
+      <button class="btn ghost full" type="button" id="btnProdutos" hidden style="margin-top:8px">Produtos cadastrados</button>
       <p class="pnote" style="margin-top:10px">Pedidos de hoje em diante. Pedido de entrega entra na agenda sozinho. Retirada não ocupa vaga de entrega.</p>
       <div id="pedLista"></div>
     </section>
@@ -612,6 +613,39 @@
   <div class="sheet" id="monDet"></div>
 </dialog>
 
+<dialog id="dlgCat">
+  <div class="sheet">
+    <h2 id="catTit">Escolher produto</h2>
+    <div id="catPasso1">
+      <input id="catBusca" type="text" autocomplete="off" placeholder="Buscar produto">
+      <div id="catLista" style="margin-top:8px"></div>
+    </div>
+    <div id="catPasso2" hidden>
+      <p class="pnote" id="catProdSel" style="margin:0 0 8px"></p>
+      <div id="catCores" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
+    </div>
+    <div class="actions" style="margin-top:12px"><button class="btn ghost" type="button" id="catFechar">Fechar</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgProdMgr">
+  <div class="sheet">
+    <h2>Produtos cadastrados</h2>
+    <p class="pnote" style="margin:0 0 8px">Esses produtos aparecem no botão "Escolher da lista" ao fazer um pedido.</p>
+    <label for="pmNome">Nome do produto</label>
+    <input id="pmNome" type="text" autocomplete="off" placeholder="Ex.: Buquê de 6 rosas com flores do campo">
+    <div class="row">
+      <div><label for="pmPreco">Preço (R$)</label><input id="pmPreco" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
+      <div><label for="pmCat">Categoria</label><input id="pmCat" type="text" autocomplete="off" placeholder="Ex.: Buquês"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="pmCor"><span>Perguntar a cor da rosa ao escolher</span></label>
+    <p id="pmErr" class="err" hidden></p>
+    <div class="actions"><button class="btn ghost" type="button" id="pmLimpar">Limpar</button><button class="btn" type="button" id="pmSalvar">Salvar produto</button></div>
+    <div id="pmLista" style="margin-top:14px"></div>
+    <div class="actions" style="margin-top:12px"><button class="btn ghost" type="button" id="pmFechar">Fechar</button></div>
+  </div>
+</dialog>
+
 <dialog id="dlgPed">
   <form class="sheet" id="formPed" method="dialog" novalidate>
     <h2 id="pedTitulo">Novo pedido</h2>
@@ -637,6 +671,7 @@
     <input id="p_tel" type="tel" inputmode="tel" autocomplete="off" placeholder="(19) 99999-9999">
     <div id="pRowDest"><label for="p_dest" id="p_destLbl">Quem vai receber</label>
     <input id="p_dest" type="text" autocomplete="off" placeholder="Só se for outra pessoa"></div>
+    <div style="display:flex;gap:8px;margin:2px 0 8px"><button type="button" class="btn" id="pCatBtn" style="flex:1">Escolher da lista</button><button type="button" class="btn ghost" id="pEscBtn" style="flex:1">Escrever o pedido</button></div>
     <label for="p_prod">Produto</label>
     <input id="p_prod" type="text" autocomplete="off" placeholder="Ex.: buquê de rosas vermelhas">
     <div id="pProdExtra"></div>
@@ -826,7 +861,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v39" : state.isBalcao ? "Tablet da loja · v39" : state.isProducao ? "Produção · v39" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v41" : state.isBalcao ? "Tablet da loja · v41" : state.isProducao ? "Produção · v41" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -834,11 +869,12 @@
     $("tabAgenda").hidden = state.isBalcao || state.isProducao;
     $("tabMapa").hidden = state.isBalcao || state.isProducao;
     $("calcFrete").hidden = !state.isOwner;
+    $("btnProdutos").hidden = !state.isOwner;
     $("tabReceb").hidden = state.isBalcao || state.isProducao;
     $("tabEquipe").hidden = !state.isOwner;
     if (state.isOwner || state.isBalcao || state.isProducao) {
       carregarFloristas().then(() => { if (state.view === "monitor") desenharMonitor(); });
-      if (!state.isProducao) carregarProdutos();
+      if (!state.isProducao) { carregarProdutos(); carregarCatalogo(); }
       setView("monitor");
       return;
     }
@@ -2296,6 +2332,114 @@
   ligarSugestoes($("p_prod"));
   $("pProdAdd").addEventListener("click", () => addLinhaProduto("").focus());
   ligarSugestoes($("f_produto"));
+  /* ---- Catálogo de produtos (lista de um toque) ---- */
+  state.catalogo = []; state.catOk = true;
+  const COR_ROSAS = ["Rosa rosa", "Rosa pink", "Rosa lilás", "Rosa amarela", "Rosa branca", "Rosa vermelha"];
+  const brlP = (v) => "R$ " + Number(v || 0).toFixed(2).replace(".", ",");
+  async function carregarCatalogo() {
+    const r = await db.from("produtos").select("*").eq("ativo", true).order("categoria", { ascending: true }).order("nome", { ascending: true });
+    if (r.error) { state.catOk = false; state.catalogo = []; return; }
+    state.catOk = true;
+    const ORD = ["Buquês de rosas", "Buquês com flores do campo", "Sophie", "Girassóis", "Avulsos"];
+    const pos = (c) => { const i = ORD.indexOf(c || ""); return i < 0 ? 99 : i; };
+    state.catalogo = (r.data || []).slice().sort((a, b) => (pos(a.categoria) - pos(b.categoria)) || String(a.categoria || "").localeCompare(String(b.categoria || ""), "pt-BR") || String(a.nome).localeCompare(String(b.nome), "pt-BR", { numeric: true }));
+  }
+  function inputsProduto() { return [$("p_prod")].concat([...document.querySelectorAll("#pProdExtra input")]); }
+  function somaCatalogo() { return inputsProduto().reduce((a, i) => a + (Number(i.dataset.preco) || 0), 0); }
+  function atualizaValorAuto() {
+    const v = $("p_valor");
+    if (v.value.trim() && v.dataset.auto !== "1") return;
+    const t = somaCatalogo();
+    if (t > 0) { v.value = t.toFixed(2).replace(".", ","); v.dataset.auto = "1"; }
+  }
+  $("p_valor").addEventListener("input", () => { $("p_valor").dataset.auto = "0"; });
+  // se mexer no texto do produto à mão, o preço do catálogo deixa de valer para aquele item
+  $("p_prod").addEventListener("input", () => { delete $("p_prod").dataset.preco; atualizaValorAuto(); });
+  $("pProdExtra").addEventListener("input", (e) => { if (e.target.tagName === "INPUT") { delete e.target.dataset.preco; atualizaValorAuto(); } });
+  $("pProdExtra").addEventListener("click", (e) => { if (e.target.closest(".xrem")) setTimeout(atualizaValorAuto, 0); });
+  function colocarProduto(nome, preco) {
+    let alvo = inputsProduto().find((i) => !i.value.trim());
+    if (!alvo) alvo = addLinhaProduto("");
+    alvo.value = nome;
+    if (preco > 0) alvo.dataset.preco = String(preco); else delete alvo.dataset.preco;
+    atualizaValorAuto();
+  }
+  let catSel = null;
+  function desenharCatalogo() {
+    const q = normTxt($("catBusca").value || "");
+    const lista = state.catalogo.filter((x) => !q || normTxt(x.nome).includes(q) || normTxt(x.categoria || "").includes(q));
+    if (!state.catOk) { $("catLista").innerHTML = '<p class="pnote">A lista de produtos ainda não foi criada no banco (falta rodar o SQL).</p>'; return; }
+    if (!lista.length) { $("catLista").innerHTML = '<p class="pnote">' + (state.catalogo.length ? "Nenhum produto com essa busca." : "Nenhum produto cadastrado ainda." + (state.isOwner ? " Cadastre em Pedidos → Produtos cadastrados." : "")) + "</p>"; return; }
+    let h = "", cat = null;
+    lista.forEach((x) => {
+      const c = x.categoria || "Outros";
+      if (c !== cat) { cat = c; h += '<p class="pnote" style="margin:10px 0 4px;font-weight:700">' + esc(c) + "</p>"; }
+      h += '<div class="sug" style="margin:0 0 6px"><button type="button" data-id="' + x.id + '"><span>' + esc(x.nome) + "</span><small>" + brlP(x.preco) + "</small></button></div>";
+    });
+    $("catLista").innerHTML = h;
+  }
+  async function abrirCatalogo() {
+    $("catPasso1").hidden = false; $("catPasso2").hidden = true; $("catBusca").value = "";
+    desenharCatalogo(); $("dlgCat").showModal();
+    await carregarCatalogo(); desenharCatalogo();
+  }
+  $("pCatBtn").addEventListener("click", abrirCatalogo);
+  $("pEscBtn").addEventListener("click", () => { const alvo = inputsProduto().find((i) => !i.value.trim()) || addLinhaProduto(""); alvo.focus(); alvo.scrollIntoView({ block: "center", behavior: "smooth" }); });
+  $("catBusca").addEventListener("input", desenharCatalogo);
+  $("catFechar").addEventListener("click", () => $("dlgCat").close());
+  $("catLista").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-id]"); if (!b) return;
+    const x = state.catalogo.find((y) => String(y.id) === b.dataset.id); if (!x) return;
+    if (x.pede_cor) {
+      catSel = x;
+      $("catProdSel").textContent = x.nome + " · " + brlP(x.preco) + " — qual a cor da rosa?";
+      $("catCores").innerHTML = COR_ROSAS.map((c) => '<button type="button" class="btn ghost" data-c="' + esc(c) + '">' + esc(c) + "</button>").join("");
+      $("catPasso1").hidden = true; $("catPasso2").hidden = false;
+      return;
+    }
+    colocarProduto(x.nome, Number(x.preco) || 0); $("dlgCat").close();
+  });
+  $("catCores").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-c]"); if (!b || !catSel) return;
+    colocarProduto(catSel.nome + " (" + b.dataset.c + ")", Number(catSel.preco) || 0);
+    catSel = null; $("dlgCat").close();
+  });
+
+  // gestão do cadastro (só o dono)
+  let pmEdit = null;
+  function pmLimpar() { pmEdit = null; $("pmNome").value = ""; $("pmPreco").value = ""; $("pmCat").value = ""; $("pmCor").checked = false; $("pmErr").hidden = true; $("pmSalvar").textContent = "Salvar produto"; }
+  function desenharPm() {
+    if (!state.catOk) { $("pmLista").innerHTML = '<p class="pnote">A lista ainda não existe no banco: rode o SQL dos produtos.</p>'; return; }
+    $("pmLista").innerHTML = state.catalogo.length ? state.catalogo.map((x) => '<div class="sug" style="margin:0 0 6px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 14px"><span><strong>' + esc(x.nome) + "</strong><br><small>" + esc(x.categoria || "Outros") + " · " + brlP(x.preco) + (x.pede_cor ? " · pergunta a cor" : "") + '</small></span><span style="display:flex;gap:6px"><button type="button" class="chip" data-ed="' + x.id + '">Editar</button><button type="button" class="chip" data-ex="' + x.id + '">Excluir</button></span></div></div>').join("") : '<p class="pnote">Nenhum produto cadastrado ainda.</p>';
+  }
+  $("btnProdutos").addEventListener("click", async () => { pmLimpar(); desenharPm(); $("dlgProdMgr").showModal(); await carregarCatalogo(); desenharPm(); });
+  $("pmFechar").addEventListener("click", () => $("dlgProdMgr").close());
+  $("pmLimpar").addEventListener("click", pmLimpar);
+  $("pmSalvar").addEventListener("click", async () => {
+    const nome = $("pmNome").value.trim(), preco = lerFrete($("pmPreco").value), cat = $("pmCat").value.trim();
+    if (!nome) { $("pmErr").textContent = "Digite o nome do produto."; $("pmErr").hidden = false; return; }
+    if (!(preco >= 0)) { $("pmErr").textContent = "Preço inválido."; $("pmErr").hidden = false; return; }
+    const row = { nome, preco: preco || 0, categoria: cat || null, pede_cor: $("pmCor").checked };
+    const r = pmEdit ? await db.from("produtos").update(row).eq("id", pmEdit) : await db.from("produtos").insert(row);
+    if (r.error) { $("pmErr").textContent = "Não consegui salvar. Confira se o SQL dos produtos foi rodado."; $("pmErr").hidden = false; return; }
+    toast(pmEdit ? "Produto atualizado." : "Produto cadastrado.");
+    pmLimpar(); await carregarCatalogo(); desenharPm();
+  });
+  $("pmLista").addEventListener("click", async (e) => {
+    const ed = e.target.closest("[data-ed]"), ex = e.target.closest("[data-ex]");
+    if (ed) {
+      const x = state.catalogo.find((y) => String(y.id) === ed.dataset.ed); if (!x) return;
+      pmEdit = x.id; $("pmNome").value = x.nome; $("pmPreco").value = Number(x.preco || 0).toFixed(2).replace(".", ","); $("pmCat").value = x.categoria || ""; $("pmCor").checked = !!x.pede_cor; $("pmSalvar").textContent = "Salvar alterações"; $("pmErr").hidden = true;
+      $("pmNome").focus();
+    } else if (ex) {
+      const x = state.catalogo.find((y) => String(y.id) === ex.dataset.ex); if (!x) return;
+      if (!confirm("Excluir \"" + x.nome + "\" da lista? Pedidos antigos não mudam.")) return;
+      const r = await db.from("produtos").delete().eq("id", x.id);
+      if (r.error) { toast("Não consegui excluir."); return; }
+      await carregarCatalogo(); desenharPm();
+    }
+  });
+
 
   /* ---- Pedidos (PDV) ---- */
   const dlgPed = $("dlgPed");
@@ -2393,6 +2537,7 @@
     $("p_cliente").value = item ? item.cliente : "";
     $("p_tel").value = item ? (item.telefone || "") : "";
     $("pProdExtra").innerHTML = "";
+    delete $("p_prod").dataset.preco; $("p_valor").dataset.auto = "0";
     const itensAbrir = item ? itensDe(item) : [""];
     $("p_prod").value = itensAbrir[0] || "";
     itensAbrir.slice(1).forEach((x) => addLinhaProduto(x));
