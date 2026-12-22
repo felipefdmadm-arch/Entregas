@@ -919,8 +919,8 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     </div>
     <label for="p_cliente">Cliente</label>
     <input id="p_cliente" type="text" autocomplete="off">
-    <label for="p_tel">Telefone do cliente</label>
-    <input id="p_tel" type="tel" inputmode="tel" autocomplete="off" placeholder="(19) 99999-9999">
+    <div id="pRowTel"><label for="p_tel">Telefone do cliente</label>
+    <input id="p_tel" type="tel" inputmode="tel" autocomplete="off" placeholder="(19) 99999-9999"></div>
     <div id="pRowDest"><label for="p_dest" id="p_destLbl">Quem vai receber</label>
     <input id="p_dest" type="text" autocomplete="off" placeholder="Só se for outra pessoa"></div>
     <div style="display:flex;gap:8px;margin:2px 0 8px"><button type="button" class="btn" id="pCatBtn" style="flex:1">Escolher da lista</button><button type="button" class="btn ghost" id="pEscBtn" style="flex:1">Escrever o pedido</button></div>
@@ -930,7 +930,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     <button type="button" class="btn ghost" id="pProdAdd" style="margin:6px 0">+ Adicionar outro produto</button>
     <label for="p_desc">Descrição do pedido (opcional)</label>
     <textarea id="p_desc" rows="2" placeholder="Cores, detalhes para a produção"></textarea>
-    <label class="check"><input type="checkbox" id="p_cartao"><span>Acompanha cartão</span></label>
+    <label class="check" id="pRowCartao"><input type="checkbox" id="p_cartao"><span>Acompanha cartão</span></label>
     <div id="pCartaoBox" hidden><label for="p_cartaoMsg">Mensagem do cartão (opcional)</label>
     <textarea id="p_cartaoMsg" rows="2" placeholder="Texto que a florista vai escrever no cartão"></textarea></div>
     <div class="row">
@@ -1113,7 +1113,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v57" : state.isBalcao ? "Tablet da loja · v57" : state.isProducao ? "Produção · v57" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v58" : state.isBalcao ? "Tablet da loja · v58" : state.isProducao ? "Produção · v58" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -3077,6 +3077,9 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   $("p_cartao").addEventListener("change", () => { $("pCartaoBox").hidden = !$("p_cartao").checked; });
   function ajustarTipo(t) {
     $("pRowDest").style.display = t === "togo" ? "none" : "";
+    $("pRowTel").style.display = t === "togo" ? "none" : "";
+    $("pRowCartao").style.display = t === "togo" ? "none" : "";
+    if (t === "togo") $("pCartaoBox").hidden = true; else $("pCartaoBox").hidden = !$("p_cartao").checked;
     $("p_destLbl").textContent = t === "retirada" ? "Quem vai retirar" : "Quem vai receber";
     document.querySelectorAll("#pTipo .chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.t === t)));
     $("pRowDH").style.display = t === "togo" ? "none" : "";
@@ -3166,9 +3169,10 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       if (state.pedEdit) { data = state.pedEdit.data; hora = String(state.pedEdit.horario).slice(0, 5); }
       else { const n = new Date(); data = hojeISO(); hora = String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0"); }
     }
+    if (tipo === "togo" && !state.pedEdit) { dados.telefone = ""; dados.cartao = false; dados.cartaoMsg = ""; }
     if (!dados.cliente || !dados.produto) return falha("Preencha cliente e produto.");
     const nd = digitos(dados.telefone).length;
-    if (tipo === "togo" ? (nd > 0 && nd < 10) : nd < 10) return falha("Informe o telefone do cliente com DDD.");
+    if (tipo === "togo" ? false : nd < 10) return falha("Informe o telefone do cliente com DDD.");
     if (!data) return falha("Escolha a data.");
     if (!hora) return falha(tipo === "entrega" ? "Escolha um horário disponível para a entrega." : "Digite o horário da retirada, por exemplo 14:30.");
     if (dados.valor === null) return falha("Informe o valor do pedido.");
