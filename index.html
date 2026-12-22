@@ -546,6 +546,8 @@
   .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.8)}
   #mapa{background:#1d1014;border-color:var(--line)}
   .leaflet-container{background:#1d1014}
+input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;text-align:right;min-width:0}
+  .prodrow .prodin input{margin:0}
 </style>
 </head>
 <body>
@@ -722,6 +724,7 @@
         <input id="f_frete" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
       </div>
     </div>
+    <p id="f_total" class="hint ok" hidden style="font-size:16px"></p>
     <label for="f_compl">Complemento e instruções (opcional)</label>
     <textarea id="f_compl" rows="2" placeholder="Bloco, AP, ramal, empresa, setor ou recado para a entrega"></textarea>
     <label class="check"><input type="checkbox" id="f_cartao"><span>Acompanha cartão</span></label>
@@ -810,8 +813,8 @@
     <div id="pRowDest"><label for="p_dest" id="p_destLbl">Quem vai receber</label>
     <input id="p_dest" type="text" autocomplete="off" placeholder="Só se for outra pessoa"></div>
     <div style="display:flex;gap:8px;margin:2px 0 8px"><button type="button" class="btn" id="pCatBtn" style="flex:1">Escolher da lista</button><button type="button" class="btn ghost" id="pEscBtn" style="flex:1">Escrever o pedido</button></div>
-    <label for="p_prod">Produto</label>
-    <input id="p_prod" type="text" autocomplete="off" placeholder="Ex.: buquê de rosas vermelhas">
+    <label for="p_prod">Produto e valor (R$)</label>
+    <div class="prodrow" style="margin:0 0 8px"><div class="prodin"><input id="p_prod" type="text" autocomplete="off" placeholder="Ex.: buquê de rosas vermelhas" style="margin:0"></div><input id="p_prodV" class="pv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Valor deste produto"></div>
     <div id="pProdExtra"></div>
     <button type="button" class="btn ghost" id="pProdAdd" style="margin:6px 0">+ Adicionar outro produto</button>
     <label for="p_desc">Descrição do pedido (opcional)</label>
@@ -999,7 +1002,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v47" : state.isBalcao ? "Tablet da loja · v47" : state.isProducao ? "Produção · v47" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v48" : state.isBalcao ? "Tablet da loja · v48" : state.isProducao ? "Produção · v48" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -2463,7 +2466,7 @@
   function addLinhaProduto(valor) {
     const row = document.createElement("div");
     row.className = "prodrow";
-    row.innerHTML = '<div class="prodin"><input type="text" autocomplete="off" placeholder="Outro produto"></div><button type="button" class="xrem" aria-label="Remover este produto">×</button>';
+    row.innerHTML = '<div class="prodin"><input type="text" autocomplete="off" placeholder="Outro produto" style="margin:0"></div><input class="pv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Valor deste produto"><button type="button" class="xrem" aria-label="Remover este produto">×</button>';
     $("pProdExtra").appendChild(row);
     const inp = row.querySelector("input");
     inp.value = valor || "";
@@ -2472,7 +2475,7 @@
     return inp;
   }
   function listaProdutos() {
-    return [$("p_prod").value].concat([...document.querySelectorAll("#pProdExtra input")].map((i) => i.value)).map((x) => x.trim()).filter(Boolean);
+    return [$("p_prod").value].concat([...document.querySelectorAll("#pProdExtra .prodin input")].map((i) => i.value)).map((x) => x.trim()).filter(Boolean);
   }
   function ligarSugestoes(input) {
     const box = document.createElement("div");
@@ -2544,11 +2547,11 @@
     const r = await db.from("produtos").select("*").eq("ativo", true).order("categoria", { ascending: true }).order("nome", { ascending: true });
     if (r.error) { state.catOk = false; state.catalogo = []; return; }
     state.catOk = true;
-    const ORD = ["Buquês de rosas", "Buquês de rosas com flores do campo", "Rosa solitária", "Girassol", "Sophie"];
+    const ORD = ["Buquês de rosas", "Buquês de rosas com flores do campo", "Rosa solitária", "Girassol", "Sophie", "Chocolates"];
     const pos = (c) => { const i = ORD.indexOf(c || ""); return i < 0 ? 99 : i; };
     state.catalogo = (r.data || []).slice().sort((a, b) => (pos(a.categoria) - pos(b.categoria)) || String(a.categoria || "").localeCompare(String(b.categoria || ""), "pt-BR") || String(a.nome).localeCompare(String(b.nome), "pt-BR", { numeric: true }));
   }
-  function inputsProduto() { return [$("p_prod")].concat([...document.querySelectorAll("#pProdExtra input")]); }
+  function inputsProduto() { return [$("p_prod")].concat([...document.querySelectorAll("#pProdExtra .prodin input")]); }
   function somaCatalogo() { return inputsProduto().reduce((a, i) => a + (Number(i.dataset.preco) || 0), 0); }
   function atualizaValorAuto() {
     const v = $("p_valor");
@@ -2558,15 +2561,53 @@
   }
   $("p_valor").addEventListener("input", () => { $("p_valor").dataset.auto = "0"; });
   // se mexer no texto do produto à mão, o preço do catálogo deixa de valer para aquele item
-  $("p_prod").addEventListener("input", () => { delete $("p_prod").dataset.preco; atualizaValorAuto(); });
-  $("pProdExtra").addEventListener("input", (e) => { if (e.target.tagName === "INPUT") { delete e.target.dataset.preco; atualizaValorAuto(); } });
+  const pvDe = (inp) => inp.closest(".prodrow").querySelector(".pv");
+  const fmtV = (n) => Number(n).toFixed(2).replace(".", ",");
+  function lePv(pv) {
+    const inp = pv.closest(".prodrow").querySelector(".prodin input");
+    const n = lerFrete(pv.value);
+    if (n > 0) inp.dataset.preco = String(n); else delete inp.dataset.preco;
+    atualizaValorAuto();
+  }
+  $("p_prod").addEventListener("input", () => { delete $("p_prod").dataset.cat; });
+  $("pProdExtra").addEventListener("input", (e) => {
+    if (e.target.classList.contains("pv")) lePv(e.target);
+    else if (e.target.tagName === "INPUT") delete e.target.dataset.cat;
+  });
+  $("p_prodV").addEventListener("input", () => lePv($("p_prodV")));
   $("pProdExtra").addEventListener("click", (e) => { if (e.target.closest(".xrem")) setTimeout(atualizaValorAuto, 0); });
   function colocarProduto(nome, preco) {
     let alvo = inputsProduto().find((i) => !i.value.trim());
     if (!alvo) alvo = addLinhaProduto("");
     alvo.value = nome;
     if (preco > 0) alvo.dataset.preco = String(preco); else delete alvo.dataset.preco;
+    alvo.dataset.cat = "1";
+    pvDe(alvo).value = preco > 0 ? fmtV(preco) : "";
     atualizaValorAuto();
+  }
+  /* produto digitado à mão com valor: entra sozinho na lista de produtos */
+  function categoriaDe(nome) {
+    const k = normTxt(nome);
+    if (/rafael|chocolate|bombom|bombons|trufa|ferrero|kinder|lindt|nutella|ouro branco|sonho de valsa|baton|garoto|nestle/.test(k)) return "Chocolates";
+    if (/vinho|espumante|champanhe|cerveja|whisky|licor/.test(k)) return "Bebidas";
+    if (/urso|pelucia|balao|bexiga/.test(k)) return "Pelúcias e balões";
+    return "Outros";
+  }
+  async function registrarProdutosNovos() {
+    if (!state.catOk) return;
+    const novos = [], vistos = {};
+    inputsProduto().forEach((i) => {
+      const nome = i.value.trim(), preco = Number(i.dataset.preco) || 0;
+      if (!nome || preco <= 0 || i.dataset.cat === "1") return;
+      const k = normTxt(nome);
+      if (vistos[k]) return;
+      if (state.catalogo.some((c) => { const ck = normTxt(c.nome); return k === ck || k.startsWith(ck + " ") || k.startsWith(ck + "("); })) return;
+      vistos[k] = 1;
+      novos.push({ nome, preco, categoria: categoriaDe(nome), pede_cor: false });
+    });
+    if (!novos.length) return;
+    const r = await db.from("produtos").insert(novos);
+    if (!r.error) { state.novoProdMsg = novos.map((x) => x.nome).join(", "); carregarCatalogo(); }
   }
   let catSel = null;
   function desenharCatalogo() {
@@ -2741,7 +2782,7 @@
     $("p_cliente").value = item ? item.cliente : "";
     $("p_tel").value = item ? (item.telefone || "") : "";
     $("pProdExtra").innerHTML = "";
-    delete $("p_prod").dataset.preco; $("p_valor").dataset.auto = "0";
+    delete $("p_prod").dataset.preco; delete $("p_prod").dataset.cat; $("p_prodV").value = ""; $("p_valor").dataset.auto = "0";
     const itensAbrir = item ? itensDe(item) : [""];
     $("p_prod").value = itensAbrir[0] || "";
     itensAbrir.slice(1).forEach((x) => addLinhaProduto(x));
@@ -2794,6 +2835,7 @@
     if (!hora) return falha(tipo === "entrega" ? "Escolha um horário disponível para a entrega." : "Digite o horário da retirada, por exemplo 14:30.");
     if (dados.valor === null) return falha("Informe o valor do pedido.");
     if (Number.isNaN(dados.valor)) return falha("Valor inválido. Use só números, por exemplo 89,90.");
+    if (!state.pedEdit) registrarProdutosNovos();
 
     if (state.pedEdit) {
       const it = state.pedEdit;
@@ -3617,6 +3659,14 @@
 
   $("cancelar").addEventListener("click", () => dlg.close());
   dlg.addEventListener("close", () => { state.pedidoNovo = null; });
+  function atualizaTotalForm() {
+    const el = $("f_total"), ped = !state.editing ? state.pedidoNovo : null;
+    if (!ped) { el.hidden = true; return; }
+    const fr = lerFrete($("f_frete").value), f = fr > 0 ? fr : 0, br2 = (n) => "R$ " + n.toFixed(2).replace(".", ",");
+    el.hidden = false;
+    el.innerHTML = "Produtos " + br2(ped.valor) + " + frete " + br2(f) + " = <b>Total " + br2(ped.valor + f) + "</b>";
+  }
+  setInterval(() => { if (dlg.open) atualizaTotalForm(); }, 300);
 
   $("form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -3654,7 +3704,7 @@
     if (ped) {
       const rp = await db.from("pedidos").insert({
         tipo: "entrega", cliente, telefone, produto, descricao: ped.descricao, data: state.date, horario: state.slot,
-        valor: ped.valor, forma_pgto: ped.forma, pago: ped.pago,
+        valor: Math.round((ped.valor + (frete > 0 ? frete : 0)) * 100) / 100, forma_pgto: ped.forma, pago: ped.pago,
         ...extraPed(dest, cartao, ped.cartaoMsg), ...(ped.itens ? { itens: ped.itens } : {})
       }).select("id,numero");
       if (rp.error || !rp.data || !rp.data[0]) {
@@ -3692,7 +3742,7 @@
       await db.from("pedidos").update(up).eq("id", state.editing.pedido_id);
     }
     dlg.close();
-    toast("Entrega salva." + (numPed ? " Pedido " + numPed + "." : ""));
+    toast("Entrega salva." + (numPed ? " Pedido " + numPed + "." : "") + (state.novoProdMsg ? " Produto novo na lista: " + state.novoProdMsg + "." : "")); state.novoProdMsg = null;
     carregarDia();
     if (idSalvo && enderecoMudou) localizarEmSegundoPlano(idSalvo, { rua, numero, bairro, cidade }, edicao);
     if (ped) carregarProdutos();
