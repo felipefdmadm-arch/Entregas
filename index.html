@@ -669,6 +669,10 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     <section id="viewFerram" hidden>
       <div class="mhead"><h3>Ferramentas de gestão</h3></div>
       <p class="pnote" style="margin:0 0 12px">Comandos do dia a dia que não precisam ficar na frente da equipe. Só a Matriz vê esta aba.</p>
+      <div class="ped"><div class="cli">Equipe</div><p class="sub2">Quadro de funcionários: cadastre as floristas que aparecem na tela da produção.</p>
+        <button class="btn full" type="button" id="gEquipe">Abrir equipe</button></div>
+      <div class="ped"><div class="cli">A pagar</div><p class="sub2">Quanto cada entregador tem a receber de frete, por semana, com fechamento no sábado e pagamento na quarta.</p>
+        <button class="btn full" type="button" id="gReceb">Abrir a pagar</button></div>
       <div class="ped"><div class="cli">Produtos cadastrados</div><p class="sub2">Lista de produtos e preços usada no botão "Escolher da lista" ao registrar pedidos. Aqui você cria, edita e apaga.</p>
         <button class="btn full" type="button" id="btnProdutos">Abrir produtos cadastrados</button></div>
       <div class="ped"><div class="cli">Modo impressão</div><p class="sub2">Use só no computador da loja, ligado à impressora. Os pedidos novos saem impressos sozinhos.</p>
@@ -678,6 +682,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     </section>
 
     <section id="viewEquipe" hidden>
+      <button type="button" class="chip backGestao" hidden style="margin:0 0 10px">← Voltar para Gestão</button>
       <div class="mhead"><h3>Quadro de funcionários</h3></div>
       <p class="pnote" style="margin:0 0 12px">Cadastre as floristas uma única vez. Elas aparecem na tela da produção para aceitar pedidos.</p>
       <form class="eqadd" id="eqForm" novalidate>
@@ -688,6 +693,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     </section>
 
     <section id="viewReceb" hidden>
+      <button type="button" class="chip backGestao" hidden style="margin:0 0 10px">← Voltar para Gestão</button>
       <div id="receb"><p class="loading">Carregando…</p></div>
     </section>
 
@@ -1013,7 +1019,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v52" : state.isBalcao ? "Tablet da loja · v52" : state.isProducao ? "Produção · v52" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v53" : state.isBalcao ? "Tablet da loja · v53" : state.isProducao ? "Produção · v53" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1021,8 +1027,9 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     $("tabAgenda").hidden = state.isBalcao || state.isProducao;
     $("tabMapa").hidden = state.isBalcao || state.isProducao;
     $("calcFrete").hidden = !state.isOwner;
-    $("tabReceb").hidden = state.isBalcao || state.isProducao;
-    $("tabEquipe").hidden = !state.isOwner;
+    $("tabReceb").hidden = state.isBalcao || state.isProducao || state.isOwner;
+    document.querySelectorAll(".backGestao").forEach((b) => { b.hidden = !state.isOwner; });
+    $("tabEquipe").hidden = true;
     $("tabFerram").hidden = !state.isOwner;
     if (state.isOwner || state.isBalcao || state.isProducao) {
       carregarFloristas().then(() => { if (state.view === "monitor") desenharMonitor(); });
@@ -1072,7 +1079,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     $("viewMonitor").hidden = v !== "monitor";
     $("viewEquipe").hidden = v !== "equipe";
     $("viewFerram").hidden = v !== "ferram";
-    $("tabFerram").setAttribute("aria-current", v === "ferram" ? "page" : "false");
+    $("tabFerram").setAttribute("aria-current", v === "ferram" || (state.isOwner && (v === "equipe" || v === "receb")) ? "page" : "false");
     $("tabEquipe").setAttribute("aria-current", v === "equipe" ? "page" : "false");
     if (v === "equipe") carregarEquipe();
     $("tabMonitor").setAttribute("aria-current", v === "monitor" ? "page" : "false");
@@ -1095,6 +1102,9 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   $("tabMonitor").addEventListener("click", () => setView("monitor"));
   $("tabEquipe").addEventListener("click", () => setView("equipe"));
   $("tabFerram").addEventListener("click", () => setView("ferram"));
+  $("gEquipe").addEventListener("click", () => setView("equipe"));
+  $("gReceb").addEventListener("click", () => setView("receb"));
+  document.querySelectorAll(".backGestao").forEach((b) => b.addEventListener("click", () => setView("ferram")));
 
   /* ---- Agenda: dados ---- */
   async function carregarDia(silencioso) {
