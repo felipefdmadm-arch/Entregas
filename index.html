@@ -550,8 +550,13 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   .prodrow .prodin input{margin:0}
 
   /* Tablet: só novo pedido e busca */
-  body.balcao #viewPedidos .pbusca,body.balcao #pedBuscaInfo,body.balcao #pedNota,body.balcao #pedLista{display:none}
-  body.balcao #novoPedido{min-height:120px;font-size:28px;margin-top:16vh;border-radius:22px}
+  body.balcao #viewPedidos > .pbusca,body.balcao #pedBuscaInfo,body.balcao #pedNota,body.balcao #pedLista{display:none}
+  body.balcao #novoPedido{min-height:110px;font-size:28px;margin-top:6px;border-radius:22px}
+  body:not(.balcao) #bbBox{display:none}
+  body.balcao .tabs{display:none}
+  body.balcao .wrap{padding-bottom:70px}
+  body.balcao .foot{bottom:0}
+  body.balcao .toast{bottom:calc(40px + env(safe-area-inset-bottom))}
   #bbFull{position:fixed;inset:0;z-index:80;background:var(--paper);overflow-y:auto;padding:16px 18px 40px;animation:fdmIn .2s ease-out backwards}
   #bbFull .bbw{max-width:980px;margin:0 auto}
   .bbtop{display:flex;align-items:center;gap:12px;margin:0 0 14px}
@@ -619,7 +624,6 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       <button type="button" id="tabReceb" aria-current="false">Recebíveis</button>
       <button type="button" id="tabEquipe" aria-current="false" hidden>Equipe</button>
       <button type="button" id="tabFerram" aria-current="false" hidden>Gestão</button>
-      <button type="button" id="tabBusca" aria-current="false" hidden>Buscar</button>
     </nav>
 
     <section id="viewAgenda">
@@ -657,16 +661,15 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       <div class="bolsa" id="bolsa2"></div>
     </section>
 
-    <section id="viewBusca" hidden>
-      <div class="mhead"><h3>Buscar pedido</h3></div>
-      <div class="pbusca"><span class="lupa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>
-        <input id="bbInput" type="search" autocomplete="off" placeholder="Número do pedido ou nome do cliente" style="font-size:20px;padding:16px 16px 16px 44px"></div>
-      <p class="pnote" id="bbInfo" style="margin:10px 0">Digite o número do pedido (por exemplo 003-221226) e o resultado abre na tela inteira.</p>
-      <div id="bbLista"></div>
-    </section>
-
     <section id="viewPedidos" hidden>
       <button class="btn full" type="button" id="novoPedido">Novo pedido</button>
+      <div id="bbBox">
+      <div class="mhead" style="margin-top:22px"><h3>Buscar pedido</h3></div>
+      <div class="pbusca"><span class="lupa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>
+        <input id="bbInput" type="search" autocomplete="off" placeholder="Número do pedido ou nome do cliente" style="font-size:20px;padding:16px 16px 16px 44px;width:100%;box-sizing:border-box"></div>
+      <p class="pnote" id="bbInfo" style="margin:10px 0">Digite o número do pedido (por exemplo 003-221226) e o resultado abre na tela inteira.</p>
+      <div id="bbLista"></div>
+      </div>
       <div class="pbusca"><span class="lupa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span><input id="pedBusca" type="search" inputmode="search" autocomplete="off" placeholder="Buscar pedido: número, cliente ou telefone"></div>
       <p class="pnote" id="pedBuscaInfo" style="margin:6px 0 0" hidden></p>
       <p class="pnote" id="pedNota" style="margin-top:10px">Pedidos de hoje em diante. Pedido de entrega entra na agenda sozinho. Retirada não ocupa vaga de entrega.</p>
@@ -1055,13 +1058,12 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v54" : state.isBalcao ? "Tablet da loja · v54" : state.isProducao ? "Produção · v54" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v55" : state.isBalcao ? "Tablet da loja · v55" : state.isProducao ? "Produção · v55" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
     $("tabMonitor").hidden = !(state.isOwner || state.isProducao);
-    $("tabBusca").hidden = !state.isBalcao;
-    if (state.isBalcao) $("tabPedidos").lastChild.textContent = "Novo pedido";
+
     $("tabAgenda").hidden = state.isBalcao || state.isProducao;
     $("tabMapa").hidden = state.isBalcao || state.isProducao;
     $("calcFrete").hidden = !state.isOwner;
@@ -1116,8 +1118,6 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     $("viewPedidos").hidden = v !== "pedidos";
     $("viewMonitor").hidden = v !== "monitor";
     $("viewEquipe").hidden = v !== "equipe";
-    $("viewBusca").hidden = v !== "busca";
-    $("tabBusca").setAttribute("aria-current", v === "busca" ? "page" : "false");
     $("viewFerram").hidden = v !== "ferram";
     $("tabFerram").setAttribute("aria-current", v === "ferram" || (state.isOwner && (v === "equipe" || v === "receb")) ? "page" : "false");
     $("tabEquipe").setAttribute("aria-current", v === "equipe" ? "page" : "false");
@@ -1196,7 +1196,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   $("bbLista").addEventListener("click", (e) => { const b = e.target.closest(".bbres"); if (b) abrirResultadoBusca(state.bbLista[Number(b.dataset.i)]); });
 
   $("tabFerram").addEventListener("click", () => setView("ferram"));
-  $("tabBusca").addEventListener("click", () => { setView("busca"); setTimeout(() => $("bbInput").focus(), 50); });
+
   $("gEquipe").addEventListener("click", () => setView("equipe"));
   $("gReceb").addEventListener("click", () => setView("receb"));
   document.querySelectorAll(".backGestao").forEach((b) => b.addEventListener("click", () => setView("ferram")));
@@ -2726,7 +2726,6 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       tabMapa: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
       tabPainel: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
       tabReceb: '<rect x="2.5" y="6" width="19" height="13" rx="3"/><path d="M2.5 10.5h19M7 15h3"/>',
-      tabBusca: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
       tabFerram: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
       tabEquipe: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14.8c1.9.6 3 2.2 3 5.2"/>'
     };
