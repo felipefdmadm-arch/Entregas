@@ -591,6 +591,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       <button type="button" id="tabPainel" aria-current="false" hidden>Painel</button>
       <button type="button" id="tabReceb" aria-current="false">Recebíveis</button>
       <button type="button" id="tabEquipe" aria-current="false" hidden>Equipe</button>
+      <button type="button" id="tabFerram" aria-current="false" hidden>Gestão</button>
     </nav>
 
     <section id="viewAgenda">
@@ -620,7 +621,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     </section>
 
     <section id="viewMonitor" hidden>
-      <div class="mhead"><h3 id="monTitulo">Pedidos de hoje</h3><span id="monResumo"></span><button type="button" class="chip" id="btn48" hidden>Próximas 48h</button><button type="button" class="chip" id="btnSom" hidden>🔔 Som</button><button type="button" class="chip" id="btnFech" hidden>Fechamento do dia</button><button type="button" class="chip" id="btnImp" hidden>🖨 Modo impressão</button></div>
+      <div class="mhead"><h3 id="monTitulo">Pedidos de hoje</h3><span id="monResumo"></span><button type="button" class="chip" id="btn48" hidden>Próximas 48h</button><button type="button" class="chip" id="btnSom" hidden>🔔 Som</button></div>
       <div class="chips mchips" id="monChips"></div>
       <div class="mgrid" id="monGrid"></div>
       <p class="pnote" style="margin:10px 0 16px">Atualiza sozinho a cada 30 segundos. Toque em um pedido para ver os detalhes e mudar o status.</p>
@@ -630,7 +631,6 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
 
     <section id="viewPedidos" hidden>
       <button class="btn full" type="button" id="novoPedido">Novo pedido</button>
-      <button class="btn ghost full" type="button" id="btnProdutos" hidden style="margin-top:8px">Produtos cadastrados</button>
       <div class="pbusca"><span class="lupa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span><input id="pedBusca" type="search" inputmode="search" autocomplete="off" placeholder="Buscar pedido: número, cliente ou telefone"></div>
       <p class="pnote" id="pedBuscaInfo" style="margin:6px 0 0" hidden></p>
       <p class="pnote" id="pedNota" style="margin-top:10px">Pedidos de hoje em diante. Pedido de entrega entra na agenda sozinho. Retirada não ocupa vaga de entrega.</p>
@@ -664,6 +664,17 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       <div class="legenda" id="mapLegenda"></div>
       <div id="mapSem"></div>
       <p class="pnote">As posições são aproximadas e calculadas a partir do endereço. O mapa mostra só as entregas pendentes. Toque em um ponto para ver os detalhes.</p>
+    </section>
+
+    <section id="viewFerram" hidden>
+      <div class="mhead"><h3>Ferramentas de gestão</h3></div>
+      <p class="pnote" style="margin:0 0 12px">Comandos do dia a dia que não precisam ficar na frente da equipe. Só a Matriz vê esta aba.</p>
+      <div class="ped"><div class="cli">Produtos cadastrados</div><p class="sub2">Lista de produtos e preços usada no botão "Escolher da lista" ao registrar pedidos. Aqui você cria, edita e apaga.</p>
+        <button class="btn full" type="button" id="btnProdutos">Abrir produtos cadastrados</button></div>
+      <div class="ped"><div class="cli">Modo impressão</div><p class="sub2">Use só no computador da loja, ligado à impressora. Os pedidos novos saem impressos sozinhos.</p>
+        <button class="btn full" type="button" id="btnImp">🖨 Ligar modo impressão</button></div>
+      <div class="ped"><div class="cli">Fechamento do dia</div><p class="sub2">Resumo do dia e limpeza das fotos de pedidos concluídos.</p>
+        <button class="btn full" type="button" id="btnFech">Abrir fechamento do dia</button></div>
     </section>
 
     <section id="viewEquipe" hidden>
@@ -1002,7 +1013,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v50" : state.isBalcao ? "Tablet da loja · v50" : state.isProducao ? "Produção · v50" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v51" : state.isBalcao ? "Tablet da loja · v51" : state.isProducao ? "Produção · v51" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1010,9 +1021,9 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     $("tabAgenda").hidden = state.isBalcao || state.isProducao;
     $("tabMapa").hidden = state.isBalcao || state.isProducao;
     $("calcFrete").hidden = !state.isOwner;
-    $("btnProdutos").hidden = !state.isOwner;
     $("tabReceb").hidden = state.isBalcao || state.isProducao;
     $("tabEquipe").hidden = !state.isOwner;
+    $("tabFerram").hidden = !state.isOwner;
     if (state.isOwner || state.isBalcao || state.isProducao) {
       carregarFloristas().then(() => { if (state.view === "monitor") desenharMonitor(); });
       if (!state.isProducao) { carregarProdutos(); carregarCatalogo(); }
@@ -1060,6 +1071,8 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     $("viewPedidos").hidden = v !== "pedidos";
     $("viewMonitor").hidden = v !== "monitor";
     $("viewEquipe").hidden = v !== "equipe";
+    $("viewFerram").hidden = v !== "ferram";
+    $("tabFerram").setAttribute("aria-current", v === "ferram" ? "page" : "false");
     $("tabEquipe").setAttribute("aria-current", v === "equipe" ? "page" : "false");
     if (v === "equipe") carregarEquipe();
     $("tabMonitor").setAttribute("aria-current", v === "monitor" ? "page" : "false");
@@ -1081,6 +1094,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   $("tabPedidos").addEventListener("click", () => setView("pedidos"));
   $("tabMonitor").addEventListener("click", () => setView("monitor"));
   $("tabEquipe").addEventListener("click", () => setView("equipe"));
+  $("tabFerram").addEventListener("click", () => setView("ferram"));
 
   /* ---- Agenda: dados ---- */
   async function carregarDia(silencioso) {
@@ -1858,8 +1872,6 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const antec = state.isProducao ? fut.filter((p) => (p.tipo === "entrega" || p.tipo === "retirada") && p.data === amanha && String(p.horario).slice(0, 5) <= ANTECIPA_ATE) : [];
     const ord = pH.concat(antec).sort((a, b) => rank(a) - rank(b) || String(a.data).localeCompare(String(b.data)) || String(a.horario).localeCompare(String(b.horario)));
     const rotDia = (iso) => (iso === hoje ? "" : (iso === amanha ? "Amanhã" : dataBR(iso).slice(0, 5)) + " ");
-    $("btnFech").hidden = !state.isOwner;
-    $("btnImp").hidden = !state.isOwner;
     $("monResumo").textContent = !state.isBalcao && pH.length ? abertos + " em andamento" : "";
     const tile = (p) => {
       const k = stEf(p), tp = p.tipo, fl = state.floristasMap[p.florista_id];
@@ -2220,7 +2232,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       if (state.view === "monitor") desenharMonitor();
     };
   }
-  $("btnFech").addEventListener("click", abrirFechamento);
+  $("btnFech").addEventListener("click", async () => { if (!state.mon.pedidos || !state.mon.pedidos.length) { try { await carregarMonitor(true); } catch (e) { /* segue */ } } abrirFechamento(); });
 
   /* ---- Foto do produto pronto (opcional): registro guardado até 24 h depois da conclusão ---- */
   const MSG_FOTO_PRONTO = "Olá! Seu pedido da Flor de Maria está pronto 🌸 Segue a foto.";
@@ -2609,6 +2621,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       tabMapa: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
       tabPainel: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
       tabReceb: '<rect x="2.5" y="6" width="19" height="13" rx="3"/><path d="M2.5 10.5h19M7 15h3"/>',
+      tabFerram: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
       tabEquipe: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14.8c1.9.6 3 2.2 3 5.2"/>'
     };
     Object.keys(I).forEach((id) => {
