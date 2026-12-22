@@ -1113,7 +1113,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v58" : state.isBalcao ? "Tablet da loja · v58" : state.isProducao ? "Produção · v58" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v59" : state.isBalcao ? "Tablet da loja · v59" : state.isProducao ? "Produção · v59" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -2569,8 +2569,9 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       d.close();
       setTimeout(() => {
         try { f.contentWindow.focus(); f.contentWindow.print(); } catch (err) { /* ignora */ }
-        setTimeout(() => { f.remove(); resolve(); }, 1500);
-      }, 400);
+        setTimeout(resolve, 300);
+        setTimeout(() => f.remove(), 4000);
+      }, 120);
     });
   }
   function cupomHtml(p, e) {
@@ -2594,8 +2595,9 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     } catch (err) { toast("Não consegui enviar para a impressora."); }
   }
   async function ciclImpressao() {
-    if (!imp.on || imp.busy) return;
-    imp.busy = true;
+    if (!imp.on) return;
+    if (imp.busy) { imp.again = true; return; }
+    imp.busy = true; imp.again = false;
     try {
       const r = await db.from("pedidos").select("*").is("impresso_em", null).order("criado_em", { ascending: true }).limit(5);
       if (r.error) { $("prStatus").textContent = "Não consegui consultar (rode o SQL da impressão). Detalhe: " + (r.error.message || r.error.code || ""); return; }
@@ -2604,18 +2606,30 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
         const c = await db.from("pedidos").update({ impresso_em: new Date().toISOString() }).eq("id", p.id).is("impresso_em", null).select("id");
         if (c.error || !c.data || !c.data.length) continue; // outro aparelho já pegou
         let e = null;
-        if (p.tipo === "entrega") { const re = await db.from("entregas").select("*").eq("pedido_id", p.id).limit(1); e = re.data && re.data[0] || null; }
+        if (p.tipo === "entrega") {
+          // o endereço é gravado logo depois do pedido: espera um instante se ainda não chegou
+          for (let i = 0; i < 6 && !e; i++) { const re = await db.from("entregas").select("*").eq("pedido_id", p.id).limit(1); e = re.data && re.data[0] || null; if (!e) await new Promise((ok) => setTimeout(ok, 350)); }
+        }
         $("prStatus").textContent = "Imprimindo pedido #" + (p.numero || "") + " de " + p.cliente + "…";
         await imprimirHtml(cupomHtml(p, e));
         imp.n++; $("prCont").textContent = "Impressos nesta tela: " + imp.n;
       }
-    } finally { imp.busy = false; }
+    } finally { imp.busy = false; if (imp.again) setTimeout(ciclImpressao, 100); }
   }
   function ligarImpressao() {
     imp.on = true; $("printMode").hidden = false;
-    ciclImpressao(); imp.timer = setInterval(ciclImpressao, 5000);
+    ciclImpressao(); imp.timer = setInterval(ciclImpressao, 2000);
+    // aviso imediato do banco quando entra pedido novo (precisa do SQL do tempo real; sem ele vale a consulta a cada 2 s)
+    try {
+      if (db.channel && !imp.ch) {
+        imp.ch = db.channel("imp-pedidos")
+          .on("postgres_changes", { event: "*", schema: "public", table: "pedidos" }, () => ciclImpressao())
+          .on("postgres_changes", { event: "INSERT", schema: "public", table: "entregas" }, () => ciclImpressao())
+          .subscribe();
+      }
+    } catch (e) { /* segue só com a consulta periódica */ }
   }
-  function desligarImpressao() { imp.on = false; clearInterval(imp.timer); $("printMode").hidden = true; }
+  function desligarImpressao() { imp.on = false; clearInterval(imp.timer); $("printMode").hidden = true; try { if (imp.ch && db.removeChannel) db.removeChannel(imp.ch); } catch (e) { /* ignora */ } imp.ch = null; }
   $("btnImp").addEventListener("click", ligarImpressao);
   $("prSair").addEventListener("click", desligarImpressao);
   $("prTeste").addEventListener("click", () => imprimirHtml("<h1>FLOR DE MARIA</h1><div class=\"c\">TESTE DE IMPRESSÃO</div><div class=\"l\"></div><pre>Se este papel saiu inteiro e foi cortado, a impressora está pronta.</pre>"));
