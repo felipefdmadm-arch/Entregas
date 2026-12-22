@@ -292,6 +292,22 @@
   .pbusca{position:relative;margin-top:10px}
   .pbusca .lupa{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--ink-2);display:flex;pointer-events:none}
   .pbusca input{padding-left:40px}
+
+  /* ---- Movimento suave (rápido e discreto; respeita "reduzir animações") ---- */
+  @keyframes fdmIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes fdmSheet{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  @keyframes fdmBack{from{opacity:0}to{opacity:1}}
+  @keyframes fdmFlash{0%{box-shadow:0 0 0 0 rgba(201,162,39,.9);background:#fff3c8}55%{box-shadow:0 0 0 10px rgba(201,162,39,0)}100%{box-shadow:0 0 0 0 rgba(201,162,39,0)}}
+  @keyframes fdmPulse{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
+  section[id^="view"]:not([hidden]){animation:fdmIn .22s ease-out backwards}
+  dialog[open]{animation:fdmSheet .24s ease-out backwards}
+  dialog[open]::backdrop{animation:fdmBack .24s ease-out backwards}
+  .mt.novo-flash{animation:fdmFlash 1.5s ease-out 1}
+  .mt.pulse{animation:fdmPulse .5s ease-out 1}
+  .btn,.chip,.mt,.pico,.ped{transition:transform .12s ease,box-shadow .15s ease,background-color .15s ease}
+  .btn:active,.chip:active,.mt:active,.pico:active{transform:scale(.97)}
+  @media (hover:hover){.mt:hover,.ped:hover{box-shadow:0 4px 14px rgba(90,14,24,.12)}}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
   .pico{border:1px solid var(--line);background:#fff;color:var(--ink-2);border-radius:10px;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none;cursor:pointer}
   .pico:active{background:var(--gold-soft)}
   .ped .top .hr{margin-left:auto}
@@ -869,7 +885,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v45" : state.isBalcao ? "Tablet da loja · v45" : state.isProducao ? "Produção · v45" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v46" : state.isBalcao ? "Tablet da loja · v46" : state.isProducao ? "Produção · v46" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1756,6 +1772,14 @@
     if (!ativos.length) h = '<p class="empty" style="grid-column:1/-1">' + (feitos.length || state.isProducao ? "Nenhum pedido em andamento." : "Nenhum pedido para hoje.") + "</p>";
     if (feitos.length) h += '<details class="mdone" style="grid-column:1/-1"' + (state.mon.feitosAberto ? " open" : "") + '><summary>Concluídos hoje (' + feitos.length + ')</summary><div class="mgrid">' + feitos.map(tile).join("") + "</div></details>";
     $("monGrid").innerHTML = h;
+    // destaque só no que mudou: pedido novo brilha, status trocado pulsa (nunca na 1ª carga)
+    {
+      const g = $("monGrid"), atual = {};
+      g.querySelectorAll(".mt[data-id]").forEach((t) => { const sb = t.querySelector(".sb"); atual[t.dataset.id] = sb ? sb.textContent : ""; });
+      const ant = state.mon.vistoTiles;
+      if (ant) g.querySelectorAll(".mt[data-id]").forEach((t) => { const id = t.dataset.id; if (!(id in ant)) t.classList.add("novo-flash"); else if (ant[id] !== atual[id]) t.classList.add("pulse"); });
+      state.mon.vistoTiles = atual;
+    }
     const det = $("monGrid").querySelector(".mdone");
     if (det) det.addEventListener("toggle", () => { state.mon.feitosAberto = det.open; });
   }
