@@ -1013,7 +1013,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v51" : state.isBalcao ? "Tablet da loja · v51" : state.isProducao ? "Produção · v51" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v52" : state.isBalcao ? "Tablet da loja · v52" : state.isProducao ? "Produção · v52" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -2742,8 +2742,8 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const x = state.catalogo.find((y) => String(y.id) === b.dataset.id); if (!x) return;
     if (x.pede_cor) {
       catSel = x;
-      $("catProdSel").textContent = x.nome + " · " + brlP(x.preco) + " — qual a cor da rosa?";
-      $("catCores").innerHTML = COR_ROSAS.map((c) => '<button type="button" class="btn ghost" data-c="' + esc(c) + '">' + esc(c) + "</button>").join("");
+      $("catProdSel").textContent = x.nome + " · " + brlP(x.preco) + " — qual a cor da rosa? (opcional)";
+      $("catCores").innerHTML = COR_ROSAS.map((c) => '<button type="button" class="btn ghost" data-c="' + esc(c) + '">' + esc(c) + "</button>").join("") + '<button type="button" class="btn" data-c="" style="grid-column:1/-1">Sem cor · este produto não leva rosa</button>';
       $("catPasso1").hidden = true; $("catPasso2").hidden = false;
       return;
     }
@@ -2751,7 +2751,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   });
   $("catCores").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-c]"); if (!b || !catSel) return;
-    colocarProduto(catSel.nome + " (" + b.dataset.c + ")", Number(catSel.preco) || 0);
+    colocarProduto(b.dataset.c ? catSel.nome + " (" + b.dataset.c + ")" : catSel.nome, Number(catSel.preco) || 0);
     catSel = null; $("dlgCat").close();
   });
 
