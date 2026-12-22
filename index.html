@@ -1002,7 +1002,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v49" : state.isBalcao ? "Tablet da loja · v49" : state.isProducao ? "Produção · v49" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v50" : state.isBalcao ? "Tablet da loja · v50" : state.isProducao ? "Produção · v50" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1863,7 +1863,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     $("monResumo").textContent = !state.isBalcao && pH.length ? abertos + " em andamento" : "";
     const tile = (p) => {
       const k = stEf(p), tp = p.tipo, fl = state.floristasMap[p.florista_id];
-      return '<button type="button" class="mt ' + k + (tp === "togo" ? " togo" : "") + '" data-id="' + p.id + '"><div class="h"><span>' + rotDia(p.data) + String(p.horario).slice(0, 5) + "</span><span>" + (p.cartao ? "🎴 " : "") + (p.foto_path ? "📷 " : "") + tipoNome(tp) + '</span></div><div class="c">' + esc(p.cliente) + '</div>' + (p.destinatario ? '<div class="nm">' + (p.tipo === "retirada" ? "Retira: " : "Para: ") + esc(p.destinatario) + "</div>" : "") + (p.numero ? '<div class="nm">#' + esc(p.numero) + "</div>" : "") + '<div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + "</span>" + (state.isProducao ? "" : '<span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span>") + "</div>" + (fl ? '<div class="ds fl"><i></i>Florista: ' + esc(fl.nome) + "</div>" : "") + statusEntrega(p, mapaEnt) + "</button>";
+      return '<button type="button" class="mt ' + k + (tp === "togo" ? " togo" : "") + '" data-id="' + p.id + '"><div class="h"><span>' + rotDia(p.data) + String(p.horario).slice(0, 5) + "</span><span>" + (p.cartao ? "🎴 " : "") + (p.foto_path ? "📷 " : "") + (p.foto_pronto_path ? "🖼 " : "") + tipoNome(tp) + '</span></div><div class="c">' + esc(p.cliente) + '</div>' + (p.destinatario ? '<div class="nm">' + (p.tipo === "retirada" ? "Retira: " : "Para: ") + esc(p.destinatario) + "</div>" : "") + (p.numero ? '<div class="nm">#' + esc(p.numero) + "</div>" : "") + '<div class="p">' + esc(p.produto) + '</div><div class="f"><span class="sb">' + stNome(k) + "</span>" + (state.isProducao ? "" : '<span class="pg2 ' + (p.pago ? "pago" : "areceber") + '">' + (p.pago ? "Pago" : "A receber") + "</span>") + "</div>" + (fl ? '<div class="ds fl"><i></i>Florista: ' + esc(fl.nome) + "</div>" : "") + statusEntrega(p, mapaEnt) + "</button>";
     };
     if (state.isProducao) {
       const fe = pH.filter((p) => ["pronto", "concluido"].indexOf(stEf(p)) >= 0 && p.florista_id);
@@ -2221,6 +2221,94 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     };
   }
   $("btnFech").addEventListener("click", abrirFechamento);
+
+  /* ---- Foto do produto pronto (opcional): registro guardado até 24 h depois da conclusão ---- */
+  const MSG_FOTO_PRONTO = "Olá! Seu pedido da Flor de Maria está pronto 🌸 Segue a foto.";
+  async function mostrarFotoPronto(p) {
+    const box = $("fotoPronto"); if (!box) return;
+    const tem = !!p.foto_pronto_path;
+    let h = tem ? '<img class="fotoPed" id="fpImg" alt="Foto do produto pronto">' : "";
+    h += '<div class="stbtns" style="margin-top:6px"><button type="button" class="btn ghost" id="fpAdd">' + (tem ? "Trocar foto" : "Registrar foto do produto pronto") + "</button>" +
+      (tem && state.isOwner ? '<button type="button" class="btn" id="fpEnv">Enviar foto ao cliente</button>' : "") +
+      '<input type="file" id="fpIn" accept="image/*" hidden></div>';
+    if (tem && p.foto_pronto_enviada_em) h += '<p class="pnote">Foto enviada ao cliente às ' + horaLocal(p.foto_pronto_enviada_em) + ".</p>";
+    if (tem) h += '<p class="pnote">Fica guardada até 24 h depois da conclusão do pedido.</p>';
+    box.innerHTML = '<div class="dl"><b>Foto do produto pronto</b></div>' + h;
+    if (tem) { const u = await urlFoto(p.foto_pronto_path), im = $("fpImg"); if (im) { if (u) { im.src = u; im.onclick = () => zoomFoto(u); } else im.outerHTML = '<p class="pnote">Não consegui abrir a foto.</p>'; } }
+    $("fpAdd").onclick = () => $("fpIn").click();
+    $("fpIn").onchange = async () => {
+      const f = $("fpIn").files[0]; if (!f) return;
+      toast("Enviando foto…");
+      try {
+        const blob = await reduzirFoto(f), path = "pronto-" + p.id + ".jpg";
+        const up = await db.storage.from(BUCKET).upload(path, blob, { upsert: true, contentType: "image/jpeg" });
+        if (up.error) return toast("Não consegui enviar a foto. Detalhe: " + (up.error.message || up.error.code));
+        const r = await db.from("pedidos").update({ foto_pronto_path: path, foto_pronto_enviada_em: null }).eq("id", p.id);
+        if (r.error) return toast("Foto enviada, mas falta rodar o SQL da foto de pronto no Supabase.");
+        p.foto_pronto_path = path; p.foto_pronto_enviada_em = null;
+        const m = state.mon.pedidos.find((x) => x.id === p.id); if (m) { m.foto_pronto_path = path; m.foto_pronto_enviada_em = null; }
+        toast("Foto registrada.");
+        if (state.view === "monitor") desenharMonitor();
+        mostrarFotoPronto(p);
+      } catch (x) { toast("Não consegui ler essa foto. Tente outra."); }
+    };
+    if ($("fpEnv")) $("fpEnv").onclick = () => enviarFotoPronto(p);
+  }
+  async function enviarFotoPronto(p) {
+    const n = numeroBR(p.telefone);
+    const w = window.open("", "_blank");
+    try {
+      const dl = await db.storage.from(BUCKET).download(p.foto_pronto_path);
+      if (dl.error || !dl.data) throw new Error("download");
+      const file = new File([dl.data], "pedido.jpg", { type: "image/jpeg" });
+      let feito = false;
+      if (/Android|iPhone|iPad/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], text: MSG_FOTO_PRONTO }); feito = true; if (w) w.close(); }
+        catch (e) { if (e && e.name === "AbortError") { if (w) w.close(); return; } }
+      }
+      if (!feito) {
+        let copiado = false;
+        try {
+          const bmp = await createImageBitmap(dl.data), cv = document.createElement("canvas");
+          cv.width = bmp.width; cv.height = bmp.height; cv.getContext("2d").drawImage(bmp, 0, 0);
+          const png = await new Promise((ok) => cv.toBlob(ok, "image/png"));
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]); copiado = true;
+        } catch (e) { /* sem área de transferência */ }
+        let msg = MSG_FOTO_PRONTO;
+        if (!copiado) { const u = await db.storage.from(BUCKET).createSignedUrl(p.foto_pronto_path, 86400); if (u.data && u.data.signedUrl) msg += " " + u.data.signedUrl; }
+        const url = "https://wa.me/" + (n || "") + "?text=" + encodeURIComponent(msg);
+        if (w) w.location = url; else window.open(url, "_blank");
+        toast(copiado ? "Foto copiada. Na conversa do cliente, cole com Ctrl+V e envie." : "Mensagem aberta com o link da foto (vale por 24 h).");
+      }
+      const agora = new Date().toISOString();
+      await db.from("pedidos").update({ foto_pronto_enviada_em: agora }).eq("id", p.id);
+      p.foto_pronto_enviada_em = agora;
+      mostrarFotoPronto(p);
+    } catch (e) { if (w) w.close(); toast("Não consegui preparar a foto. Tente de novo."); }
+  }
+  /* limpeza automática: fotos de pedidos concluídos há mais de 24 h (só a Matriz executa) */
+  async function limpezaFotos() {
+    if (!state.isOwner || !state.logged) return;
+    let r = await db.from("pedidos").select("id,tipo,data,horario,status,foto_path,foto_pronto_path").or("foto_path.not.is.null,foto_pronto_path.not.is.null");
+    if (r.error) r = await db.from("pedidos").select("id,tipo,data,horario,status,foto_path").not("foto_path", "is", null);
+    if (r.error || !r.data) return;
+    const L = r.data.filter((p) => (p.foto_path || p.foto_pronto_path) && stKey(p.status) === "concluido");
+    if (!L.length) return;
+    const ids = L.filter((p) => p.tipo === "entrega").map((p) => p.id), ent = {};
+    if (ids.length) { const re = await db.from("entregas").select("pedido_id,entregue_em").in("pedido_id", ids); (re.data || []).forEach((e) => { if (e.pedido_id) ent[e.pedido_id] = e.entregue_em; }); }
+    const lim = Date.now() - 24 * 3600 * 1000;
+    const velhos = L.filter((p) => { const t = ent[p.id] ? new Date(ent[p.id]) : new Date(p.data + "T" + String(p.horario).slice(0, 5) + ":00"); return !isNaN(t) && t.getTime() < lim; });
+    if (!velhos.length) return;
+    const paths = []; velhos.forEach((p) => { if (p.foto_path) paths.push(p.foto_path); if (p.foto_pronto_path) paths.push(p.foto_pronto_path); });
+    const rm = await db.storage.from(BUCKET).remove(paths);
+    if (rm.error) return;
+    const vi = velhos.map((p) => p.id);
+    await db.from("pedidos").update({ foto_path: null }).in("id", vi);
+    const rp = await db.from("pedidos").update({ foto_pronto_path: null, foto_pronto_enviada_em: null }).in("id", vi);
+    if (state.mon && state.mon.pedidos) state.mon.pedidos.forEach((p) => { if (vi.indexOf(p.id) >= 0) { p.foto_path = null; p.foto_pronto_path = null; } });
+  }
+  const tickLimpeza = () => { limpezaFotos().catch(() => {}); };
+  setTimeout(tickLimpeza, 15000); setInterval(tickLimpeza, 3600000);
   /* ---- Impressão automática (computador da loja, impressora térmica 80 mm) ---- */
   const imp = { on: false, timer: null, n: 0, busy: false };
   function textoCupom(p, e) {
@@ -2382,7 +2470,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     }
     const r2 = await db.from("pedidos").delete().eq("id", p.id);
     if (r2.error) { toast("Não consegui excluir o pedido. Tente de novo."); return false; }
-    if (p.foto_path) db.storage.from(BUCKET).remove([p.foto_path]);
+    { const fl = [p.foto_path, p.foto_pronto_path].filter(Boolean); if (fl.length) db.storage.from(BUCKET).remove(fl); }
     state.mon.histTs = 0;
     toast("Pedido excluído.");
     if (state.view === "monitor") carregarMonitor(true);
@@ -2410,7 +2498,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       (p.descricao ? '<div class="dl"><b>Descrição</b>' + esc(p.descricao) + "</div>" : "") +
       (p.destinatario ? '<div class="dl"><b>' + (p.tipo === "retirada" ? "Quem retira" : "Quem recebe") + "</b>" + esc(p.destinatario) + "</div>" : "") +
       (p.cartao ? '<div class="dl"><b>Cartão</b>Sim' + (p.cartao_msg ? ": " + esc(p.cartao_msg) : " (sem mensagem informada)") + "</div>" : "") +
-      '<div id="fotoBloco"></div>' +
+      '<div id="fotoBloco"></div><div id="fotoPronto"></div>' +
       (fl ? '<div class="dl"><b>Florista responsável</b>' + esc(fl.nome) + "</div>" : "") +
       end +
       '<div class="dl"><b>Contato</b>' + esc(p.telefone || "") + "</div>" +
@@ -2422,6 +2510,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       '<div class="actions"><button class="pico" type="button" id="monImprimir" aria-label="Reimprimir pedido" title="Reimprimir"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M6 14h12v7H6z" fill="#fff"/></svg></button><button class="btn ghost" type="button" id="monEditar">Editar pedido</button><button class="btn" type="button" id="monFechar">Fechar</button></div>' +
       (state.isOwner ? '<button class="btn ghost danger" type="button" id="monExcluir" style="width:100%;margin-top:8px">Excluir pedido</button>' : "");
     mostrarFoto(p, true);
+    mostrarFotoPronto(p);
     $("monFechar").addEventListener("click", () => $("dlgMon").close());
     $("monEditar").addEventListener("click", () => { $("dlgMon").close(); abrirPedido(p); });
     $("monImprimir").addEventListener("click", () => reimprimir(p));
