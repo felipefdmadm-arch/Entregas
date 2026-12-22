@@ -861,7 +861,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v41" : state.isBalcao ? "Tablet da loja · v41" : state.isProducao ? "Produção · v41" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v42" : state.isBalcao ? "Tablet da loja · v42" : state.isProducao ? "Produção · v42" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -2340,7 +2340,7 @@
     const r = await db.from("produtos").select("*").eq("ativo", true).order("categoria", { ascending: true }).order("nome", { ascending: true });
     if (r.error) { state.catOk = false; state.catalogo = []; return; }
     state.catOk = true;
-    const ORD = ["Buquês de rosas", "Buquês com flores do campo", "Sophie", "Girassóis", "Avulsos"];
+    const ORD = ["Buquês de rosas", "Buquês de rosas com flores do campo", "Rosa solitária", "Girassol", "Sophie"];
     const pos = (c) => { const i = ORD.indexOf(c || ""); return i < 0 ? 99 : i; };
     state.catalogo = (r.data || []).slice().sort((a, b) => (pos(a.categoria) - pos(b.categoria)) || String(a.categoria || "").localeCompare(String(b.categoria || ""), "pt-BR") || String(a.nome).localeCompare(String(b.nome), "pt-BR", { numeric: true }));
   }
