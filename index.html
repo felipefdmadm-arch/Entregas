@@ -437,6 +437,7 @@
 .tag.prontoret{background:#e3f7ea;color:#14633a;border:1px solid #3ddc84;font-weight:700}
 
   /* =====================  NOVO VISUAL (escuro · bordô e dourado)  ===================== */
+  @media (min-width:1000px) and (pointer:fine){
   :root{
     --paper:#140a0d;--card:#1d1014;--ink:#f6ece8;--ink-2:#b8a4a1;--line:#3d2429;
     --brand-soft:#2b1519;--gold-soft:#2d2415;--gold-ink:#E3C27A;--ok:#4fc08d;--ok-soft:#14291f;
@@ -457,6 +458,7 @@
   .err{color:#ffc9c9;background:#3a1519;border-color:#6a2a30}
   .hint.ok{color:#9fe3c1}
   .link{color:#cdb8b4}
+  }
   /* cabeçalho */
   header.top{position:sticky;top:0;z-index:30;background:rgba(20,10,13,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);position:sticky}
   header.top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.5}
@@ -492,6 +494,10 @@
   .pdot.off{background:#ef6a6a;animation:none}
   @keyframes fdmPing{0%{box-shadow:0 0 0 0 rgba(79,192,141,.6)}70%{box-shadow:0 0 0 7px rgba(79,192,141,0)}100%{box-shadow:0 0 0 0 rgba(79,192,141,0)}}
   @media (min-width:1000px){.foot{bottom:0}}
+  .mchips{margin:0 0 12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .mchips::-webkit-scrollbar{display:none}
+  .mchips .chip{flex:none;display:inline-flex;gap:7px;align-items:center}
+  @media (min-width:1000px) and (pointer:fine){
   /* textos que eram bordô viram dourado claro no fundo escuro */
   .datebar .dm,.strip b,.item .prod,.pill,.wk summary b,.kpi b,.rkhead h2,.rv2,.macro b,.mhead h3,.mt .h,.ped .hr,.sheet h2,.pp a,.datebar .nav,.pill.ok.undo,.card.full .status,.card.full .add,.tag,.tag.go,.prox b{color:var(--bt)}
   .pill.ok{background:linear-gradient(135deg,#8a1626,#6B0F1A);color:#fff;border-color:rgba(227,194,122,.3)}
@@ -530,9 +536,6 @@
   .mt .ds.rota i{background:#4aa3df}
   @media (hover:hover){.mt:hover,.ped:hover{box-shadow:0 10px 26px rgba(0,0,0,.35);border-color:#5a3540}}
   @keyframes fdmFlash{0%{box-shadow:0 0 0 0 rgba(227,194,122,.85);background:#3a2a17}55%{box-shadow:0 0 0 12px rgba(227,194,122,0)}100%{box-shadow:0 0 0 0 rgba(227,194,122,0)}}
-  .mchips{margin:0 0 12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  .mchips::-webkit-scrollbar{display:none}
-  .mchips .chip{flex:none;display:inline-flex;gap:7px;align-items:center}
   .mchips .chip i{font-style:normal;background:#321b21;color:var(--ink);border-radius:99px;font-size:11px;padding:1px 7px}
   .chip[aria-pressed="true"]{background:#6B0F1A;border-color:#9b1c2e;color:#fff}
   .chip[aria-pressed="true"] i{background:rgba(0,0,0,.3)}
@@ -546,6 +549,7 @@
   .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.8)}
   #mapa{background:#1d1014;border-color:var(--line)}
   .leaflet-container{background:#1d1014}
+  }
 input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;text-align:right;min-width:0}
   .prodrow .prodin input{margin:0}
 
@@ -587,6 +591,43 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   .entrow{display:flex;gap:8px;align-items:center;margin:0 0 8px}
   .entrow span{flex:1 1 38%;font-weight:600;min-width:0;overflow-wrap:anywhere}
   .entrow input{flex:1 1 40%;margin:0}
+
+  /* =====================  TEMA BORDÔ (celular e tablet)  ===================== */
+  @media (max-width:999px),(pointer:coarse){
+    :root{--paper:#FAF5F2;--card:#fff;--ink:#2B1A1D;--ink-2:#6A5659;--line:#E8D9D6;--s2:#fff;--s3:#F4E4E5;--bt:#6B0F1A;--radius:16px}
+    body{background:linear-gradient(180deg,#6B0F1A 0,#4A0A12 55%,#3b070e 100%) fixed;color:#2B1A1D}
+    header.top{background:#3d070e;border-bottom:1px solid rgba(227,194,122,.4);position:sticky;top:0;z-index:30}
+    header.top::after{display:none}
+    .brand strong{color:#fff}.brand small{color:#E3C27A}
+    header.top .link,#relogio{color:#f0d9dc}
+    .logo.sm{border:1.5px solid #E3C27A}
+    .tabs{background:#3d070e;border-color:rgba(227,194,122,.28)}
+    .tabs button{color:#d9b9bd}
+    .tabs button[aria-current="page"]{background:rgba(227,194,122,.16);color:#F3D99B}
+    .tabs button[aria-current="page"]::before{background:#E3C27A}
+    .foot{background:#3d070e;color:#cfa9ae}.foot b{color:#f6e9ea}
+    /* textos que ficam direto sobre o fundo bordô */
+    section[id^="view"] > .mhead h3,section[id^="view"] > .rkhead h2,.pdata,.datebar .dm{color:#fff}
+    section[id^="view"] > .mhead span,section[id^="view"] > .pnote,.wrap > section > .empty,.wrap > section > .loading,#pedLista > .empty,.datebar small,.datebar .wd,.legenda,.legenda span{color:#ecd3d6}
+    .datebar .nav,.datetools .btn.ghost{background:#fff;color:#6B0F1A}
+    .chip{background:#fff;color:#6B0F1A;border-color:rgba(255,255,255,.6)}
+    .chip[aria-pressed="true"]{background:#E3C27A;border-color:#E3C27A;color:#3a1a05}
+    .chip[aria-pressed="true"] i{background:rgba(0,0,0,.14)}
+    .mchips .chip i{background:#F4E4E5;color:#6B0F1A}
+    .btn.ghost{background:#fff;color:#6B0F1A;border:1px solid #E8D9D6}
+    .btn{background:linear-gradient(135deg,#8a1626,#6B0F1A);color:#fff}
+    .btn.danger{color:#b3261e;border-color:#e8b9b5;background:#fff}
+    #bbFull{background:#FAF5F2}
+    .bbstage{background:linear-gradient(135deg,#5a0d17,#3d070e)}
+    .bbstage span{color:#ecd3d6}
+    .bbsteps i{background:rgba(255,255,255,.22)}
+    .bblabels{color:#ecd3d6}.bblabels span.on{color:#fff}
+    .bbtop .num{color:#6B0F1A}
+    #bbBox .mhead h3{color:#fff}
+    #lista > .pnote,#lista .time{color:#ecd3d6}
+    #bbBox .pnote,#bbInfo{color:#ecd3d6}
+    #novoPedido{background:linear-gradient(135deg,#F3D99B,#E3C27A);color:#3a1a05;border:0;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+  }
 </style>
 </head>
 <body>
@@ -1072,7 +1113,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v56" : state.isBalcao ? "Tablet da loja · v56" : state.isProducao ? "Produção · v56" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v57" : state.isBalcao ? "Tablet da loja · v57" : state.isProducao ? "Produção · v57" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -2376,9 +2417,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const tem = !!p.foto_pronto_path;
     let h = tem ? '<img class="fotoPed" id="fpImg" alt="Foto do produto pronto">' : "";
     h += '<div class="stbtns" style="margin-top:6px"><button type="button" class="btn ghost" id="fpAdd">' + (tem ? "Trocar foto" : "Registrar foto do produto pronto") + "</button>" +
-      (tem && state.isOwner ? '<button type="button" class="btn" id="fpEnv">Enviar foto ao cliente</button>' : "") +
       '<input type="file" id="fpIn" accept="image/*" hidden></div>';
-    if (tem && p.foto_pronto_enviada_em) h += '<p class="pnote">Foto enviada ao cliente às ' + horaLocal(p.foto_pronto_enviada_em) + ".</p>";
     if (tem) h += '<p class="pnote">Fica guardada até 24 h depois da conclusão do pedido.</p>';
     box.innerHTML = '<div class="dl"><b>Foto do produto pronto</b></div>' + h;
     if (tem) { const u = await urlFoto(p.foto_pronto_path), im = $("fpImg"); if (im) { if (u) { im.src = u; im.onclick = () => zoomFoto(u); } else im.outerHTML = '<p class="pnote">Não consegui abrir a foto.</p>'; } }
