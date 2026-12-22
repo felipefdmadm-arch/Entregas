@@ -588,6 +588,15 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   #popPronto b{display:block;font-size:18px;color:#8fd3b0}
   #popPronto span{display:block;font-size:14px;color:var(--ink-2);margin-top:3px}
   #popPronto em{display:block;font-style:normal;font-size:13px;color:var(--bt);margin-top:6px}
+  #popPronto .truck{width:84px;height:84px;margin:0 auto;padding:0;border-radius:50%;text-align:center;background:linear-gradient(135deg,#1f3a2c,#14291f);display:flex;align-items:center;justify-content:center}
+
+  #dockAvisos{position:fixed;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:70;display:flex;flex-direction:row-reverse;flex-wrap:wrap-reverse;gap:8px;align-items:center;justify-content:flex-start;max-width:min(94vw,440px)}
+  @media (min-width:1000px){#dockAvisos{bottom:44px}}
+  .dkTruck{width:64px;height:64px;border-radius:50%;padding:0;font-size:34px;line-height:1;border:2px solid #4fc08d;background:linear-gradient(135deg,#1f3a2c,#14291f);box-shadow:0 8px 22px rgba(0,0,0,.45);cursor:pointer;transform-origin:50% 85%;animation:dkShake 1.8s ease-in-out infinite}
+  @keyframes dkShake{0%,55%,100%{transform:rotate(0)}8%{transform:rotate(-9deg)}16%{transform:rotate(9deg)}24%{transform:rotate(-7deg)}32%{transform:rotate(7deg)}40%{transform:rotate(-4deg)}48%{transform:rotate(3deg)}}
+  .dkBub{border-radius:999px;padding:9px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4);animation:fdmSheet .25s ease-out backwards}
+  .dkBub.ok{background:#14291f;color:#8fd3b0;border:1px solid #4fc08d}
+  .dkBub.pr{background:#33291a;color:#F3D99B;border:1px solid #E3C27A}
   .entrow{display:flex;gap:8px;align-items:center;margin:0 0 8px}
   .entrow span{flex:1 1 38%;font-weight:600;min-width:0;overflow-wrap:anywhere}
   .entrow input{flex:1 1 40%;margin:0}
@@ -651,6 +660,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
 
 <div id="bbFull" hidden></div>
 <div id="popPronto" hidden></div>
+<div id="dockAvisos" hidden></div>
 <dialog id="dlgEnt"><div class="sheet"><h2>Avisar qual entregador?</h2><div id="entEsc"></div><div class="actions"><button class="btn ghost" type="button" id="entEscFechar">Cancelar</button></div></div></dialog>
 
 <div id="app" hidden>
@@ -1113,7 +1123,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v59" : state.isBalcao ? "Tablet da loja · v59" : state.isProducao ? "Produção · v59" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v61" : state.isBalcao ? "Tablet da loja · v61" : state.isProducao ? "Produção · v61" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -2487,7 +2497,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const url = "https://wa.me/" + numeroBR(ent.telefone) + "?text=" + encodeURIComponent(msgEntregador(p, e));
     if (w) w.location = url; else window.open(url, "_blank");
     const agora = new Date().toISOString();
-    p.entregador_avisado_em = agora;
+    p.entregador_avisado_em = agora; lsAdd("fdmProAv", p.id); setTimeout(atualizarDock, 700);
     const m = state.mon.pedidos && state.mon.pedidos.find((x) => x.id === p.id); if (m) m.entregador_avisado_em = agora;
     db.from("pedidos").update({ entregador_avisado_em: agora }).eq("id", p.id).then(() => {});
     toast("WhatsApp aberto para " + (ent.nome || "o entregador") + ". Confirme o envio lá.");
@@ -2506,6 +2516,16 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     if (popOcupado || !filaPop.length) return;
     const p = filaPop.shift(); popOcupado = true;
     const box = $("popPronto");
+    if (p.__ent) {
+      box.innerHTML = '<button type="button" class="truck" aria-label="Entrega finalizada"><span style="font-size:44px;line-height:1">🚚</span></button>';
+      box.hidden = false;
+      let t2 = setTimeout(fim2, 7000);
+      function fim2() { clearTimeout(t2); box.hidden = true; box.innerHTML = ""; popOcupado = false; setTimeout(proximoPop, 300); }
+      box.onpointerenter = () => clearTimeout(t2);
+      box.onpointerleave = () => { clearTimeout(t2); t2 = setTimeout(fim2, 3000); };
+      box.firstChild.onclick = () => { fim2(); avisarEntregueCliente(p.__ent); };
+      return;
+    }
     box.innerHTML = '<button type="button"><b>🌸 Pedido pronto · #' + esc(p.numero || "") + "</b><span>" + esc(p.cliente || "") + " · entrega às " + String(p.horario).slice(0, 5) + '</span><em>Toque para avisar o entregador</em></button>';
     box.hidden = false;
     let t = setTimeout(fim, 7000);
@@ -2527,7 +2547,73 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     proximoPop();
   }
   const tickProntos = () => { checarProntos().catch(() => {}); };
-  setTimeout(tickProntos, 4000); setInterval(tickProntos, 15000);
+
+
+  /* ---- Aviso de entrega finalizada (caminhãozinho): toque abre o WhatsApp do cliente ---- */
+  function avisarEntregueCliente(e) {
+    const n = numeroBR(e.telefone);
+    if (!n) { toast("Esta entrega não tem telefone do cliente."); lsAdd("fdmEntAv", e.id); setTimeout(atualizarDock, 300); return; }
+    lsAdd("fdmEntAv", e.id); e.cliente_avisado_em = new Date().toISOString();
+    db.from("entregas").update({ cliente_avisado_em: e.cliente_avisado_em }).eq("id", e.id).then(() => {});
+    setTimeout(atualizarDock, 600);
+    const msg = "Olá" + (e.cliente ? ", " + e.cliente : "") + "! Seu pedido da Flor de Maria foi entregue. Obrigado pela preferência! 🌸";
+    window.open("https://wa.me/" + n + "?text=" + encodeURIComponent(msg), "_blank");
+  }
+  async function checarEntregues() {
+    if (!state.isOwner || !state.logged) return;
+    const desde = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+    const r = await db.from("entregas").select("*").eq("entregue", true).gte("entregue_em", desde);
+    if (r.error || !r.data) return;
+    const L = r.data.filter((e) => e.entregue && e.entregue_em && e.entregue_em >= desde);
+    if (!state.entregueVisto) { state.entregueVisto = new Set(L.map((e) => e.id)); return; }
+    L.forEach((e) => { if (!state.entregueVisto.has(e.id)) { state.entregueVisto.add(e.id); filaPop.push({ __ent: e }); } });
+    proximoPop();
+  }
+  const tickEntregues = () => { checarEntregues().catch(() => {}); };
+
+
+  /* ---- Dock de avisos da Matriz: caminhão (entregas na rua) + bolhas que ficam até você avisar ---- */
+  const lsMem = {};
+  function lsGet(k) { let a = []; try { a = JSON.parse(localStorage.getItem(k) || "[]"); } catch (e) { /* sem armazenamento */ } return a.concat(lsMem[k] || []); }
+  function lsAdd(k, id) { (lsMem[k] = lsMem[k] || []).push(id); try { const a = lsGet(k); if (a.indexOf(id) < 0) { a.push(id); localStorage.setItem(k, JSON.stringify(a.slice(-400))); } } catch (e) { /* sem armazenamento */ } }
+  async function atualizarDock() {
+    if (!state.isOwner || !state.logged) return;
+    const hoje = hojeISO(), desde = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+    const [rt, re, rp] = await Promise.all([
+      db.from("entregas").select("*").not("saiu_em", "is", null).eq("entregue", false).gte("data", somaDias(hoje, -2)),
+      db.from("entregas").select("*").eq("entregue", true).gte("entregue_em", desde),
+      db.from("pedidos").select("*").eq("tipo", "entrega").eq("status", "pronto").gte("data", somaDias(hoje, -1)).lte("data", somaDias(hoje, 3))
+    ]);
+    if (rt.error || re.error || rp.error) return;
+    const rua = (rt.data || []).filter((e) => e.saiu_em && !e.entregue);
+    const ruaPed = new Set(rua.map((e) => e.pedido_id).filter(Boolean));
+    const avE = lsGet("fdmEntAv"), avP = lsGet("fdmProAv");
+    let entregues = (re.data || []).filter((e) => e.entregue && e.entregue_em && e.entregue_em >= desde && !e.cliente_avisado_em && avE.indexOf(e.id) < 0);
+    let semente = false; try { semente = !!localStorage.getItem("fdmEntSeed"); } catch (x) { /* sem armazenamento */ }
+    if (!semente && !state.dockSemeado) { entregues.forEach((e) => lsAdd("fdmEntAv", e.id)); entregues.forEach((e) => { state.dockVistos = state.dockVistos || {}; state.dockVistos[e.id] = 1; }); try { localStorage.setItem("fdmEntSeed", "1"); } catch (x) { /* ignora */ } entregues = []; }
+    state.dockSemeado = true;
+    if (state.dockVistos) entregues = entregues.filter((e) => !state.dockVistos[e.id]);
+    const prontos = (rp.data || []).filter((p) => p.tipo === "entrega" && p.status === "pronto" && !p.entregador_avisado_em && !ruaPed.has(p.id) && avP.indexOf(p.id) < 0);
+    state.dock = { entregues, prontos };
+    const sig = [rua.length ? "R" : "", entregues.map((e) => e.id).join(","), prontos.map((p) => p.id).join(",")].join("|");
+    if (sig === state.dockSig) return;
+    state.dockSig = sig;
+    const nome = (t) => esc(String(t || "").trim().split(/\s+/)[0] || "Cliente");
+    let h = "";
+    if (rua.length) h += '<button type="button" class="dkTruck" data-dk="rua" aria-label="Entregas na rua">🚚</button>';
+    entregues.forEach((e) => { h += '<button type="button" class="dkBub ok" data-dk="ent" data-id="' + e.id + '">✓ ' + nome(e.cliente) + "</button>"; });
+    prontos.forEach((p) => { h += '<button type="button" class="dkBub pr" data-dk="pro" data-id="' + p.id + '">🌸 ' + nome(p.cliente) + " pronto</button>"; });
+    $("dockAvisos").innerHTML = h; $("dockAvisos").hidden = !h;
+  }
+  $("dockAvisos").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-dk]"); if (!b) return;
+    const d = state.dock || { entregues: [], prontos: [] };
+    if (b.dataset.dk === "rua") { setView("monitor"); state.mon.filtro = "transito"; if (state.mon.pedidos) desenharMonitor(); return; }
+    if (b.dataset.dk === "ent") { const e = d.entregues.find((x) => String(x.id) === b.dataset.id); if (e) avisarEntregueCliente(e); return; }
+    const p = d.prontos.find((x) => String(x.id) === b.dataset.id); if (p) avisarEntregador(p);
+  });
+  const tickDock = () => { atualizarDock().catch(() => {}); };
+  setTimeout(tickDock, 3000); setInterval(tickDock, 10000);
 
   /* limpeza automática: fotos de pedidos concluídos há mais de 24 h (só a Matriz executa) */
   async function limpezaFotos() {
