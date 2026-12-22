@@ -289,6 +289,9 @@
 
   /* Pedidos (PDV) */
   .ped{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin:0 0 10px}
+  .pbusca{position:relative;margin-top:10px}
+  .pbusca .lupa{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--ink-2);display:flex;pointer-events:none}
+  .pbusca input{padding-left:40px}
   .pico{border:1px solid var(--line);background:#fff;color:var(--ink-2);border-radius:10px;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none;cursor:pointer}
   .pico:active{background:var(--gold-soft)}
   .ped .top .hr{margin-left:auto}
@@ -496,7 +499,9 @@
     <section id="viewPedidos" hidden>
       <button class="btn full" type="button" id="novoPedido">Novo pedido</button>
       <button class="btn ghost full" type="button" id="btnProdutos" hidden style="margin-top:8px">Produtos cadastrados</button>
-      <p class="pnote" style="margin-top:10px">Pedidos de hoje em diante. Pedido de entrega entra na agenda sozinho. Retirada não ocupa vaga de entrega.</p>
+      <div class="pbusca"><span class="lupa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span><input id="pedBusca" type="search" inputmode="search" autocomplete="off" placeholder="Buscar pedido: número, cliente ou telefone"></div>
+      <p class="pnote" id="pedBuscaInfo" style="margin:6px 0 0" hidden></p>
+      <p class="pnote" id="pedNota" style="margin-top:10px">Pedidos de hoje em diante. Pedido de entrega entra na agenda sozinho. Retirada não ocupa vaga de entrega.</p>
       <div id="pedLista"></div>
     </section>
 
@@ -517,8 +522,8 @@
         <button type="button" class="chip" id="mapHoje">Hoje</button>
       </div>
       <div id="calcFrete" class="gr" hidden style="margin:12px 0">
-        <h3 style="margin:0 0 6px">Calculadora de frete</h3>
-        <p class="pnote" style="margin:0 0 8px">Digite o CEP do cliente para ver a distância, o tempo estimado e o frete. Não cria pedido.</p>
+        <h3 style="margin:0 0 6px">Orçamento de frete</h3>
+        <p class="pnote" style="margin:0 0 8px">Digite o CEP do cliente para ver o frete e copiar a mensagem pronta para o WhatsApp. Não cria pedido.</p>
         <input id="cfCep" type="text" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="CEP (00000-000)">
         <div id="cfRes" style="margin-top:10px"></div>
       </div>
@@ -864,7 +869,7 @@
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v44" : state.isBalcao ? "Tablet da loja · v44" : state.isProducao ? "Produção · v44" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v45" : state.isBalcao ? "Tablet da loja · v45" : state.isProducao ? "Produção · v45" : "Entregador";
     $("tabReceb").textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -2677,12 +2682,29 @@
       return;
     }
     state.pedidos = data;
-    desenharPedidos();
+    state.pedExtra = []; desenharPedidos();
+  }
+  state.pedExtra = []; let buscaSeq = 0;
+  function casaBusca(p, q, qd) {
+    const campos = normTxt([p.numero, p.cliente, p.destinatario, p.produto].join(" | "));
+    if (q && campos.includes(q)) return true;
+    return qd.length >= 4 && String(p.telefone || "").replace(/\D/g, "").includes(qd);
+  }
+  function listaPedidosTela() {
+    const q = normTxt($("pedBusca").value), qd = q.replace(/\D/g, "");
+    if (!q) return { lista: state.pedidos, filtrando: false, q };
+    return { lista: state.pedidos.filter((p) => casaBusca(p, q, qd)), filtrando: true, q };
   }
   function desenharPedidos() {
-    if (!state.pedidos.length) { $("pedLista").innerHTML = '<p class="empty">Nenhum pedido de hoje em diante.</p>'; return; }
+    const { lista, filtrando, q } = listaPedidosTela();
+    $("pedNota").hidden = filtrando;
+    $("pedBuscaInfo").hidden = !filtrando;
+    if (filtrando && !state.pedExtra.length) $("pedBuscaInfo").textContent = lista.length ? lista.length + (lista.length > 1 ? " pedidos encontrados" : " pedido encontrado") : "Nenhum pedido encontrado entre os de hoje em diante. Buscando nos antigos…";
+    if (filtrando && state.pedExtra.length && !lista.length) $("pedBuscaInfo").textContent = state.pedExtra.length + " encontrado(s) entre os pedidos antigos";
+    const mostrar = filtrando && !lista.length ? state.pedExtra : lista;
+    if (!mostrar.length) { $("pedLista").innerHTML = filtrando ? "" : '<p class="empty">Nenhum pedido de hoje em diante.</p>'; return; }
     let html = "", dia = "";
-    state.pedidos.forEach((p) => {
+    mostrar.forEach((p) => {
       if (p.data !== dia) {
         dia = p.data;
         const d = new Date(p.data + "T12:00:00");
@@ -2709,10 +2731,29 @@
     });
     $("pedLista").innerHTML = html;
   }
+
+  // busca na aba Pedidos (número, cliente, telefone); se não achar entre os de hoje em diante, procura nos antigos
+  let buscaTimer = 0;
+  $("pedBusca").addEventListener("input", () => {
+    state.pedExtra = []; desenharPedidos();
+    clearTimeout(buscaTimer);
+    const { lista, filtrando, q } = listaPedidosTela();
+    if (!filtrando || lista.length || q.length < 3) { if (filtrando && !lista.length) $("pedBuscaInfo").textContent = "Nenhum pedido encontrado. Digite pelo menos 3 caracteres para buscar nos antigos."; return; }
+    const seq = ++buscaSeq;
+    buscaTimer = setTimeout(async () => {
+      const t = q.replace(/[^a-z0-9\- ]/g, "").trim();
+      if (!t) return;
+      let r;
+      try { r = await db.from("pedidos").select("*").or("numero.ilike.%" + t + "%,cliente.ilike.%" + t + "%").order("data", { ascending: false }).limit(10); } catch (e) { if (seq === buscaSeq) $("pedBuscaInfo").textContent = "Nenhum pedido encontrado."; return; }
+      if (seq !== buscaSeq) return;
+      if (r.error || !r.data || !r.data.length) { $("pedBuscaInfo").textContent = "Nenhum pedido encontrado com \"" + $("pedBusca").value.trim() + "\"."; return; }
+      state.pedExtra = r.data; desenharPedidos();
+    }, 350);
+  });
   $("pedLista").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-pa]");
     if (!b) return;
-    const p = state.pedidos.find((x) => x.id === b.dataset.id);
+    const p = state.pedidos.find((x) => x.id === b.dataset.id) || state.pedExtra.find((x) => x.id === b.dataset.id);
     if (!p) return;
     if (b.dataset.pa === "editar") abrirPedido(p);
     if (b.dataset.pa === "agenda") { state.date = p.data; setView("agenda"); carregarDia(); }
@@ -3360,8 +3401,26 @@
     h += frete != null
       ? '<div style="font-size:26px;font-weight:800;margin-top:8px">Frete: ' + br(frete) + "</div><small>" + (fora ? "R$ 3 por km, mínimo R$ 20, de 5 em 5" : "Hortolândia: frete fixo") + (dist && dist.estimada ? " · distância estimada, confira" : "") + "</small>"
       : '<div style="margin-top:8px"><strong>Frete: digite à mão</strong> <small>(sem distância não dá para calcular)</small></div>';
+    if (frete != null) {
+      const ender = (d.rua ? d.rua + ", " : "") + (d.bairro ? d.bairro + " - " : "") + d.cidade + "/" + d.uf;
+      state.cfMsg = "*Orçamento de frete · Flor de Maria*\nCEP: " + c.slice(0, 5) + "-" + c.slice(5) + "\nEndereço: " + ender + "\nValor do frete: *" + br(frete) + "*\n\nQualquer dúvida, estamos à disposição!";
+      h += '<button type="button" class="btn" id="cfCopiar" style="margin-top:12px;width:100%">Copiar mensagem para o cliente</button>';
+    } else state.cfMsg = "";
     r.innerHTML = h;
   }
+  async function copiarTexto(t) {
+    try { await navigator.clipboard.writeText(t); return true; }
+    catch (e) {
+      try {
+        const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0;left:0;top:0"; document.body.appendChild(ta); ta.focus(); ta.select();
+        const ok = document.execCommand("copy"); ta.remove(); return ok;
+      } catch (e2) { return false; }
+    }
+  }
+  $("cfRes").addEventListener("click", async (e) => {
+    if (!e.target.closest("#cfCopiar") || !state.cfMsg) return;
+    toast((await copiarTexto(state.cfMsg)) ? "Copiado. Agora é só colar no WhatsApp." : "Não consegui copiar. Selecione o texto e copie à mão.");
+  });
   $("cfCep").addEventListener("input", () => {
     const v = $("cfCep").value.replace(/\D/g, "").slice(0, 8);
     $("cfCep").value = v.length > 5 ? v.slice(0, 5) + "-" + v.slice(5) : v;
