@@ -548,6 +548,31 @@
   .leaflet-container{background:#1d1014}
 input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;text-align:right;min-width:0}
   .prodrow .prodin input{margin:0}
+
+  /* Tablet: só novo pedido e busca */
+  body.balcao #viewPedidos .pbusca,body.balcao #pedBuscaInfo,body.balcao #pedNota,body.balcao #pedLista{display:none}
+  body.balcao #novoPedido{min-height:120px;font-size:28px;margin-top:16vh;border-radius:22px}
+  #bbFull{position:fixed;inset:0;z-index:80;background:var(--paper);overflow-y:auto;padding:16px 18px 40px;animation:fdmIn .2s ease-out backwards}
+  #bbFull .bbw{max-width:980px;margin:0 auto}
+  .bbtop{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+  .bbtop .num{flex:1;font-size:30px;font-weight:800;color:var(--bt);font-variant-numeric:tabular-nums}
+  .bbstage{border-radius:18px;padding:18px 20px;margin:0 0 14px;border:1px solid var(--c);background:linear-gradient(135deg,color-mix(in srgb,var(--c) 28%,#140a0d),#1d1014)}
+  .bbstage b{display:block;font-size:34px;line-height:1.1;color:var(--c)}
+  .bbstage span{color:var(--ink-2);font-size:16px}
+  .bbsteps{display:flex;gap:6px;margin:12px 0 0}
+  .bbsteps i{flex:1;height:8px;border-radius:99px;background:#3d2429}
+  .bbsteps i.on{background:var(--c)}
+  .bblabels{display:flex;gap:6px;margin-top:6px;font-size:12px;color:var(--ink-2)}
+  .bblabels span{flex:1;text-align:center}
+  .bblabels span.on{color:var(--ink);font-weight:700}
+  .bbgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:700px){.bbgrid{grid-template-columns:1fr}}
+  .bbcard{background:var(--s2);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .bbcard small{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin:0 0 4px}
+  .bbcard p{margin:0;font-size:18px;line-height:1.4;overflow-wrap:anywhere}
+  .bbcard.wide{grid-column:1/-1}
+  .bbres{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--s2);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 8px;cursor:pointer}
+  .bbres b{font-size:18px;color:var(--bt)}
 </style>
 </head>
 <body>
@@ -568,6 +593,8 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     </form>
   </section>
 </div>
+
+<div id="bbFull" hidden></div>
 
 <div id="app" hidden>
   <footer class="foot" id="rodape"><span class="pdot" id="rodDot"></span><b id="rodNet">Online</b><span>· Atualizado às <span id="rodUpd">--:--</span></span></footer>
@@ -592,6 +619,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       <button type="button" id="tabReceb" aria-current="false">Recebíveis</button>
       <button type="button" id="tabEquipe" aria-current="false" hidden>Equipe</button>
       <button type="button" id="tabFerram" aria-current="false" hidden>Gestão</button>
+      <button type="button" id="tabBusca" aria-current="false" hidden>Buscar</button>
     </nav>
 
     <section id="viewAgenda">
@@ -627,6 +655,14 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       <p class="pnote" style="margin:10px 0 16px">Atualiza sozinho a cada 30 segundos. Toque em um pedido para ver os detalhes e mudar o status.</p>
       <div class="bolsa" id="bolsa"></div>
       <div class="bolsa" id="bolsa2"></div>
+    </section>
+
+    <section id="viewBusca" hidden>
+      <div class="mhead"><h3>Buscar pedido</h3></div>
+      <div class="pbusca"><span class="lupa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>
+        <input id="bbInput" type="search" autocomplete="off" placeholder="Número do pedido ou nome do cliente" style="font-size:20px;padding:16px 16px 16px 44px"></div>
+      <p class="pnote" id="bbInfo" style="margin:10px 0">Digite o número do pedido (por exemplo 003-221226) e o resultado abre na tela inteira.</p>
+      <div id="bbLista"></div>
     </section>
 
     <section id="viewPedidos" hidden>
@@ -1019,11 +1055,13 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v53" : state.isBalcao ? "Tablet da loja · v53" : state.isProducao ? "Produção · v53" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v54" : state.isBalcao ? "Tablet da loja · v54" : state.isProducao ? "Produção · v54" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
-    $("tabMonitor").hidden = !(state.isOwner || state.isBalcao || state.isProducao);
+    $("tabMonitor").hidden = !(state.isOwner || state.isProducao);
+    $("tabBusca").hidden = !state.isBalcao;
+    if (state.isBalcao) $("tabPedidos").lastChild.textContent = "Novo pedido";
     $("tabAgenda").hidden = state.isBalcao || state.isProducao;
     $("tabMapa").hidden = state.isBalcao || state.isProducao;
     $("calcFrete").hidden = !state.isOwner;
@@ -1034,7 +1072,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     if (state.isOwner || state.isBalcao || state.isProducao) {
       carregarFloristas().then(() => { if (state.view === "monitor") desenharMonitor(); });
       if (!state.isProducao) { carregarProdutos(); carregarCatalogo(); }
-      setView("monitor");
+      setView(state.isBalcao ? "pedidos" : "monitor");
       return;
     }
     setView("agenda");
@@ -1078,6 +1116,8 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     $("viewPedidos").hidden = v !== "pedidos";
     $("viewMonitor").hidden = v !== "monitor";
     $("viewEquipe").hidden = v !== "equipe";
+    $("viewBusca").hidden = v !== "busca";
+    $("tabBusca").setAttribute("aria-current", v === "busca" ? "page" : "false");
     $("viewFerram").hidden = v !== "ferram";
     $("tabFerram").setAttribute("aria-current", v === "ferram" || (state.isOwner && (v === "equipe" || v === "receb")) ? "page" : "false");
     $("tabEquipe").setAttribute("aria-current", v === "equipe" ? "page" : "false");
@@ -1101,7 +1141,62 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   $("tabPedidos").addEventListener("click", () => setView("pedidos"));
   $("tabMonitor").addEventListener("click", () => setView("monitor"));
   $("tabEquipe").addEventListener("click", () => setView("equipe"));
+
+  /* ---- Tablet: busca de pedido (resultado em tela cheia, sem acompanhamento em tempo real) ---- */
+  const ETAPAS_E = ["Novo", "Em produção", "Pronto", "Em rota de entrega", "Entregue"];
+  const ETAPAS_R = ["Novo", "Em produção", "Pronto", "Retirado"];
+  function etapaPedido(p, e) {
+    const ent = p.tipo === "entrega", k = stKey(p.status);
+    if (ent) { if (e && e.entregue) return 4; if (k === "concluido") return 4; if (e && e.saiu_em) return 3; }
+    else if (k === "concluido") return 3;
+    return k === "pronto" ? 2 : k === "producao" ? 1 : 0;
+  }
+  async function abrirResultadoBusca(p) {
+    let e = null;
+    if (p.tipo === "entrega") { const re = await db.from("entregas").select("*").eq("pedido_id", p.id).limit(1); e = (re.data && re.data[0]) || null; }
+    const ent = p.tipo === "entrega", et = ent ? ETAPAS_E : ETAPAS_R, n = etapaPedido(p, e);
+    const cores = ["#E3C27A", "#e48a3a", "#4fc08d", "#4aa3df", "#8fd3b0"], cor = ent ? cores[n] : [cores[0], cores[1], cores[2], cores[4]][n];
+    const sub = textoAndamento(p, e).replace(/^Seu pedido /, "O pedido ").replace(/^Recebemos o seu pedido\./, "Pedido recebido.");
+    const card = (t, v, w) => '<div class="bbcard' + (w ? " wide" : "") + '"><small>' + t + "</small><p>" + v + "</p></div>";
+    const tipoTxt = ent ? "Entrega" : p.tipo === "togo" ? "To-go (balcão)" : "Retirada";
+    let h = '<div class="bbw"><div class="bbtop"><button type="button" class="btn ghost" id="bbVoltar">← Voltar</button><div class="num">#' + esc(p.numero || "") + '</div><button type="button" class="pico" id="bbImp" aria-label="Reimprimir pedido" title="Reimprimir"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M6 14h12v7H6z"/></svg></button></div>' +
+      '<div class="bbstage" style="--c:' + cor + '"><b>' + et[n] + "</b><span>" + esc(sub) + "</span>" +
+      '<div class="bbsteps">' + et.map((x, i) => '<i class="' + (i <= n ? "on" : "") + '"></i>').join("") + '</div><div class="bblabels">' + et.map((x, i) => '<span class="' + (i === n ? "on" : "") + '">' + x + "</span>").join("") + "</div></div>" +
+      '<div class="bbgrid">' +
+      card("Cliente", esc(p.cliente || "") + (p.telefone ? "<br>" + esc(p.telefone) : "")) +
+      card(tipoTxt, dataBR(p.data) + " às " + String(p.horario).slice(0, 5)) +
+      card(itensDe(p).length > 1 ? "Produtos" : "Produto", prodHtml(p), true) +
+      (p.descricao ? card("Detalhes", esc(p.descricao), true) : "") +
+      (p.destinatario ? card(p.tipo === "retirada" ? "Quem retira" : "Quem recebe", esc(p.destinatario)) : "") +
+      (p.cartao ? card("Cartão", p.cartao_msg ? "“" + esc(p.cartao_msg) + "”" : "Acompanha cartão") : "") +
+      (ent && e ? card("Endereço", esc(e.rua + ", " + e.numero + " - " + e.bairro + ", " + (e.cidade || CIDADE_BASE)) + (e.complemento ? "<br>" + esc(e.complemento) : "") + "<br>Frete " + brlP(e.frete), true) : "") +
+      card("Pagamento", brlP(p.valor) + (p.forma_pgto ? " · " + esc(p.forma_pgto) : "") + "<br>" + (p.pago ? "Pago" : "A receber")) +
+      (ent && e && (e.saiu_em || e.entregue_em) ? card("Entrega", (e.saiu_em ? "Saiu às " + horaLocal(e.saiu_em) : "") + (e.entregue_em ? (e.saiu_em ? "<br>" : "") + "Entregue às " + horaLocal(e.entregue_em) : "")) : "") +
+      "</div></div>";
+    const box = $("bbFull"); box.innerHTML = h; box.hidden = false; box.scrollTop = 0;
+    $("bbVoltar").onclick = () => { box.hidden = true; $("bbInput").focus(); };
+    $("bbImp").onclick = () => reimprimir(p);
+  }
+  let bbTimer = null, bbSeq = 0;
+  async function rodarBusca() {
+    const q = $("bbInput").value.trim().replace(/[,()%*]/g, ""), seq = ++bbSeq;
+    if (q.length < 2) { $("bbLista").innerHTML = ""; $("bbInfo").hidden = false; return; }
+    const r = await db.from("pedidos").select("*").or("numero.ilike.%" + q + "%,cliente.ilike.%" + q + "%,destinatario.ilike.%" + q + "%").order("criado_em", { ascending: false }).limit(15);
+    if (seq !== bbSeq) return;
+    const L = r.data || [];
+    $("bbInfo").hidden = true;
+    if (r.error) { $("bbLista").innerHTML = '<p class="empty">Não consegui buscar. Confira a internet e tente de novo.</p>'; return; }
+    if (!L.length) { $("bbLista").innerHTML = '<p class="empty">Nenhum pedido encontrado.</p>'; return; }
+    state.bbLista = L;
+    if (L.length === 1 && q.length >= 3) { $("bbLista").innerHTML = ""; abrirResultadoBusca(L[0]); return; }
+    $("bbLista").innerHTML = L.map((p, i) => '<button type="button" class="bbres" data-i="' + i + '"><span><b>#' + esc(p.numero || "") + "</b><br>" + esc(p.cliente || "") + "</span><span>" + dataBR(p.data) + "<br>" + String(p.horario).slice(0, 5) + "</span></button>").join("");
+  }
+  $("bbInput").addEventListener("input", () => { clearTimeout(bbTimer); bbTimer = setTimeout(rodarBusca, 500); });
+  $("bbInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(bbTimer); rodarBusca().then(() => { if (state.bbLista && state.bbLista.length && $("bbFull").hidden) abrirResultadoBusca(state.bbLista[0]); }); } });
+  $("bbLista").addEventListener("click", (e) => { const b = e.target.closest(".bbres"); if (b) abrirResultadoBusca(state.bbLista[Number(b.dataset.i)]); });
+
   $("tabFerram").addEventListener("click", () => setView("ferram"));
+  $("tabBusca").addEventListener("click", () => { setView("busca"); setTimeout(() => $("bbInput").focus(), 50); });
   $("gEquipe").addEventListener("click", () => setView("equipe"));
   $("gReceb").addEventListener("click", () => setView("receb"));
   document.querySelectorAll(".backGestao").forEach((b) => b.addEventListener("click", () => setView("ferram")));
@@ -2631,6 +2726,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       tabMapa: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
       tabPainel: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
       tabReceb: '<rect x="2.5" y="6" width="19" height="13" rx="3"/><path d="M2.5 10.5h19M7 15h3"/>',
+      tabBusca: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
       tabFerram: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
       tabEquipe: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14.8c1.9.6 3 2.2 3 5.2"/>'
     };
