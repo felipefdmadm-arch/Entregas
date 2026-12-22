@@ -1002,7 +1002,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v48" : state.isBalcao ? "Tablet da loja · v48" : state.isProducao ? "Produção · v48" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v49" : state.isBalcao ? "Tablet da loja · v49" : state.isProducao ? "Produção · v49" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -1888,15 +1888,20 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     }
     const ativos = ord.filter((p) => state.isProducao ? ["novo", "producao"].indexOf(stEf(p)) >= 0 : stEf(p) !== "concluido"), feitos = state.isProducao ? [] : ord.filter((p) => stEf(p) === "concluido");
     const fil = state.mon.filtro || "todos";
-    const cont = { todos: ativos.length, novo: 0, producao: 0, pronto: 0 };
-    ativos.forEach((p) => { const k = stEf(p); if (cont[k] !== undefined) cont[k]++; });
-    const opc = [["todos", "Todos"], ["novo", "Novos"], ["producao", "Em produção"]].concat(state.isProducao ? [] : [["pronto", "Prontos"]]);
-    $("monChips").innerHTML = opc.map((o) => '<button type="button" class="chip" data-f="' + o[0] + '" aria-pressed="' + (fil === o[0]) + '">' + o[1] + "<i>" + cont[o[0]] + "</i></button>").join("");
-    const vis = fil === "todos" ? ativos : ativos.filter((p) => stEf(p) === fil);
-    let h = vis.map(tile).join("");
-    if (!vis.length && ativos.length) h = '<p class="empty" style="grid-column:1/-1">Nenhum pedido neste filtro.</p>';
-    else if (!ativos.length) h = '<p class="empty" style="grid-column:1/-1">' + (feitos.length || state.isProducao ? "Nenhum pedido em andamento." : "Nenhum pedido para hoje.") + "</p>";
-    if (feitos.length) h += '<details class="mdone" style="grid-column:1/-1"' + (state.mon.feitosAberto ? " open" : "") + '><summary>Concluídos hoje (' + feitos.length + ')</summary><div class="mgrid">' + feitos.map(tile).join("") + "</div></details>";
+    const trans = (p) => { const e = mapaEnt[p.id]; return p.tipo === "entrega" && stEf(p) !== "concluido" && !!e && !!e.saiu_em && !e.entregue; };
+    const grupo = {
+      todos: ativos,
+      novo: ativos.filter((p) => stEf(p) === "novo"),
+      producao: ativos.filter((p) => stEf(p) === "producao"),
+      pronto: ativos.filter((p) => stEf(p) === "pronto" && !trans(p)),
+      transito: ativos.filter(trans),
+      concluido: feitos
+    };
+    const opc = [["todos", "Todos"], ["novo", "Novos"], ["producao", "Em produção"]].concat(state.isProducao ? [] : [["pronto", "Prontos"], ["transito", "Em trânsito"], ["concluido", "Concluídos"]]);
+    $("monChips").innerHTML = opc.map((o) => '<button type="button" class="chip" data-f="' + o[0] + '" aria-pressed="' + (fil === o[0]) + '">' + o[1] + "<i>" + grupo[o[0]].length + "</i></button>").join("");
+    const vis = grupo[fil] || ativos;
+    const vazio = { todos: feitos.length || state.isProducao ? "Nenhum pedido em andamento." : "Nenhum pedido para hoje.", novo: "Nenhum pedido novo.", producao: "Nenhum pedido em produção.", pronto: "Nenhum pedido pronto.", transito: "Nenhum pedido em trânsito.", concluido: "Nenhum pedido concluído hoje." };
+    let h = vis.length ? vis.map(tile).join("") : '<p class="empty" style="grid-column:1/-1">' + (vazio[fil] || vazio.todos) + "</p>";
     $("monGrid").innerHTML = h;
     // destaque só no que mudou: pedido novo brilha, status trocado pulsa (nunca na 1ª carga)
     {
@@ -1906,8 +1911,6 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       if (ant) g.querySelectorAll(".mt[data-id]").forEach((t) => { const id = t.dataset.id; if (!(id in ant)) t.classList.add("novo-flash"); else if (ant[id] !== atual[id]) t.classList.add("pulse"); });
       state.mon.vistoTiles = atual;
     }
-    const det = $("monGrid").querySelector(".mdone");
-    if (det) det.addEventListener("toggle", () => { state.mon.feitosAberto = det.open; });
   }
 
   async function carregarMonitor(silencioso) {
