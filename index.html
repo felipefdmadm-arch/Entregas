@@ -550,7 +550,8 @@
   #mapa{background:#1d1014;border-color:var(--line)}
   .leaflet-container{background:#1d1014}
   }
-input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;text-align:right;min-width:0}
+input.pq,input[type=text].pq{width:44px!important;flex:none;margin:0!important;text-align:center;min-width:0;padding-left:4px;padding-right:4px}
+input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;text-align:right;min-width:0}
   .prodrow .prodin input{margin:0}
 
   /* Tablet: só novo pedido e busca */
@@ -971,8 +972,8 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     <div id="pRowDest"><label for="p_dest" id="p_destLbl">Quem vai receber</label>
     <input id="p_dest" type="text" autocomplete="off" placeholder="Só se for outra pessoa"></div>
     <div style="display:flex;gap:8px;margin:2px 0 8px"><button type="button" class="btn" id="pCatBtn" style="flex:1">Escolher da lista</button><button type="button" class="btn ghost" id="pEscBtn" style="flex:1">Escrever o pedido</button></div>
-    <label for="p_prod">Produto e valor (R$)</label>
-    <div class="prodrow" style="margin:0 0 8px"><div class="prodin"><input id="p_prod" type="text" autocomplete="off" placeholder="Ex.: buquê de rosas vermelhas" style="margin:0"></div><input id="p_prodV" class="pv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Valor deste produto"></div>
+    <label for="p_prod">Produto, quantidade e valor de cada um (R$)</label>
+    <div class="prodrow" style="margin:0 0 8px"><div class="prodin"><input id="p_prod" type="text" autocomplete="off" placeholder="Ex.: buquê de rosas vermelhas" style="margin:0"></div><input id="p_prodQ" class="pq" type="text" inputmode="numeric" autocomplete="off" value="1" aria-label="Quantidade deste produto" placeholder="Qtd"><input id="p_prodV" class="pv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Valor deste produto"></div>
     <div id="pProdExtra"></div>
     <button type="button" class="btn ghost" id="pProdAdd" style="margin:6px 0">+ Adicionar outro produto</button>
     <label for="p_desc">Descrição do pedido (opcional)</label>
@@ -1161,7 +1162,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v69";
+    $("papel").textContent = "v70";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -1919,7 +1920,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const sem = agrupar(L, (p) => { const i = new Date(p.data + "T12:00:00").getDay(); return { id: i, nome: dsem[i] }; }).slice(0, 7);
 
     // tempo de produção por produto (top 10 mais produzidos) e produtividade por florista
-    const nomeProd = (p) => String(p.produto || "").trim() || "Sem nome";
+    const nomeProd = (p) => String(p.produto || "").trim().replace(/^\d{1,2}\s*x\s+/i, "") || "Sem nome";
     const prodMap = {};
     tprod.forEach((x0) => itensDe(x0.p).forEach((n0) => { const x = { p: { produto: n0 }, min: x0.min }; const k = normTxt(nomeProd(x.p)), nm = nomeProd(x.p); const o = prodMap[k] || (prodMap[k] = { c: {}, n: 0, t: 0 }); o.c[nm] = (o.c[nm] || 0) + 1; o.n++; o.t += x.min; }));
     const prodRows = Object.values(prodMap).map((o) => ({ nome: Object.entries(o.c).sort((a, b) => b[1] - a[1])[0][0], n: o.n, m: o.t / o.n })).sort((a, b) => b.n - a.n || a.m - b.m).slice(0, 10);
@@ -3106,19 +3107,22 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   // vários produtos no mesmo pedido: 'itens' guarda a lista; 'produto' guarda o texto juntado
   const itensDe = (p) => (Array.isArray(p.itens) && p.itens.length ? p.itens.map((x) => String(x)) : [p.produto]);
   const prodHtml = (p) => { const l = itensDe(p); return l.length > 1 ? l.map((x) => "• " + esc(x)).join("<br>") : esc(l[0] || ""); };
-  function addLinhaProduto(valor) {
+  const qtdDe = (inp) => { const q = inp.closest(".prodrow").querySelector(".pq"); return Math.max(1, Math.min(99, parseInt(q && q.value, 10) || 1)); };
+  const sepQtd = (t) => { const m = /^\s*(\d{1,2})\s*x\s+(.+)$/i.exec(String(t || "")); return m ? { q: Number(m[1]), nome: m[2] } : { q: 1, nome: String(t || "") }; };
+  function addLinhaProduto(valor, qtd) {
     const row = document.createElement("div");
     row.className = "prodrow";
-    row.innerHTML = '<div class="prodin"><input type="text" autocomplete="off" placeholder="Outro produto" style="margin:0"></div><input class="pv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Valor deste produto"><button type="button" class="xrem" aria-label="Remover este produto">×</button>';
+    row.innerHTML = '<div class="prodin"><input type="text" autocomplete="off" placeholder="Outro produto" style="margin:0"></div><input class="pq" type="text" inputmode="numeric" autocomplete="off" value="1" aria-label="Quantidade deste produto" placeholder="Qtd"><input class="pv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Valor deste produto"><button type="button" class="xrem" aria-label="Remover este produto">×</button>';
     $("pProdExtra").appendChild(row);
     const inp = row.querySelector("input");
     inp.value = valor || "";
+    if (qtd > 1) row.querySelector(".pq").value = String(qtd);
     ligarSugestoes(inp);
     row.querySelector("button").onclick = () => row.remove();
     return inp;
   }
   function listaProdutos() {
-    return [$("p_prod").value].concat([...document.querySelectorAll("#pProdExtra .prodin input")].map((i) => i.value)).map((x) => x.trim()).filter(Boolean);
+    return inputsProduto().map((i) => { const n = i.value.trim(); if (!n) return ""; const q = qtdDe(i); return q > 1 ? q + "x " + n : n; }).filter(Boolean);
   }
   function ligarSugestoes(input) {
     const box = document.createElement("div");
@@ -3221,7 +3225,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     state.catalogo = (r.data || []).slice().sort((a, b) => (pos(a.categoria) - pos(b.categoria)) || String(a.categoria || "").localeCompare(String(b.categoria || ""), "pt-BR") || String(a.nome).localeCompare(String(b.nome), "pt-BR", { numeric: true }));
   }
   function inputsProduto() { return [$("p_prod")].concat([...document.querySelectorAll("#pProdExtra .prodin input")]); }
-  function somaCatalogo() { return inputsProduto().reduce((a, i) => a + (Number(i.dataset.preco) || 0), 0); }
+  function somaCatalogo() { return inputsProduto().reduce((a, i) => a + (Number(i.dataset.preco) || 0) * qtdDe(i), 0); }
   function atualizaValorAuto() {
     const v = $("p_valor");
     if (v.value.trim() && v.dataset.auto !== "1") return;
@@ -3239,13 +3243,20 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     atualizaValorAuto();
   }
   $("p_prod").addEventListener("input", () => { delete $("p_prod").dataset.cat; });
+  const limpaQ = (q) => { const d = q.value.replace(/\D/g, "").slice(0, 2); if (q.value !== d) q.value = d; };
+  $("p_prodQ").addEventListener("input", () => { limpaQ($("p_prodQ")); atualizaValorAuto(); });
+  $("p_prodQ").addEventListener("blur", () => { if (!$("p_prodQ").value || $("p_prodQ").value === "0") $("p_prodQ").value = "1"; atualizaValorAuto(); });
+  $("pProdExtra").addEventListener("focusout", (e) => { if (e.target.classList && e.target.classList.contains("pq") && (!e.target.value || e.target.value === "0")) { e.target.value = "1"; atualizaValorAuto(); } });
   $("pProdExtra").addEventListener("input", (e) => {
-    if (e.target.classList.contains("pv")) lePv(e.target);
+    if (e.target.classList.contains("pq")) { limpaQ(e.target); atualizaValorAuto(); }
+    else if (e.target.classList.contains("pv")) lePv(e.target);
     else if (e.target.tagName === "INPUT") delete e.target.dataset.cat;
   });
   $("p_prodV").addEventListener("input", () => lePv($("p_prodV")));
   $("pProdExtra").addEventListener("click", (e) => { if (e.target.closest(".xrem")) setTimeout(atualizaValorAuto, 0); });
   function colocarProduto(nome, preco) {
+    const igual = inputsProduto().find((i) => i.dataset.cat === "1" && i.value.trim() === nome);
+    if (igual) { const q = igual.closest(".prodrow").querySelector(".pq"); q.value = String(Math.min(99, qtdDe(igual) + 1)); atualizaValorAuto(); return; }
     let alvo = inputsProduto().find((i) => !i.value.trim());
     if (!alvo) alvo = addLinhaProduto("");
     alvo.value = nome;
@@ -3454,10 +3465,11 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     $("p_cliente").value = item ? item.cliente : "";
     $("p_tel").value = item ? (item.telefone || "") : "";
     $("pProdExtra").innerHTML = "";
-    delete $("p_prod").dataset.preco; delete $("p_prod").dataset.cat; $("p_prodV").value = ""; $("p_valor").dataset.auto = "0";
+    delete $("p_prod").dataset.preco; delete $("p_prod").dataset.cat; $("p_prodV").value = ""; $("p_prodQ").value = "1"; $("p_valor").dataset.auto = "0";
     const itensAbrir = item ? itensDe(item) : [""];
-    $("p_prod").value = itensAbrir[0] || "";
-    itensAbrir.slice(1).forEach((x) => addLinhaProduto(x));
+    const i0 = sepQtd(itensAbrir[0]);
+    $("p_prod").value = i0.nome || ""; if (i0.q > 1) $("p_prodQ").value = String(i0.q);
+    itensAbrir.slice(1).forEach((x) => { const o = sepQtd(x); addLinhaProduto(o.nome, o.q); });
     $("p_desc").value = item ? (item.descricao || "") : "";
     $("p_valor").value = item ? Number(item.valor || 0).toFixed(2).replace(".", ",") : "";
     $("p_forma").value = item && item.forma_pgto ? item.forma_pgto : "Pix";
