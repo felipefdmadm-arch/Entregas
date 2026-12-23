@@ -811,6 +811,10 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
         <button class="btn full" type="button" id="btnProdutos">Abrir produtos cadastrados</button></div>
       <div class="ped"><div class="cli">Modo impressão</div><p class="sub2">Use só no computador da loja, ligado à impressora. Os pedidos novos saem impressos sozinhos.</p>
         <button class="btn full" type="button" id="btnImp">🖨 Ligar modo impressão</button></div>
+      <div class="ped"><div class="cli">Conferir sistema</div><p class="sub2">Testa se está tudo certo: internet, banco de dados, impressão, avisos e o que falta configurar.</p>
+        <button class="btn full" type="button" id="btnConf">Conferir agora</button></div>
+      <div class="ped"><div class="cli">Backup e Excel</div><p class="sub2">Baixa uma planilha do Excel com pedidos, entregas, produtos e equipe, e uma cópia completa de segurança.</p>
+        <button class="btn full" type="button" id="btnBkp">Abrir backup</button></div>
       <div class="ped"><div class="cli">Fechamento do dia</div><p class="sub2">Resumo do dia e limpeza das fotos de pedidos concluídos.</p>
         <button class="btn full" type="button" id="btnFech">Abrir fechamento do dia</button></div>
     </section>
@@ -1157,7 +1161,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v67";
+    $("papel").textContent = "v68";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -2453,6 +2457,148 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       if (state.view === "monitor") desenharMonitor();
     };
   }
+  // ===== Conferir sistema =====
+  async function conferirSistema() {
+    $("monDet").innerHTML = '<h2>Conferir sistema</h2><p class="loading">Conferindo…</p>';
+    if (!$("dlgMon").open) $("dlgMon").showModal();
+    const L = [];
+    const add = (ok, nome, det, sql) => L.push({ ok, nome, det: det || "", sql: sql || "" });
+    const t0 = Date.now();
+    add(navigator.onLine !== false, "Internet neste aparelho", navigator.onLine !== false ? "conectado" : "sem conexão");
+    let rr; try { rr = await db.from("pedidos").select("id", { count: "exact", head: true }); } catch (e) { rr = { error: e }; }
+    add(!rr.error, "Banco de dados (pedidos)", rr.error ? (rr.error.message || "sem resposta") : (rr.count || 0) + " pedidos · respondeu em " + ((Date.now() - t0) / 1000).toFixed(1).replace(".", ",") + " s");
+    for (const [tb, nome] of [["entregas", "Entregas"], ["produtos", "Produtos cadastrados"], ["floristas", "Floristas"], ["perfis", "Logins da equipe"]]) {
+      const r = await db.from(tb).select("id", { count: "exact", head: true });
+      add(!r.error, nome, r.error ? (r.error.message || "erro") : (r.count || 0) + " registro(s)");
+    }
+    const cols = [
+      ["pedidos", "impresso_em", "Impressão automática", "alter table pedidos add column if not exists impresso_em timestamptz;"],
+      ["pedidos", "foto_pronto_path", "Foto do produto pronto", "alter table pedidos add column if not exists foto_pronto_path text, add column if not exists foto_pronto_enviada_em timestamptz;"],
+      ["pedidos", "entregador_avisado_em", "Aviso ao entregador", "alter table pedidos add column if not exists entregador_avisado_em timestamptz;"],
+      ["perfis", "telefone", "Telefone do entregador", "alter table perfis add column if not exists telefone text;"],
+      ["entregas", "cliente_avisado_em", "Aviso de entrega ao cliente", "alter table entregas add column if not exists cliente_avisado_em timestamptz;"]
+    ];
+    for (const [tb, col, nome, sql] of cols) {
+      const r = await db.from(tb).select(col).limit(1);
+      add(!r.error, nome, r.error ? "falta configurar no banco" : "ok", r.error ? sql : "");
+    }
+    try {
+      const b = await db.storage.from("pedidos-fotos").list("", { limit: 1 });
+      add(!b.error, "Armazenamento de fotos", b.error ? (b.error.message || "erro") : "ok");
+    } catch (e) { add(false, "Armazenamento de fotos", "não respondeu"); }
+    try {
+      const ped = await db.from("pedidos").select("id", { count: "exact", head: true }).is("numero", null);
+      if (!ped.error) add(!ped.count, "Pedidos sem número", ped.count ? ped.count + " pedido(s) sem número" : "nenhum");
+      const pend = await db.from("pedidos").select("id", { count: "exact", head: true }).is("impresso_em", null);
+      if (!pend.error) add(true, "Aguardando impressão", (pend.count || 0) + " pedido(s) na fila" + (pend.count > 20 ? " (são antigos; só imprimem se o Modo impressão ligar)" : ""));
+    } catch (e) { /* segue */ }
+    add(true, "Modo impressão neste aparelho", imp.on ? "ligado" : "desligado (ligue só no computador da loja)");
+    let ls = true; try { localStorage.setItem("fdmTeste", "1"); localStorage.removeItem("fdmTeste"); } catch (e) { ls = false; }
+    add(ls, "Memória do aparelho (avisos do canto)", ls ? "ok" : "bloqueada neste navegador; os avisos podem repetir");
+    add(true, "Versão do sistema", $("papel").textContent || "");
+    const falhas = L.filter((x) => !x.ok).length;
+    $("monDet").innerHTML = "<h2>Conferir sistema</h2>" +
+      '<p class="pnote" style="margin:0 0 8px">' + (falhas ? "⚠ " + falhas + " ponto(s) para ajustar." : "✓ Tudo certo.") + "</p>" +
+      L.map((x, i) => '<div class="dl"><b>' + (x.ok ? "✓ " : "✗ ") + esc(x.nome) + "</b>" + esc(x.det) +
+        (x.sql ? '<div style="margin-top:4px"><code style="display:block;white-space:pre-wrap;word-break:break-word;font-size:12px;background:#f3ecea;color:#222;padding:6px;border-radius:6px">' + esc(x.sql) + '</code><button class="chip" type="button" data-cs="' + i + '" style="margin-top:4px">Copiar o comando</button></div>' : "") + "</div>").join("") +
+      '<button class="btn ghost" type="button" id="monFechar" style="width:100%;margin-top:8px">Fechar</button>';
+    $("monFechar").onclick = () => $("dlgMon").close();
+    $("monDet").querySelectorAll("[data-cs]").forEach((b) => b.addEventListener("click", async () => {
+      const t = L[Number(b.dataset.cs)].sql;
+      try { await navigator.clipboard.writeText(t); toast("Comando copiado. Cole no SQL Editor do Supabase e toque em Run."); } catch (e) { toast("Não consegui copiar. Selecione o texto e copie."); }
+    }));
+  }
+  $("btnConf").addEventListener("click", conferirSistema);
+
+  // ===== Backup e Excel =====
+  const BKP = {
+    pedidos: ["numero", "data", "horario", "tipo", "status", "cliente", "telefone", "destinatario", "produto", "itens", "valor", "forma_pgto", "pago", "cartao", "cartao_msg", "criado_em"],
+    entregas: ["data", "horario", "cliente", "telefone", "destinatario", "rua", "numero", "bairro", "cidade", "complemento", "frete", "saiu_em", "entregue", "entregue_em"],
+    produtos: ["nome", "categoria", "preco", "pede_cor", "ativo"],
+    floristas: ["nome", "ativo"],
+    perfis: ["nome", "papel", "telefone"]
+  };
+  const BKP_NOME = { pedidos: "Pedidos", entregas: "Entregas", produtos: "Produtos", floristas: "Floristas", perfis: "Equipe" };
+  async function lerTudo(tb) {
+    const out = []; let de = 0;
+    for (let g = 0; g < 100; g++) {
+      const r = await db.from(tb).select("*").range(de, de + 999);
+      if (r.error) throw new Error(BKP_NOME[tb] + ": " + (r.error.message || "erro"));
+      out.push(...(r.data || []));
+      if (!r.data || r.data.length < 1000) break;
+      de += 1000;
+    }
+    return out;
+  }
+  function celula(v) {
+    if (v == null) return "";
+    if (Array.isArray(v)) return v.map((i) => (i && typeof i === "object") ? ((i.qtd || i.q ? (i.qtd || i.q) + "x " : "") + (i.nome || i.produto || "") + (i.cor ? " (" + i.cor + ")" : "")) : String(i)).join(" + ");
+    if (typeof v === "boolean") return v ? "sim" : "não";
+    if (typeof v === "object") return JSON.stringify(v);
+    return v;
+  }
+  function baixar(blob, nome) {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  }
+  function carregarXlsx() {
+    return new Promise((ok, no) => {
+      if (window.XLSX) return ok(window.XLSX);
+      const sc = document.createElement("script");
+      sc.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+      sc.onload = () => (window.XLSX ? ok(window.XLSX) : no(new Error("sem biblioteca")));
+      sc.onerror = () => no(new Error("sem biblioteca"));
+      document.head.appendChild(sc);
+    });
+  }
+  function csvDe(linhas) {
+    return "\ufeff" + linhas.map((l) => l.map((c) => '"' + String(celula(c)).replace(/"/g, '""') + '"').join(";")).join("\r\n");
+  }
+  async function gerarBackup(modo, msgEl) {
+    const dados = {};
+    for (const tb of Object.keys(BKP)) { msgEl.textContent = "Lendo " + BKP_NOME[tb].toLowerCase() + "…"; dados[tb] = await lerTudo(tb); }
+    const dia = hojeISO();
+    if (modo === "json") {
+      baixar(new Blob([JSON.stringify({ gerado_em: new Date().toISOString(), sistema: "Ecossis", dados }, null, 1)], { type: "application/json" }), "Ecossis backup completo " + dia + ".json");
+      return "Cópia completa baixada.";
+    }
+    const tabelas = Object.keys(BKP).map((tb) => {
+      const rows = dados[tb], cs = BKP[tb].filter((c) => rows.some((r) => c in r));
+      return { nome: BKP_NOME[tb], cab: cs, linhas: rows.map((r) => cs.map((c) => celula(r[c]))) };
+    });
+    try {
+      msgEl.textContent = "Montando a planilha…";
+      const X = await carregarXlsx(), wb = X.utils.book_new();
+      tabelas.forEach((t) => { const ws = X.utils.aoa_to_sheet([t.cab].concat(t.linhas)); ws["!cols"] = t.cab.map((c) => ({ wch: Math.max(10, Math.min(40, c.length + 6)) })); X.utils.book_append_sheet(wb, ws, t.nome); });
+      X.writeFile(wb, "Ecossis planilha " + dia + ".xlsx");
+      return "Planilha do Excel baixada.";
+    } catch (e) {
+      // sem internet para a biblioteca: baixa uma planilha por tabela (CSV abre no Excel)
+      for (const t of tabelas) baixar(new Blob([csvDe([t.cab].concat(t.linhas))], { type: "text/csv;charset=utf-8" }), "Ecossis " + t.nome + " " + dia + ".csv");
+      return "Baixei as planilhas separadas (arquivos .csv, que o Excel abre).";
+    }
+  }
+  function abrirBackup() {
+    $("monDet").innerHTML = "<h2>Backup e Excel</h2>" +
+      '<p class="pnote" style="margin:0 0 10px">Os arquivos vão para a pasta de downloads do aparelho. Guarde de vez em quando no Google Drive ou no e-mail.</p>' +
+      '<button class="btn" type="button" id="bkX" style="width:100%">Baixar planilha do Excel</button>' +
+      '<p class="sub2" style="margin:4px 0 10px">Abas: Pedidos, Entregas, Produtos, Floristas e Equipe.</p>' +
+      '<button class="btn" type="button" id="bkJ" style="width:100%">Baixar cópia completa de segurança</button>' +
+      '<p class="sub2" style="margin:4px 0 10px">Guarda tudo, sem perder nenhuma informação. Serve para recuperar o sistema se algo der errado.</p>' +
+      '<p class="loading" id="bkMsg" style="min-height:1.4em"></p>' +
+      '<button class="btn ghost" type="button" id="monFechar" style="width:100%;margin-top:8px">Fechar</button>';
+    if (!$("dlgMon").open) $("dlgMon").showModal();
+    $("monFechar").onclick = () => $("dlgMon").close();
+    const rodar = async (modo) => {
+      $("bkX").disabled = $("bkJ").disabled = true;
+      try { $("bkMsg").textContent = await gerarBackup(modo, $("bkMsg")); }
+      catch (e) { $("bkMsg").textContent = "Não consegui: " + (e.message || "erro"); }
+      $("bkX").disabled = $("bkJ").disabled = false;
+    };
+    $("bkX").onclick = () => rodar("xlsx");
+    $("bkJ").onclick = () => rodar("json");
+  }
+  $("btnBkp").addEventListener("click", abrirBackup);
   $("btnFech").addEventListener("click", async () => { if (!state.mon.pedidos || !state.mon.pedidos.length) { try { await carregarMonitor(true); } catch (e) { /* segue */ } } abrirFechamento(); });
 
   /* ---- Foto do produto pronto (opcional): registro guardado até 24 h depois da conclusão ---- */
@@ -2679,6 +2825,23 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   setTimeout(tickLimpeza, 15000); setInterval(tickLimpeza, 3600000);
   /* ---- Impressão automática (computador da loja, impressora térmica 80 mm) ---- */
   const imp = { on: false, timer: null, n: 0, busy: false };
+  // logo em preto e branco (nítida na impressora térmica); preparada uma vez ao abrir
+  let LOGO_TERM = null;
+  (function () {
+    try {
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const c = document.createElement("canvas"); c.width = 288; c.height = 288;
+          const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 288, 288); x.drawImage(im, 0, 0, 288, 288);
+          const d = x.getImageData(0, 0, 288, 288), a = d.data;
+          for (let i = 0; i < a.length; i += 4) { const l = a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11; const v = l > 120 ? 0 : 255; a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255; }
+          x.putImageData(d, 0, 0); LOGO_TERM = c.toDataURL("image/png");
+        } catch (e) { /* usa a logo normal */ }
+      };
+      im.src = LOGO;
+    } catch (e) { /* ignora */ }
+  })();
   function textoCupom(p, e) {
     // o cabeçalho e o número já saem em destaque acima; aqui tira as 2 primeiras linhas repetidas
     return msgComprovante(p, e).replace(/\*/g, "").replace(/^Flor de Maria\n/, "").replace(/^Comprovante do pedido[^\n]*\n+/, "");
@@ -2690,7 +2853,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
       document.body.appendChild(f);
       const d = f.contentWindow.document;
       d.open();
-      d.write('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:80mm auto;margin:0}html,body{margin:0;padding:0;background:#fff}body{width:72mm;padding:3mm 4mm 16mm;font:700 17px/1.4 Arial,Helvetica,sans-serif;color:#000;-webkit-text-stroke:.5px #000}h1{font-size:26px;text-align:center;margin:0 0 4px;letter-spacing:1px}.tp{font-size:19px;text-align:center;font-weight:800}.num{font-size:38px;font-weight:900;text-align:center;margin:6px 0}pre{white-space:pre-wrap;word-wrap:break-word;margin:8px 0;font:inherit}.l{border-top:3px solid #000;margin:8px 0}.c{text-align:center}</style></head><body>' + corpo + "</body></html>");
+      d.write('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:80mm auto;margin:0}html,body{margin:0;padding:0;background:#fff}body{width:72mm;padding:3mm 4mm 16mm;font:700 17px/1.4 Arial,Helvetica,sans-serif;color:#000;-webkit-text-stroke:.5px #000}.lg{display:block;margin:0 auto 5px;width:36mm;height:auto}h1{font-size:26px;text-align:center;margin:0 0 4px;letter-spacing:1px}.tp{font-size:19px;text-align:center;font-weight:800}.num{font-size:38px;font-weight:900;text-align:center;margin:6px 0}pre{white-space:pre-wrap;word-wrap:break-word;margin:8px 0;font:inherit}.l{border-top:3px solid #000;margin:8px 0}.c{text-align:center}</style></head><body>' + corpo + "</body></html>");
       d.close();
       setTimeout(() => {
         try { f.contentWindow.focus(); f.contentWindow.print(); } catch (err) { /* ignora */ }
@@ -2701,7 +2864,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   }
   function cupomHtml(p, e) {
     const tp = p.tipo === "entrega" ? "ENTREGA" : p.tipo === "togo" ? "TO-GO" : "RETIRADA";
-    return "<h1>FLOR DE MARIA</h1><div class=\"tp\">" + tp + (p.cartao ? " · COM CARTÃO" : "") + "</div><div class=\"num\">#" + esc(p.numero || "") + "</div><div class=\"l\"></div><pre>" + esc(textoCupom(p, e)) + "</pre><div class=\"l\"></div><div class=\"c\">Obrigado pela preferência!</div>";
+    return "<img class=\"lg\" src=\"" + (LOGO_TERM || LOGO) + "\" alt=\"Flor de Maria\"><div class=\"tp\">" + tp + (p.cartao ? " · COM CARTÃO" : "") + "</div><div class=\"num\">#" + esc(p.numero || "") + "</div><div class=\"l\"></div><pre>" + esc(textoCupom(p, e)) + "</pre><div class=\"l\"></div><div class=\"c\">Obrigado pela preferência!</div>";
   }
   // Reimpressão: se este aparelho é o computador da impressora (Modo impressão ligado), imprime na hora;
   // nos outros aparelhos, o pedido volta para a fila e a impressora da loja imprime em até 5 segundos.
