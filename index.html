@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#6B0F1A">
-<title>Ecossistema Flor de Maria</title>
+<title>Ecossis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700&display=swap" rel="stylesheet">
@@ -646,6 +646,16 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     #bbBox .pnote,#bbInfo{color:#ecd3d6}
     #novoPedido{background:linear-gradient(135deg,#F3D99B,#E3C27A);color:#3a1a05;border:0;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25)}
   }
+
+  /* cabeçalho centralizado */
+  header.top .inner.hdr3{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+  .hdr3 .logo{justify-self:start}
+  .hdr3 .hcenter{text-align:center;justify-self:center}
+  .hdr3 .hcenter strong{font-size:17px;white-space:nowrap}
+  .hdr3 .hcenter small{font-size:12px}
+  .hdr3 .hright{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+  .hdr3 #relogio{margin:0;padding:0 8px 0 0}
+  @media (max-width:420px){.hdr3 .hcenter strong{font-size:15px}.logo.sm{width:36px;height:36px}}
 </style>
 </head>
 <body>
@@ -653,7 +663,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
 <div class="login-wrap" id="login" hidden>
   <section class="login">
     <span class="logo big" role="img" aria-label="Logo Flor de Maria"></span>
-    <h1>Ecossistema Flor de Maria</h1>
+    <h1>Ecossis</h1>
     <p class="sub">Agenda de entregas. Entre com o e-mail e a senha que você criou.</p>
     <form id="loginForm" novalidate>
       <label for="email">E-mail</label>
@@ -675,14 +685,14 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
 <div id="app" hidden>
   <footer class="foot" id="rodape"><span class="pdot" id="rodDot"></span><b id="rodNet">Online</b><span>· Atualizado às <span id="rodUpd">--:--</span></span></footer>
   <header class="top">
-    <div class="inner">
-      <div class="brand">
-        <span class="logo sm" role="img" aria-label="Logo Flor de Maria"></span>
-        <div><strong>Ecossistema Flor de Maria</strong><small id="papel">Agenda de entregas</small></div>
+    <div class="inner hdr3">
+      <span class="logo sm" role="img" aria-label="Logo Flor de Maria"></span>
+      <div class="brand hcenter"><div><strong id="hTitulo">Ecossis</strong><small id="papel"></small></div></div>
+      <div class="hright">
+        <span id="relogio">--:--</span>
+        <button type="button" class="link" id="btnTela" hidden aria-label="Tela cheia" title="Tela cheia (sai com Esc)"><svg id="icTela" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <button class="link" id="sair" type="button">Sair</button>
       </div>
-      <span id="relogio">--:--</span>
-      <button type="button" class="link" id="btnTela" hidden aria-label="Tela cheia" title="Tela cheia (sai com Esc)"><svg id="icTela" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-      <button class="link" id="sair" type="button">Sair</button>
     </div>
   </header>
 
@@ -1133,7 +1143,9 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v64" : state.isBalcao ? "Tablet da loja · v64" : state.isProducao ? "Produção · v64" : "Entregador";
+    $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
+    $("papel").textContent = "v65";
+    document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
