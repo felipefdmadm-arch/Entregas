@@ -681,6 +681,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
         <div><strong>Ecossistema Flor de Maria</strong><small id="papel">Agenda de entregas</small></div>
       </div>
       <span id="relogio">--:--</span>
+      <button type="button" class="link" id="btnTela" hidden aria-label="Tela cheia" title="Tela cheia (sai com Esc)"><svg id="icTela" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button class="link" id="sair" type="button">Sair</button>
     </div>
   </header>
@@ -1132,7 +1133,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v63" : state.isBalcao ? "Tablet da loja · v63" : state.isProducao ? "Produção · v63" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v64" : state.isBalcao ? "Tablet da loja · v64" : state.isProducao ? "Produção · v64" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
@@ -2957,6 +2958,25 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
   ligarSugestoes($("p_prod"));
   $("pProdAdd").addEventListener("click", () => addLinhaProduto("").focus());
   ligarSugestoes($("f_produto"));
+
+
+  /* ---- Tela cheia (esconde as barras do navegador) ---- */
+  (function () {
+    const b = document.getElementById("btnTela"); if (!b) return;
+    const ok = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+    if (!ok) return;
+    b.hidden = false;
+    const cheia = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const icone = () => { document.getElementById("icTela").innerHTML = cheia() ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'; b.title = cheia() ? "Sair da tela cheia" : "Tela cheia (sai com Esc)"; };
+    b.style.cssText = "text-decoration:none;padding:6px 8px;display:inline-flex;align-items:center";
+    b.addEventListener("click", () => {
+      try {
+        if (cheia()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+        else { (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement); }
+      } catch (e) { toast("Este aparelho não permite tela cheia aqui."); }
+    });
+    document.addEventListener("fullscreenchange", icone); document.addEventListener("webkitfullscreenchange", icone);
+  })();
 
   /* ---- Visual novo: ícones das abas, relógio, rodapé ---- */
   (function () {
