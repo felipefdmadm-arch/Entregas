@@ -595,6 +595,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   @media (min-width:1000px){#dockAvisos{bottom:44px}}
   .dkTruck{width:64px;height:64px;border-radius:50%;padding:0;font-size:34px;line-height:1;border:2px solid #4fc08d;background:linear-gradient(135deg,#1f3a2c,#14291f);box-shadow:0 8px 22px rgba(0,0,0,.45);cursor:pointer;transform-origin:50% 85%;animation:dkShake 1.8s ease-in-out infinite}
   @keyframes dkShake{0%,55%,100%{transform:rotate(0)}8%{transform:rotate(-9deg)}16%{transform:rotate(9deg)}24%{transform:rotate(-7deg)}32%{transform:rotate(7deg)}40%{transform:rotate(-4deg)}48%{transform:rotate(3deg)}}
+  .dkHome{border-color:#f0a35e;background:linear-gradient(135deg,#4a2a12,#2e1a0b);animation-delay:.35s;position:relative}
+  .dkHome i{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;border-radius:11px;background:#E3C27A;color:#4A0A12;font:700 13px/22px inherit;font-style:normal;text-align:center;padding:0 5px}
   .dkRose{border-color:#E3C27A;background:linear-gradient(135deg,#6B0F1A,#4A0A12);animation-delay:.7s}
   .dkBub{border-radius:999px;padding:9px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4);animation:fdmSheet .25s ease-out backwards}
   .dkBub.ok{background:#14291f;color:#8fd3b0;border:1px solid #4fc08d}
@@ -1173,7 +1175,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v71";
+    $("papel").textContent = "v72";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -2769,14 +2771,37 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   const lsMem = {};
   function lsGet(k) { let a = []; try { a = JSON.parse(localStorage.getItem(k) || "[]"); } catch (e) { /* sem armazenamento */ } return a.concat(lsMem[k] || []); }
   function lsAdd(k, id) { (lsMem[k] = lsMem[k] || []).push(id); try { const a = lsGet(k); if (a.indexOf(id) < 0) { a.push(id); localStorage.setItem(k, JSON.stringify(a.slice(-400))); } } catch (e) { /* sem armazenamento */ } }
+  // aviso "seu pedido está pronto para retirada": abre o WhatsApp do cliente; a casinha continua até dar baixa
+  function msgRetiradaPronta(p) {
+    const n = String(p.cliente || "").trim().split(/\s+/)[0] || "";
+    return "*Flor de Maria*\nPedido #" + (p.numero || "") + "\n\nOlá" + (n ? ", " + n : "") + "! Seu pedido está pronto para retirada na loja. Pode vir buscar quando quiser. 🌸";
+  }
+  function zapRetirada(p) {
+    const n = numeroBR(p.telefone);
+    if (!n) { toast("O pedido de " + (p.cliente || "este cliente") + " não tem telefone válido."); return; }
+    lsAdd("fdmRetAv", p.id);
+    window.open("https://wa.me/" + n + "?text=" + encodeURIComponent(msgRetiradaPronta(p)), "_blank");
+  }
+  function avisarRetirada(lista) {
+    if (!lista.length) return;
+    if (lista.length === 1) { zapRetirada(lista[0]); return; }
+    const av = lsGet("fdmRetAv");
+    $("monDet").innerHTML = "<h2>Prontos para retirada</h2><p class=\"pnote\" style=\"margin:0 0 8px\">Toque no nome para avisar o cliente pelo WhatsApp.</p>" +
+      lista.map((p, i) => '<button type="button" class="btn" data-rt="' + i + '" style="width:100%;margin-bottom:8px;text-align:left">' + (av.indexOf(p.id) >= 0 ? "✓ " : "") + esc(p.cliente || "Cliente") + " · #" + esc(p.numero || "") + (av.indexOf(p.id) >= 0 ? " (avisado)" : "") + "</button>").join("") +
+      '<button class="btn ghost" type="button" id="monFechar" style="width:100%">Fechar</button>';
+    $("monFechar").onclick = () => $("dlgMon").close();
+    $("monDet").querySelectorAll("[data-rt]").forEach((b) => b.addEventListener("click", () => { const p = lista[Number(b.dataset.rt)]; zapRetirada(p); b.textContent = "✓ " + (p.cliente || "Cliente") + " · #" + (p.numero || "") + " (avisado)"; }));
+    if (!$("dlgMon").open) $("dlgMon").showModal();
+  }
   async function atualizarDock() {
     if (!state.isOwner || !state.logged) return;
     const hoje = hojeISO(), desde = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
-    const [rt, re, rp, rf] = await Promise.all([
+    const [rt, re, rp, rf, rr] = await Promise.all([
       db.from("entregas").select("*").not("saiu_em", "is", null).eq("entregue", false).gte("data", somaDias(hoje, -2)),
       db.from("entregas").select("*").eq("entregue", true).gte("entregue_em", desde),
       db.from("pedidos").select("*").eq("tipo", "entrega").eq("status", "pronto").gte("data", somaDias(hoje, -1)).lte("data", somaDias(hoje, 3)),
-      db.from("pedidos").select("id,status,data").eq("status", "producao").gte("data", somaDias(hoje, -1)).lte("data", somaDias(hoje, 3))
+      db.from("pedidos").select("id,status,data").eq("status", "producao").gte("data", somaDias(hoje, -1)).lte("data", somaDias(hoje, 3)),
+      db.from("pedidos").select("*").eq("tipo", "retirada").eq("status", "pronto").gte("data", somaDias(hoje, -10)).lte("data", somaDias(hoje, 60))
     ]);
     if (rt.error || re.error || rp.error) return;
     const emProducao = rf.error ? 0 : (rf.data || []).filter((p) => p.status === "producao").length;
@@ -2789,21 +2814,25 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     state.dockSemeado = true;
     if (state.dockVistos) entregues = entregues.filter((e) => !state.dockVistos[e.id]);
     const prontos = (rp.data || []).filter((p) => p.tipo === "entrega" && p.status === "pronto" && !p.entregador_avisado_em && !ruaPed.has(p.id) && avP.indexOf(p.id) < 0);
-    state.dock = { entregues, prontos };
-    const sig = [rua.length ? "R" : "", emProducao ? "F" : "", entregues.map((e) => e.id).join(","), prontos.map((p) => p.id).join(",")].join("|");
+    // retiradas prontas na loja: a casinha fica balançando até darem baixa (status concluído)
+    const retiradas = rr.error ? [] : (rr.data || []).filter((p) => p.tipo === "retirada" && p.status === "pronto");
+    state.dock = { entregues, prontos, retiradas };
+    const sig = [retiradas.map((p) => p.id).join(",") + "H", rua.length ? "R" : "", emProducao ? "F" : "", entregues.map((e) => e.id).join(","), prontos.map((p) => p.id).join(",")].join("|");
     if (sig === state.dockSig) return;
     state.dockSig = sig;
     const nome = (t) => esc(String(t || "").trim().split(/\s+/)[0] || "Cliente");
     let h = "";
     if (rua.length) h += '<button type="button" class="dkTruck" data-dk="rua" aria-label="Entregas na rua">🚚</button>';
     if (emProducao) h += '<button type="button" class="dkTruck dkRose" data-dk="prod" aria-label="Pedidos em produção">🌹</button>';
+    if (retiradas.length) h += '<button type="button" class="dkTruck dkHome" data-dk="ret" aria-label="Pedidos prontos para retirada na loja">🏠' + (retiradas.length > 1 ? "<i>" + retiradas.length + "</i>" : "") + "</button>";
     entregues.forEach((e) => { h += '<button type="button" class="dkBub ok" data-dk="ent" data-id="' + e.id + '">✓ ' + nome(e.cliente) + "</button>"; });
     prontos.forEach((p) => { h += '<button type="button" class="dkBub pr" data-dk="pro" data-id="' + p.id + '">🌸 ' + nome(p.cliente) + " pronto</button>"; });
     $("dockAvisos").innerHTML = h; $("dockAvisos").hidden = !h;
   }
   $("dockAvisos").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-dk]"); if (!b) return;
-    const d = state.dock || { entregues: [], prontos: [] };
+    const d = state.dock || { entregues: [], prontos: [], retiradas: [] };
+    if (b.dataset.dk === "ret") { avisarRetirada(d.retiradas || []); return; }
     if (b.dataset.dk === "rua") { setView("monitor"); state.mon.filtro = "transito"; if (state.mon.pedidos) desenharMonitor(); return; }
     if (b.dataset.dk === "prod") { setView("monitor"); state.mon.filtro = "producao"; if (state.mon.pedidos) desenharMonitor(); return; }
     if (b.dataset.dk === "ent") { const e = d.entregues.find((x) => String(x.id) === b.dataset.id); if (e) avisarEntregueCliente(e); return; }
