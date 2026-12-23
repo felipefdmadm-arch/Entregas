@@ -1157,7 +1157,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v66";
+    $("papel").textContent = "v67";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -2735,15 +2735,19 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
           // o endereço é gravado logo depois do pedido: espera um instante se ainda não chegou
           for (let i = 0; i < 6 && !e; i++) { const re = await db.from("entregas").select("*").eq("pedido_id", p.id).limit(1); e = re.data && re.data[0] || null; if (!e) await new Promise((ok) => setTimeout(ok, 350)); }
         }
+        const tSalvo = p.criado_em ? new Date(p.criado_em).getTime() : 0, tDet = Date.now();
         $("prStatus").textContent = "Imprimindo pedido #" + (p.numero || "") + " de " + p.cliente + "…";
         await imprimirHtml(cupomHtml(p, e));
-        imp.n++; $("prCont").textContent = "Impressos nesta tela: " + imp.n;
+        const tEnv = Date.now();
+        imp.n++;
+        const seg = (ms) => (ms / 1000).toFixed(1).replace(".", ",") + " s";
+        $("prCont").textContent = "Impressos nesta tela: " + imp.n + (tSalvo ? " · último: salvo → enviado à impressora em " + seg(tEnv - tSalvo) + " (sistema " + seg(tDet - tSalvo) + " + preparo " + seg(tEnv - tDet) + ")" : "");
       }
     } finally { imp.busy = false; if (imp.again) setTimeout(ciclImpressao, 100); }
   }
   function ligarImpressao() {
     imp.on = true; $("printMode").hidden = false;
-    ciclImpressao(); imp.timer = setInterval(ciclImpressao, 2000);
+    ciclImpressao(); imp.timer = setInterval(ciclImpressao, 1500);
     // aviso imediato do banco quando entra pedido novo (precisa do SQL do tempo real; sem ele vale a consulta a cada 2 s)
     try {
       if (db.channel && !imp.ch) {
