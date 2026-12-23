@@ -634,6 +634,14 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     .bblabels{color:#ecd3d6}.bblabels span.on{color:#fff}
     .bbtop .num{color:#6B0F1A}
     #bbBox .mhead h3{color:#fff}
+    .eq > span{color:#2B1A1D}
+    .eq.off > span{color:#6A5659}
+    .entrow span{color:#fff}
+    .rkhead h2{color:#fff}
+    #calcFrete{background:#fff;border:1px solid #E8D9D6;border-radius:16px;padding:14px 16px}
+    #calcFrete h3{color:#6B0F1A}
+    #calcFrete .pnote{color:#6A5659}
+    #calcFrete #cfRes{color:#2B1A1D}
     #lista > .pnote,#lista .time{color:#ecd3d6}
     #bbBox .pnote,#bbInfo{color:#ecd3d6}
     #novoPedido{background:linear-gradient(135deg,#F3D99B,#E3C27A);color:#3a1a05;border:0;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25)}
@@ -1124,7 +1132,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
-    $("papel").textContent = state.isOwner ? "Agenda de entregas · v62" : state.isBalcao ? "Tablet da loja · v62" : state.isProducao ? "Produção · v62" : "Entregador";
+    $("papel").textContent = state.isOwner ? "Agenda de entregas · v63" : state.isBalcao ? "Tablet da loja · v63" : state.isProducao ? "Produção · v63" : "Entregador";
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
     $("tabPedidos").hidden = !(state.isOwner || state.isBalcao);
