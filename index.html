@@ -1161,7 +1161,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v68";
+    $("papel").textContent = "v69";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -3214,6 +3214,10 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     state.catOk = true;
     const ORD = ["Buquês de rosas", "Buquês de rosas com flores do campo", "Rosa solitária", "Girassol", "Sophie", "Chocolates"];
     const pos = (c) => { const i = ORD.indexOf(c || ""); return i < 0 ? 99 : i; };
+    // "com flores do campo" é sempre uma categoria própria; e nome repetido na mesma categoria aparece uma vez só
+    const vistos = {};
+    r.data = (r.data || []).map((x) => (/flores do campo/i.test(x.nome || "") && /^Buqu/i.test(x.categoria || "")) ? Object.assign({}, x, { categoria: "Buquês de rosas com flores do campo" }) : x)
+      .filter((x) => { const k = normTxt(x.nome || "") + "|" + (x.categoria || ""); if (vistos[k]) return false; vistos[k] = 1; return true; });
     state.catalogo = (r.data || []).slice().sort((a, b) => (pos(a.categoria) - pos(b.categoria)) || String(a.categoria || "").localeCompare(String(b.categoria || ""), "pt-BR") || String(a.nome).localeCompare(String(b.nome), "pt-BR", { numeric: true }));
   }
   function inputsProduto() { return [$("p_prod")].concat([...document.querySelectorAll("#pProdExtra .prodin input")]); }
@@ -3329,7 +3333,7 @@ input.pv,input[type=text].pv{width:104px!important;flex:none;margin:0!important;
     const nome = $("pmNome").value.trim(), preco = lerFrete($("pmPreco").value), cat = $("pmCat").value.trim();
     if (!nome) { $("pmErr").textContent = "Digite o nome do produto."; $("pmErr").hidden = false; return; }
     if (!(preco >= 0)) { $("pmErr").textContent = "Preço inválido."; $("pmErr").hidden = false; return; }
-    const row = { nome, preco: preco || 0, categoria: cat || null, pede_cor: $("pmCor").checked };
+    const row = { nome, preco: preco || 0, categoria: (/flores do campo/i.test(nome) && /^Buqu/i.test(cat || "")) ? "Buquês de rosas com flores do campo" : (cat || null), pede_cor: $("pmCor").checked };
     const r = pmEdit ? await db.from("produtos").update(row).eq("id", pmEdit) : await db.from("produtos").insert(row);
     if (r.error) { $("pmErr").textContent = "Não consegui salvar. Confira se o SQL dos produtos foi rodado."; $("pmErr").hidden = false; return; }
     toast(pmEdit ? "Produto atualizado." : "Produto cadastrado.");
