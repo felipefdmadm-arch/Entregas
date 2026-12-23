@@ -1175,7 +1175,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v72";
+    $("papel").textContent = "v73";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -3445,7 +3445,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   let horasTok = 0;
   async function atualizarHoras() {
     const ed = state.pedEdit, iso = $("p_data").value, sel = $("p_horaSel");
-    if (!iso || (ed && ed.tipo !== "entrega")) return;
+    if (!iso || (ed && ed.tipo !== "entrega" && state.pedTipoNovo !== "entrega")) return;
     const tok = ++horasTok;
     sel.innerHTML = '<option value="">Carregando…</option>';
     const r = await db.from("entregas").select("horario,cidade,pedido_id").eq("data", iso);
@@ -3455,7 +3455,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     state.horasUso = {};
     const ops = [];
     SLOTS.forEach((h) => {
-      const atual = !!ed && ed.data === iso && String(ed.horario).slice(0, 5) === h;
+      const atual = !!ed && ed.tipo === "entrega" && ed.data === iso && String(ed.horario).slice(0, 5) === h;
       const aberto = slotAberto(iso, h), urg = urgentePossivel(iso, h);
       const uso = usado(rows.filter((x) => x.horario === h));
       state.horasUso[h] = uso;
@@ -3467,7 +3467,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       ops.push('<option value="' + h + '">' + t + "</option>");
     });
     sel.innerHTML = ops.length ? ops.join("") : '<option value="">Sem horários neste dia</option>';
-    if (ed && ed.data === iso) sel.value = String(ed.horario).slice(0, 5);
+    if (ed && ed.tipo === "entrega" && ed.data === iso) sel.value = String(ed.horario).slice(0, 5);
   }
   $("p_data").addEventListener("change", atualizarHoras);
 
@@ -3489,14 +3489,37 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     $("p_horaSel").hidden = t !== "entrega";
     $("p_hora").hidden = t !== "retirada";
     $("p_horaLbl").textContent = t === "entrega" ? "Horário da entrega" : "Horário da retirada";
-    $("pedSalvar").textContent = state.pedEdit ? "Salvar alterações" : (t === "entrega" ? "Continuar para o endereço" : t === "togo" ? "Salvar pedido to-go" : "Salvar pedido");
+    $("pedSalvar").textContent = state.pedEdit ? (t === "entrega" && t !== state.pedEdit.tipo ? "Continuar para o endereço" : "Salvar alterações") : (t === "entrega" ? "Continuar para o endereço" : t === "togo" ? "Salvar pedido to-go" : "Salvar pedido");
     if (t === "entrega" && !state.pedEdit) atualizarHoras();
   }
   $("pTipo").addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
-    if (!b || state.pedEdit) return;
+    if (!b) return;
+    if (state.pedEdit) {
+      if (!state.isOwner) return;
+      const t = b.dataset.t;
+      state.pedTipoNovo = t === state.pedEdit.tipo ? null : t;
+      ajustarTipo(t); ajustarValorTipo(t);
+      if (t === "entrega" && state.pedTipoNovo) atualizarHoras();
+      return;
+    }
     ajustarTipo(b.dataset.t);
   });
+  // ao sair de "entrega" o frete deixa de valer: tira do valor (e devolve se voltar para entrega)
+  async function ajustarValorTipo(t) {
+    const it = state.pedEdit; if (!it) return;
+    if (it.tipo === "entrega" && t !== "entrega") {
+      if (state.pedValorOrig != null) return;
+      state.pedValorOrig = $("p_valor").value;
+      const re = await db.from("entregas").select("frete").eq("pedido_id", it.id).limit(1);
+      const fr = Number(re.data && re.data[0] && re.data[0].frete) || 0;
+      if (fr > 0 && state.pedValorOrig != null) {
+        const v = Math.max(0, (lerFrete($("p_valor").value) || 0) - fr);
+        $("p_valor").value = v.toFixed(2).replace(".", ","); $("p_valor").dataset.auto = "0";
+        toast("Tirei o frete de " + brl(fr) + " do valor. Confira o total.");
+      }
+    } else if (state.pedValorOrig != null) { $("p_valor").value = state.pedValorOrig; state.pedValorOrig = null; }
+  }
 
   function fotoPrev() {
     const im = $("pFotoImg");
@@ -3516,7 +3539,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     state.pedEdit = item || null;
     state.pedFoto = null; $("pFotoIn").value = ""; fotoPrev();
     $("pedTitulo").textContent = item ? "Editar pedido" : "Novo pedido";
-    $("pTipo").style.display = item ? "none" : "";
+    state.pedTipoNovo = null; state.pedValorOrig = null;
+    $("pTipo").style.display = item && !state.isOwner ? "none" : "";
     const t = item ? item.tipo : "entrega";
     $("p_data").value = item ? item.data : state.date >= hojeISO() ? state.date : hojeISO();
     const h = item ? String(item.horario).slice(0, 5) : "";
@@ -3549,11 +3573,47 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   $("novoPedido").addEventListener("click", () => abrirPedido(null));
   $("pedCancelar").addEventListener("click", () => dlgPed.close());
 
+  const NOME_TIPO = { entrega: "Entrega", retirada: "Retirada", togo: "To-go" };
+  // Matriz: troca o tipo de um pedido já lançado (entrega, retirada ou to-go)
+  async function converterTipo(novo, dados, data, hora, falha) {
+    const it = state.pedEdit;
+    if (novo === "entrega") {
+      if (!data) return falha("Escolha a data.");
+      if (data < hojeISO()) return falha("Esta data já passou.");
+      if (data === hojeISO() && !slotAberto(data, hora) && !urgentePossivel(data, hora)) return falha("Este horário já passou.");
+      dlgPed.close();
+      state.date = data;
+      if (!state.isBalcao) setView("agenda");
+      await carregarDia();
+      dados.conv = it; dados.foto = null;
+      state.pedidoNovo = dados;
+      abrirForm(hora, null);
+      if (!dlg.open) state.pedidoNovo = null;
+      return;
+    }
+    let ent = null;
+    if (it.tipo === "entrega") {
+      const re = await db.from("entregas").select("*").eq("pedido_id", it.id).limit(1);
+      ent = re.data && re.data[0];
+      if (ent && (ent.saiu_em || ent.entregue)) return falha("Esta entrega já saiu da loja. Não dá para trocar o tipo agora.");
+    }
+    if (!confirm("Trocar o pedido de " + dados.cliente + " de " + NOME_TIPO[it.tipo] + " para " + NOME_TIPO[novo] + "?" + (ent ? " A entrega sai da agenda e a vaga é liberada." : ""))) return;
+    $("pedSalvar").disabled = true;
+    const campos = { tipo: novo, cliente: dados.cliente, telefone: dados.telefone, produto: dados.produto, descricao: dados.descricao, valor: dados.valor, forma_pgto: dados.forma, pago: dados.pago, data, horario: hora, ...extraEdit(it, dados.dest, dados.cartao, dados.cartaoMsg) };
+    if (dados.itens || it.itens) campos.itens = dados.itens;
+    if (novo === "togo") { campos.cartao = false; campos.cartao_msg = null; }
+    const r = await db.from("pedidos").update(campos).eq("id", it.id);
+    if (r.error) { $("pedSalvar").disabled = false; return falha("Não consegui trocar. Detalhe técnico: " + (r.error.message || r.error.code)); }
+    if (ent) { const rd = await db.from("entregas").delete().eq("pedido_id", it.id); if (rd.error) toast("Pedido trocado, mas a entrega continua na agenda. Remova-a pela Agenda."); }
+    $("pedSalvar").disabled = false;
+    dlgPed.close(); toast("Pedido agora é " + NOME_TIPO[novo] + ".");
+    carregarPedidos(); carregarDia(true); if (state.view === "monitor") carregarMonitor(true); atualizarDock().catch(() => {});
+  }
   $("formPed").addEventListener("submit", async (e) => {
     e.preventDefault();
     const err = $("pedErr");
     const falha = (m) => { err.textContent = m; err.hidden = false; };
-    const tipo = state.pedEdit ? state.pedEdit.tipo : pedTipo();
+    const tipo = state.pedEdit ? (state.pedTipoNovo || state.pedEdit.tipo) : pedTipo();
     const dados = {
       cliente: $("p_cliente").value.trim(),
       telefone: $("p_tel").value.trim(),
@@ -3570,10 +3630,11 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     let data = $("p_data").value;
     let hora = tipo === "entrega" ? $("p_horaSel").value : parseHora($("p_hora").value);
     if (tipo === "togo") {
-      if (state.pedEdit) { data = state.pedEdit.data; hora = String(state.pedEdit.horario).slice(0, 5); }
+      if (state.pedEdit && state.pedEdit.tipo === "togo") { data = state.pedEdit.data; hora = String(state.pedEdit.horario).slice(0, 5); }
       else { const n = new Date(); data = hojeISO(); hora = String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0"); }
     }
     if (tipo === "togo" && !state.pedEdit) { dados.telefone = ""; dados.cartao = false; dados.cartaoMsg = ""; }
+    if (tipo === "togo" && state.pedEdit && state.pedEdit.tipo !== "togo") { dados.cartao = false; dados.cartaoMsg = ""; }
     if (!dados.cliente || !dados.produto) return falha("Preencha cliente e produto.");
     const nd = digitos(dados.telefone).length;
     if (tipo === "togo" ? false : nd < 10) return falha("Informe o telefone do cliente com DDD.");
@@ -3583,6 +3644,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     if (Number.isNaN(dados.valor)) return falha("Valor inválido. Use só números, por exemplo 89,90.");
     if (!state.pedEdit) registrarProdutosNovos();
 
+    if (state.pedEdit && tipo !== state.pedEdit.tipo) return converterTipo(tipo, dados, data, hora, falha);
     if (state.pedEdit) {
       const it = state.pedEdit;
       const mudou = it.tipo === "entrega" && (data !== it.data || hora !== String(it.horario).slice(0, 5));
@@ -4448,7 +4510,9 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const edicao = !!state.editing;
     const ped = !edicao ? state.pedidoNovo : null;
     let pedId = null, numPed = null;
-    if (ped) {
+    const conv = ped && ped.conv ? ped.conv : null;
+    if (conv) { pedId = conv.id; numPed = conv.numero || null; }
+    else if (ped) {
       const rp = await db.from("pedidos").insert({
         tipo: "entrega", cliente, telefone, produto, descricao: ped.descricao, data: state.date, horario: state.slot,
         valor: Math.round((ped.valor + (frete > 0 ? frete : 0)) * 100) / 100, forma_pgto: ped.forma, pago: ped.pago,
@@ -4472,15 +4536,26 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         mesmo_itinerario: !$("flagWrap").hidden && $("f_flag").checked,
         data: state.date,
         horario: state.slot,
-        ...(pedId ? { pedido_id: pedId } : {})
+        ...(pedId ? { pedido_id: pedId } : {}),
+        ...(conv && conv.status === "pronto" ? { pedido_pronto: true } : {})
       }).select("id");
       if (!res.error && res.data && res.data[0]) idSalvo = res.data[0].id;
     }
     $("salvar").disabled = false;
 
     if (res.error) {
-      if (pedId) await db.from("pedidos").delete().eq("id", pedId);
+      if (pedId && !conv) await db.from("pedidos").delete().eq("id", pedId);
       return falha("Não consegui salvar. Confira a internet e tente de novo.");
+    }
+    if (conv) {
+      const campos2 = { tipo: "entrega", cliente, telefone, produto, descricao: ped.descricao, data: state.date, horario: state.slot,
+        valor: Math.round((ped.valor + (frete > 0 ? frete : 0)) * 100) / 100, forma_pgto: ped.forma, pago: ped.pago, ...extraEdit(conv, dest, cartao, ped.cartaoMsg) };
+      if (ped.itens || conv.itens) campos2.itens = ped.itens;
+      const up = await db.from("pedidos").update(campos2).eq("id", pedId);
+      if (up.error) {
+        if (idSalvo) await db.from("entregas").delete().eq("id", idSalvo);
+        return falha("Não consegui trocar para entrega. Detalhe técnico: " + (up.error.message || up.error.code));
+      }
     }
     if (edicao && state.editing.pedido_id) {
       const up = { cliente, telefone, produto };
@@ -4489,11 +4564,12 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       await db.from("pedidos").update(up).eq("id", state.editing.pedido_id);
     }
     dlg.close();
-    toast("Entrega salva." + (numPed ? " Pedido " + numPed + "." : "") + (state.novoProdMsg ? " Produto novo na lista: " + state.novoProdMsg + "." : "")); state.novoProdMsg = null;
+    toast((conv ? "Pedido agora é entrega." : "Entrega salva.") + (numPed ? " Pedido " + numPed + "." : "") + (state.novoProdMsg ? " Produto novo na lista: " + state.novoProdMsg + "." : "")); state.novoProdMsg = null;
     carregarDia();
     if (idSalvo && enderecoMudou) localizarEmSegundoPlano(idSalvo, { rua, numero, bairro, cidade }, edicao);
-    if (ped) carregarProdutos();
-    if (ped && pedId && state.isBalcao) telaEnviar(pedId);
+    if (ped && !conv) carregarProdutos();
+    if (ped && pedId && state.isBalcao && !conv) telaEnviar(pedId);
+    if (conv) atualizarDock().catch(() => {});
     if (state.view === "pedidos") carregarPedidos();
     if (state.view === "monitor") carregarMonitor(true);
   });
