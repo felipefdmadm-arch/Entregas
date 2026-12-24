@@ -1232,7 +1232,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v75";
+    $("papel").textContent = "v76";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -1472,7 +1472,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const { error } = await db.rpc("marcar_saida", { p_ids: ids, p_valor: valor });
     if (error) return toast(/pronto/i.test(error.message || "") ? "Pedido ainda não está pronto. Aguarde a produção." : "Não consegui registrar a saída. Tente de novo.");
     toast(valor ? "Saída registrada. Boa entrega!" : "Saída desfeita.");
-    carregarDia();
+    await carregarDia();
+    if (valor && state.date === hojeISO()) perguntarRota();
   }
 
   function linkMapa(it) {
@@ -1604,15 +1605,20 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   }, 7000);
 
   /* ---- Agenda: desenho ---- */
-  /* ---- Roteirizar: ordem de visita mais curta a partir da loja ---- */
+  /* ---- Roteirizar: só com o que está em rota (saiu da loja). Horário primeiro; adianta quem está no caminho ---- */
+  const RAIO_ADIANTA_KM = 1, ATRASO_MAX_MIN = 5, MIN_POR_PARADA = 5;
   const rotaMem = {}, rotaGeo = {};
-  const rotaChave = () => "fdmRota:" + state.date;
-  function rotaLer() { let a = null; try { a = JSON.parse(localStorage.getItem(rotaChave()) || "null"); } catch (e) { /* sem armazenamento */ } return a || rotaMem[rotaChave()] || []; }
-  function rotaGravar(ids) { rotaMem[rotaChave()] = ids; try { localStorage.setItem(rotaChave(), JSON.stringify(ids)); } catch (e) { /* ignora */ } }
+  const rotaChave = () => "fdmRota:" + state.date, prioChave = () => "fdmPrio:" + state.date;
+  const lerLS = (k, mem) => { let a = null; try { a = JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { /* sem armazenamento */ } return a || mem[k] || []; };
+  const gravarLS = (k, mem, v) => { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignora */ } };
+  const rotaLer = () => lerLS(rotaChave(), rotaMem), rotaGravar = (v) => gravarLS(rotaChave(), rotaMem, v);
+  const prioLer = () => lerLS(prioChave(), rotaMem), prioGravar = (v) => gravarLS(prioChave(), rotaMem, v);
   function rotaPos(id) { const a = rotaLer(); const i = a.indexOf(id); return i >= 0 ? i + 1 : 0; }
+  const emRota = () => state.items.filter((i) => i.saiu_em && !i.entregue);
   const kmTxt = (x) => x.toFixed(1).replace(".", ",") + " km";
   const endTxt = (it) => it.rua + ", " + it.numero + " - " + it.bairro + ", " + (it.cidade || CIDADE_BASE);
   const nomeRota = (it) => (it.destinatario ? "Para " : "") + (it.destinatario || it.cliente);
+  const horaDe = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 
   async function matrizDist(pts) {
     try {
@@ -1623,57 +1629,66 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     return { km, min: km.map((l) => l.map((v) => (v / 40) * 60)), estimada: true };
   }
   function custoRota(o, D) { let t = D[0][o[0]] || 0; for (let i = 1; i < o.length; i++) t += D[o[i - 1]][o[i]]; return t; }
-  function otimizarRota(D, n) {
-    const rest = []; for (let i = 1; i <= n; i++) rest.push(i);
-    let o = [], at = 0;
+  // menor caminho (vizinho mais próximo + 2-opt) para uma lista de paradas, partindo de "ini"
+  function melhorCaminho(D, ini, lista) {
+    const rest = lista.slice(); let o = [], at = ini;
     while (rest.length) { let b = 0; rest.forEach((p, k) => { if (D[at][p] < D[at][rest[b]]) b = k; }); at = rest.splice(b, 1)[0]; o.push(at); }
-    let melhorou = true, voltas = 0;
-    while (melhorou && voltas++ < 60) {
-      melhorou = false;
-      for (let i = 0; i < o.length - 1; i++) for (let j = i + 1; j < o.length; j++) {
-        const novo = o.slice(0, i).concat(o.slice(i, j + 1).reverse(), o.slice(j + 1));
-        if (custoRota(novo, D) < custoRota(o, D) - 0.01) { o = novo; melhorou = true; }
-      }
-    }
+    const custo = (x) => { let t = D[ini][x[0]] || 0; for (let i = 1; i < x.length; i++) t += D[x[i - 1]][x[i]]; return t; };
+    let m = true, v = 0;
+    while (m && v++ < 60) { m = false; for (let i = 0; i < o.length - 1; i++) for (let j = i + 1; j < o.length; j++) { const n = o.slice(0, i).concat(o.slice(i, j + 1).reverse(), o.slice(j + 1)); if (custo(n) < custo(o) - 0.01) { o = n; m = true; } } }
     return o;
   }
-  function rotaSelecao() {
-    const pend = state.items.filter((i) => !i.entregue).sort((a, b) => String(a.horario).localeCompare(String(b.horario)));
-    const sel = new Set(pend.filter((i) => i.saiu_em).map((i) => i.id));
-    const slots = [...new Set(pend.map((i) => String(i.horario).slice(0, 5)))];
-    for (const h of slots) { if (sel.size >= 2) break; pend.filter((i) => String(i.horario).slice(0, 5) === h).forEach((i) => sel.add(i.id)); }
-    return { pend, sel, slots };
+  function chegadas(o, M) { const a = {}; let t = 0, at = 0; o.forEach((p) => { t += M.min[at][p]; a[p] = t; t += MIN_POR_PARADA; at = p; }); return a; }
+  // horário manda; só adianta uma entrega de horário posterior se estiver perto (raio) e quase não atrasar quem foi ultrapassado
+  function ordenarRota(com, M, prio) {
+    const tier = (p) => { const it = com[p - 1].it; return prio.indexOf(it.id) >= 0 ? "" : String(it.horario).slice(0, 5); };
+    const tiers = [...new Set(com.map((_, i) => tier(i + 1)))].sort();
+    let base = [], at = 0;
+    tiers.forEach((t) => { const l = com.map((_, i) => i + 1).filter((p) => tier(p) === t); const o = melhorCaminho(M.km, at, l); base = base.concat(o); at = o[o.length - 1]; });
+    const arrBase = chegadas(base, M);
+    let ord = base.slice(), custo = custoRota(ord, M.km), mudou = true, voltas = 0;
+    while (mudou && voltas++ < 4) {
+      mudou = false;
+      for (const s of ord.slice()) {
+        const ts = tier(s); if (ts === "") continue;
+        const cur = ord.indexOf(s), sem = ord.filter((x) => x !== s);
+        let melhor = null;
+        for (let j = 0; j < cur; j++) {
+          const cand = sem.slice(0, j).concat([s], sem.slice(j));
+          const prev = j > 0 ? cand[j - 1] : 0, next = cand[j + 1];
+          if (!((prev && M.km[prev][s] <= RAIO_ADIANTA_KM) || (next && M.km[s][next] <= RAIO_ADIANTA_KM))) continue;
+          if (cand.slice(j + 1).some((e) => tier(e) === "")) continue;
+          const arr = chegadas(cand, M);
+          if (cand.slice(j + 1).some((e) => tier(e) < ts && arr[e] - arrBase[e] - MIN_POR_PARADA > ATRASO_MAX_MIN)) continue;
+          const c = custoRota(cand, M.km);
+          if (c < custo - 0.05 && (!melhor || c < melhor.c)) melhor = { cand, c };
+        }
+        if (melhor) { ord = melhor.cand; custo = melhor.c; mudou = true; }
+      }
+    }
+    return { ordem: ord, base };
   }
-  function abrirRota() {
-    const { pend, sel, slots } = rotaSelecao();
-    if (pend.length < 2) { toast("Precisa de pelo menos 2 entregas para roteirizar."); return; }
-    const marcadas = rotaLer();
-    const desenharSel = () => {
-      $("monDet").innerHTML = "<h2>🧭 Roteirizar</h2><p class=\"pnote\" style=\"margin:0 0 8px\">Marque as entregas desta saída. A rota começa na loja.</p>" +
-        '<div class="chips" style="margin:0 0 6px">' + slots.map((h) => '<button type="button" class="chip" data-h="' + h + '">' + h + " (" + pend.filter((i) => String(i.horario).slice(0, 5) === h).length + ")</button>").join("") + '<button type="button" class="chip" data-h="*">Todas</button></div>' +
-        pend.map((i) => '<label class="rtRow"><input type="checkbox" data-id="' + i.id + '"' + (sel.has(i.id) ? " checked" : "") + '><span><span class="w">' + esc(nomeRota(i)) + "</span><small>" + esc(String(i.horario).slice(0, 5) + " · " + i.bairro + (i.saiu_em ? " · em rota" : "")) + "</small></span></label>").join("") +
-        '<button class="btn" type="button" id="rtGo" style="width:100%;margin-top:10px">Montar rota (<span id="rtN">' + sel.size + "</span>)</button>" +
-        (marcadas.length ? '<button class="btn ghost" type="button" id="rtLimpa" style="width:100%;margin-top:8px">Limpar numeração das paradas</button>' : "") +
-        '<button class="btn ghost" type="button" id="monFechar" style="width:100%;margin-top:8px">Fechar</button>';
-      $("monFechar").onclick = () => $("dlgMon").close();
-      if ($("rtLimpa")) $("rtLimpa").onclick = () => { rotaGravar([]); desenhar(); $("dlgMon").close(); toast("Numeração removida."); };
-      const atual = () => { $("rtN").textContent = sel.size; $("rtGo").disabled = sel.size < 1; };
-      $("monDet").querySelectorAll("input[data-id]").forEach((c) => c.addEventListener("change", () => { const id = c.dataset.id; if (c.checked) sel.add(id); else sel.delete(id); atual(); }));
-      $("monDet").querySelectorAll("[data-h]").forEach((b) => b.addEventListener("click", () => {
-        const h = b.dataset.h, grupo = pend.filter((i) => h === "*" || String(i.horario).slice(0, 5) === h);
-        const todos = grupo.every((i) => sel.has(i.id));
-        grupo.forEach((i) => { if (todos) sel.delete(i.id); else sel.add(i.id); });
-        $("monDet").querySelectorAll("input[data-id]").forEach((c) => { c.checked = sel.has(c.dataset.id); }); atual();
-      }));
-      $("rtGo").onclick = () => montarRota(pend.filter((i) => sel.has(i.id)));
-    };
-    desenharSel();
+
+  function perguntarRota() {
+    const n = emRota().length;
+    if (n < 2) return;
+    $("monDet").innerHTML = "<h2>🧭 Você saiu com " + n + " entregas</h2><p class=\"pnote\" style=\"margin:0 0 10px\">Quer ver a melhor ordem para entregar?</p>" +
+      '<button class="btn" type="button" id="rtSim" style="width:100%">Ver melhor ordem</button>' +
+      '<button class="btn ghost" type="button" id="rtNao" style="width:100%;margin-top:8px">Agora não</button>';
+    $("rtSim").onclick = abrirRota; $("rtNao").onclick = () => $("dlgMon").close();
     if (!$("dlgMon").open) $("dlgMon").showModal();
   }
+  function abrirRota() {
+    const stops = emRota().sort((a, b) => String(a.horario).localeCompare(String(b.horario)));
+    if (stops.length < 2) { toast("A rota aparece quando houver 2 ou mais entregas em rota (depois de tocar em Saí da loja)."); return; }
+    if (!$("dlgMon").open) $("dlgMon").showModal();
+    montarRota(stops);
+  }
   async function montarRota(stops) {
-    $("monDet").innerHTML = '<h2>🧭 Roteirizar</h2><p class="loading" id="rtMsg">Localizando a loja…</p>';
+    const fechar = '<button class="btn ghost" type="button" id="monFechar" style="width:100%">Fechar</button>';
+    $("monDet").innerHTML = '<h2>🧭 Rota</h2><p class="loading" id="rtMsg">Localizando a loja…</p>';
     const origem = await origemLoja();
-    if (!origem) { $("monDet").innerHTML = '<h2>🧭 Roteirizar</h2><p>Não consegui localizar a loja agora. Confira a internet e tente de novo.</p><button class="btn ghost" type="button" id="monFechar" style="width:100%">Fechar</button>'; $("monFechar").onclick = () => $("dlgMon").close(); return; }
+    if (!origem) { $("monDet").innerHTML = "<h2>🧭 Rota</h2><p>Não consegui localizar a loja agora. Confira a internet e tente de novo.</p>" + fechar; $("monFechar").onclick = () => $("dlgMon").close(); return; }
     const com = [], sem = [];
     for (let k = 0; k < stops.length; k++) {
       const it = stops[k]; $("rtMsg").textContent = "Localizando endereços… " + (k + 1) + " de " + stops.length;
@@ -1681,34 +1696,50 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       if (!c) { try { c = await geocodificar(it); } catch (e) { c = null; } }
       if (c) { rotaGeo[it.id] = c; com.push({ it, c }); } else sem.push(it);
     }
-    if (!com.length) { $("monDet").innerHTML = '<h2>🧭 Roteirizar</h2><p>Não consegui localizar os endereços no mapa.</p><button class="btn ghost" type="button" id="monFechar" style="width:100%">Fechar</button>'; $("monFechar").onclick = () => $("dlgMon").close(); return; }
+    if (!com.length) { $("monDet").innerHTML = "<h2>🧭 Rota</h2><p>Não consegui localizar os endereços no mapa.</p>" + fechar; $("monFechar").onclick = () => $("dlgMon").close(); return; }
     $("rtMsg").textContent = "Calculando a melhor ordem…";
-    const pts = [origem].concat(com.map((x) => x.c));
-    const M = await matrizDist(pts);
-    const ordem = otimizarRota(M.km, com.length);
-    mostrarRota({ com, sem, M, ordem, ini: ordem.slice(), origem, antes: custoRota(com.map((_, i) => i + 1), M.km) });
+    const M = await matrizDist([origem].concat(com.map((x) => x.c)));
+    const R = { com, sem, M, inicio: Date.now() };
+    R.ordem = ordenarRota(com, M, prioLer().filter((id) => com.some((x) => x.it.id === id))).ordem;
+    R.base = ordenarRota(com, M, []).base;
+    mostrarRota(R);
   }
   function mostrarRota(R) {
-    const { com, sem, M, ordem } = R;
-    let at = 0, tk = 0, tm = 0;
-    const linhas = ordem.map((p, k) => { const km = M.km[at][p]; tk += km; tm += M.min[at][p] + 5; at = p; const it = com[p - 1].it;
-      return '<div class="rtStop"><div class="rtNum">' + (k + 1) + '</div><div class="t"><div class="w">' + esc(nomeRota(it)) + "</div><small>" + esc(it.rua + ", " + it.numero + " · " + it.bairro) + '</small><span class="km">+' + kmTxt(km) + " · Frete " + esc(brl(it.frete)) + '</span><div class="acts" style="margin-top:4px"><a class="pill" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(endTxt(it)) + '&travelmode=driving" target="_blank" rel="noopener" style="min-height:32px">Navegar</a></div></div>' +
-        '<div class="rtMv"><button type="button" data-u="' + k + '" aria-label="Subir">▲</button><button type="button" data-d="' + k + '" aria-label="Descer">▼</button></div></div>'; }).join("");
+    const { com, sem, M, ordem } = R, hoje = state.date === hojeISO(), prio = prioLer();
+    let at = 0, tk = 0, tm = 0, atras = 0;
+    const linhas = ordem.map((p, k) => {
+      const km = M.km[at][p]; tk += km; tm += M.min[at][p]; const chega = tm; tm += MIN_POR_PARADA; at = p;
+      const it = com[p - 1].it; let selo = "";
+      if (hoje) {
+        const prazo = (new Date(it.data + "T" + String(it.horario).slice(0, 5) + ":00").getTime() - R.inicio) / 60000, quando = horaDe(R.inicio + chega * 60000);
+        if (chega <= prazo) selo = '<span class="tag done">chega ~' + quando + " · no horário</span>";
+        else if (chega <= prazo + TOLERANCIA_MIN) selo = '<span class="tag warn">chega ~' + quando + " · dentro da tolerância</span>";
+        else { atras++; selo = '<span class="tag" style="background:#f6d6d6;color:#8a1c1c">chega ~' + quando + " · atrasa ~" + Math.round(chega - prazo) + " min</span>"; }
+      }
+      const ehPrio = prio.indexOf(it.id) >= 0;
+      return '<div class="rtStop"><div class="rtNum">' + (k + 1) + '</div><div class="t"><div class="w">' + (ehPrio ? "⭐ " : "") + esc(nomeRota(it)) + " · " + esc(String(it.horario).slice(0, 5)) + "</div><small>" + esc(it.rua + ", " + it.numero + " · " + it.bairro) + '</small><span class="km">+' + kmTxt(km) + " · Frete " + esc(brl(it.frete)) + "</span>" + (selo ? "<div>" + selo + "</div>" : "") +
+        '<div class="acts" style="margin-top:4px"><a class="pill" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(endTxt(it)) + '&travelmode=driving" target="_blank" rel="noopener" style="min-height:32px">Navegar</a>' +
+        '<button type="button" class="pill" data-p="' + it.id + '" style="min-height:32px">' + (ehPrio ? "⭐ Tirar prioridade" : "⭐ Prioridade") + "</button></div></div>" +
+        '<div class="rtMv"><button type="button" data-u="' + k + '" aria-label="Subir">▲</button><button type="button" data-d="' + k + '" aria-label="Descer">▼</button></div></div>';
+    }).join("");
     const horas = Math.floor(tm / 60), mins = Math.round(tm % 60);
-    const dests = ordem.map((p) => endTxt(com[p - 1].it));
-    const lim = dests.slice(0, 10), way = lim.slice(0, -1);
+    const dests = ordem.map((p) => endTxt(com[p - 1].it)), lim = dests.slice(0, 10), way = lim.slice(0, -1);
     const linkAll = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(lim[lim.length - 1]) + (way.length ? "&waypoints=" + encodeURIComponent(way.join("|")) : "") + "&travelmode=driving";
-    $("monDet").innerHTML = "<h2>🧭 Rota</h2>" +
-      '<p class="pnote" style="margin:0 0 6px"><b>' + kmTxt(tk) + "</b> no total · cerca de <b>" + (horas ? horas + " h " : "") + mins + " min</b> (com ~5 min por entrega)" + (R.antes - tk > 1 ? " · economiza " + kmTxt(R.antes - tk) + " em relação à ordem dos horários" : "") + "." + (M.estimada ? " Distâncias aproximadas (sem internet para o mapa)." : "") + " Não considera trânsito.</p>" +
+    const poup = R.base ? custoRota(R.base, M.km) - tk : 0;
+    $("monDet").innerHTML = "<h2>🧭 Rota · " + com.length + " entregas</h2>" +
+      '<p class="pnote" style="margin:0 0 6px"><b>' + kmTxt(tk) + "</b> no total · cerca de <b>" + (horas ? horas + " h " : "") + mins + " min</b> (com ~" + MIN_POR_PARADA + " min por entrega)." + (poup > 0.3 ? " Adiantei entregas que estão no caminho e economizei " + kmTxt(poup) + "." : "") + (M.estimada ? " Distâncias aproximadas (sem internet para o mapa)." : "") + " Os horários vêm primeiro. Não considera trânsito.</p>" +
+      (atras ? '<p class="pnote" style="color:#b3261e;margin:0 0 6px"><b>' + atras + " entrega(s) devem chegar atrasadas.</b> Se puder, avise o cliente ou use ⭐ Prioridade.</p>" : "") +
       (sem.length ? '<p class="pnote" style="color:#b3261e;margin:0 0 6px">Sem localização no mapa (ficam de fora): ' + esc(sem.map(nomeRota).join(", ")) + ".</p>" : "") +
       linhas +
       '<a class="btn" href="' + linkAll + '" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:10px;text-decoration:none">Abrir rota no Google Maps' + (dests.length > 10 ? " (as 10 primeiras)" : "") + "</a>" +
       '<button class="btn" type="button" id="rtUsa" style="width:100%;margin-top:8px">Usar esta ordem na agenda</button>' +
-      '<button class="btn ghost" type="button" id="rtVolta" style="width:100%;margin-top:8px">Voltar e escolher entregas</button>' +
       '<button class="btn ghost" type="button" id="monFechar" style="width:100%;margin-top:8px">Fechar</button>';
     $("monFechar").onclick = () => $("dlgMon").close();
-    $("rtVolta").onclick = abrirRota;
     $("rtUsa").onclick = () => { rotaGravar(ordem.map((p) => com[p - 1].it.id)); desenhar(); $("dlgMon").close(); toast("Ordem salva. As entregas mostram a parada de cada uma."); };
+    $("monDet").querySelectorAll("[data-p]").forEach((b) => b.addEventListener("click", () => {
+      const id = b.dataset.p, a = prioLer(), i = a.indexOf(id); if (i >= 0) a.splice(i, 1); else a.push(id); prioGravar(a);
+      R.ordem = ordenarRota(com, M, a.filter((x) => com.some((y) => y.it.id === x))).ordem; mostrarRota(R); desenhar();
+    }));
     $("monDet").querySelectorAll("[data-u],[data-d]").forEach((b) => b.addEventListener("click", () => {
       const k = Number(b.dataset.u != null ? b.dataset.u : b.dataset.d), j = b.dataset.u != null ? k - 1 : k + 1;
       if (j < 0 || j >= ordem.length) return;
@@ -1779,6 +1810,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         const tempo = tempoEntrega(it);
         const tags =
           (!it.entregue && rotaPos(it.id) ? '<span class="tag go">🧭 Parada ' + rotaPos(it.id) + "</span>" : "") +
+          (!it.entregue && prioLer().indexOf(it.id) >= 0 ? '<span class="tag warn">⭐ Prioridade</span>' : "") +
           (!it.entregue && it.pedido_pronto ? '<span class="tag prontoret">✓ Pedido pronto para retirada na loja</span>' : "") +
           (it.entregue ? '<span class="tag done">Entregue às ' + horaLocal(it.entregue_em) + esc(quemTxt(it)) + "</span>" : "") +
           (!it.entregue && it.saiu_em ? '<span class="tag go">Em rota desde ' + horaLocal(it.saiu_em) + "</span>" : "") +
@@ -1847,7 +1879,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         "<div><b>" + (total - feitas) + "</b><span>Faltam</span></div>";
 
     $("btnLembretes").hidden = total - feitas === 0;
-    $("btnRota").hidden = total - feitas < 2;
+    { const nr = state.items.filter((i) => i.saiu_em && !i.entregue).length; $("btnRota").hidden = nr < 2; $("btnRota").textContent = "🧭 Roteirizar (" + nr + " em rota)"; }
     const tc = dono ? textoCorte() : "";
     $("corte").innerHTML = tc ? '<div class="corte">' + esc(tc) + "</div>" : "";
     state.corteKey = chaveCorte();
