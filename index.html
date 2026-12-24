@@ -105,6 +105,19 @@
   .strip b{display:block;font-size:26px;line-height:1.1;font-weight:700;color:var(--brand)}
   .strip span{font-size:13px;color:var(--ink-2)}
   #btnLembretes{margin:0 0 16px}
+  #btnRota{width:100%;border:0;border-radius:12px;padding:11px;font:inherit;font-size:16px;font-weight:700;background:linear-gradient(135deg,#f3d99b,#e3c27a);color:#4A0A12;margin:0 0 8px;box-shadow:0 4px 12px rgba(0,0,0,.25);cursor:pointer}
+  #btnRota[hidden]{display:none}
+  body.entregador #btnRota{padding:8px;font-size:14px;margin:0 0 6px;border-radius:10px}
+  #monDet .chips .chip[data-h]{border:1px solid #c9b3b0;background:#fff;color:#6B0F1A;border-radius:999px;padding:6px 12px;margin:0 6px 6px 0;font:inherit;font-size:13px}
+  .rtRow{display:flex;gap:8px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid rgba(128,128,128,.25)}
+  .rtRow input{width:22px;height:22px;flex:none;margin-top:2px}
+  .rtRow .w{font-weight:700}.rtRow small{display:block;opacity:.75;font-size:12.5px}
+  .rtStop{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid rgba(128,128,128,.25)}
+  .rtNum{flex:none;width:28px;height:28px;border-radius:50%;background:#6B0F1A;color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+  .rtStop .t{flex:1;min-width:0}.rtStop .w{font-weight:700;line-height:1.2}.rtStop small{display:block;opacity:.75;font-size:12.5px;line-height:1.3}
+  .rtStop .km{font-size:12px;color:#2f7d5b;font-weight:600}
+  .rtMv{display:flex;flex-direction:column;gap:3px}.rtMv button{width:32px;min-height:26px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;border-radius:6px;padding:0}
+
 
   /* Blocos de horário */
   .slot{display:grid;grid-template-columns:56px 1fr;gap:10px;margin:0 0 10px}
@@ -799,6 +812,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       <div id="prox"></div>
       <div id="corte"></div>
       <div class="strip" id="strip"></div>
+      <button id="btnRota" type="button" hidden>🧭 Roteirizar entregas</button>
       <button class="btn ghost full" id="btnLembretes" type="button" hidden>Adicionar lembretes do dia ao calendário</button>
       <div id="lista"><p class="loading">Carregando…</p></div>
     </section>
@@ -1218,7 +1232,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v74";
+    $("papel").textContent = "v75";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -1590,6 +1604,119 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   }, 7000);
 
   /* ---- Agenda: desenho ---- */
+  /* ---- Roteirizar: ordem de visita mais curta a partir da loja ---- */
+  const rotaMem = {}, rotaGeo = {};
+  const rotaChave = () => "fdmRota:" + state.date;
+  function rotaLer() { let a = null; try { a = JSON.parse(localStorage.getItem(rotaChave()) || "null"); } catch (e) { /* sem armazenamento */ } return a || rotaMem[rotaChave()] || []; }
+  function rotaGravar(ids) { rotaMem[rotaChave()] = ids; try { localStorage.setItem(rotaChave(), JSON.stringify(ids)); } catch (e) { /* ignora */ } }
+  function rotaPos(id) { const a = rotaLer(); const i = a.indexOf(id); return i >= 0 ? i + 1 : 0; }
+  const kmTxt = (x) => x.toFixed(1).replace(".", ",") + " km";
+  const endTxt = (it) => it.rua + ", " + it.numero + " - " + it.bairro + ", " + (it.cidade || CIDADE_BASE);
+  const nomeRota = (it) => (it.destinatario ? "Para " : "") + (it.destinatario || it.cliente);
+
+  async function matrizDist(pts) {
+    try {
+      const r = await fetch("https://router.project-osrm.org/table/v1/driving/" + pts.map((p) => p.lng + "," + p.lat).join(";") + "?annotations=distance,duration");
+      if (r.ok) { const j = await r.json(); if (j.distances && j.durations) return { km: j.distances.map((l) => l.map((v) => (v == null ? 1e6 : v / 1000))), min: j.durations.map((l) => l.map((v) => (v == null ? 1e6 : v / 60))), estimada: false }; }
+    } catch (e) { /* usa o cálculo simples */ }
+    const km = pts.map((a) => pts.map((b) => haversineKm(a, b) * 1.3));
+    return { km, min: km.map((l) => l.map((v) => (v / 40) * 60)), estimada: true };
+  }
+  function custoRota(o, D) { let t = D[0][o[0]] || 0; for (let i = 1; i < o.length; i++) t += D[o[i - 1]][o[i]]; return t; }
+  function otimizarRota(D, n) {
+    const rest = []; for (let i = 1; i <= n; i++) rest.push(i);
+    let o = [], at = 0;
+    while (rest.length) { let b = 0; rest.forEach((p, k) => { if (D[at][p] < D[at][rest[b]]) b = k; }); at = rest.splice(b, 1)[0]; o.push(at); }
+    let melhorou = true, voltas = 0;
+    while (melhorou && voltas++ < 60) {
+      melhorou = false;
+      for (let i = 0; i < o.length - 1; i++) for (let j = i + 1; j < o.length; j++) {
+        const novo = o.slice(0, i).concat(o.slice(i, j + 1).reverse(), o.slice(j + 1));
+        if (custoRota(novo, D) < custoRota(o, D) - 0.01) { o = novo; melhorou = true; }
+      }
+    }
+    return o;
+  }
+  function rotaSelecao() {
+    const pend = state.items.filter((i) => !i.entregue).sort((a, b) => String(a.horario).localeCompare(String(b.horario)));
+    const sel = new Set(pend.filter((i) => i.saiu_em).map((i) => i.id));
+    const slots = [...new Set(pend.map((i) => String(i.horario).slice(0, 5)))];
+    for (const h of slots) { if (sel.size >= 2) break; pend.filter((i) => String(i.horario).slice(0, 5) === h).forEach((i) => sel.add(i.id)); }
+    return { pend, sel, slots };
+  }
+  function abrirRota() {
+    const { pend, sel, slots } = rotaSelecao();
+    if (pend.length < 2) { toast("Precisa de pelo menos 2 entregas para roteirizar."); return; }
+    const marcadas = rotaLer();
+    const desenharSel = () => {
+      $("monDet").innerHTML = "<h2>🧭 Roteirizar</h2><p class=\"pnote\" style=\"margin:0 0 8px\">Marque as entregas desta saída. A rota começa na loja.</p>" +
+        '<div class="chips" style="margin:0 0 6px">' + slots.map((h) => '<button type="button" class="chip" data-h="' + h + '">' + h + " (" + pend.filter((i) => String(i.horario).slice(0, 5) === h).length + ")</button>").join("") + '<button type="button" class="chip" data-h="*">Todas</button></div>' +
+        pend.map((i) => '<label class="rtRow"><input type="checkbox" data-id="' + i.id + '"' + (sel.has(i.id) ? " checked" : "") + '><span><span class="w">' + esc(nomeRota(i)) + "</span><small>" + esc(String(i.horario).slice(0, 5) + " · " + i.bairro + (i.saiu_em ? " · em rota" : "")) + "</small></span></label>").join("") +
+        '<button class="btn" type="button" id="rtGo" style="width:100%;margin-top:10px">Montar rota (<span id="rtN">' + sel.size + "</span>)</button>" +
+        (marcadas.length ? '<button class="btn ghost" type="button" id="rtLimpa" style="width:100%;margin-top:8px">Limpar numeração das paradas</button>' : "") +
+        '<button class="btn ghost" type="button" id="monFechar" style="width:100%;margin-top:8px">Fechar</button>';
+      $("monFechar").onclick = () => $("dlgMon").close();
+      if ($("rtLimpa")) $("rtLimpa").onclick = () => { rotaGravar([]); desenhar(); $("dlgMon").close(); toast("Numeração removida."); };
+      const atual = () => { $("rtN").textContent = sel.size; $("rtGo").disabled = sel.size < 1; };
+      $("monDet").querySelectorAll("input[data-id]").forEach((c) => c.addEventListener("change", () => { const id = c.dataset.id; if (c.checked) sel.add(id); else sel.delete(id); atual(); }));
+      $("monDet").querySelectorAll("[data-h]").forEach((b) => b.addEventListener("click", () => {
+        const h = b.dataset.h, grupo = pend.filter((i) => h === "*" || String(i.horario).slice(0, 5) === h);
+        const todos = grupo.every((i) => sel.has(i.id));
+        grupo.forEach((i) => { if (todos) sel.delete(i.id); else sel.add(i.id); });
+        $("monDet").querySelectorAll("input[data-id]").forEach((c) => { c.checked = sel.has(c.dataset.id); }); atual();
+      }));
+      $("rtGo").onclick = () => montarRota(pend.filter((i) => sel.has(i.id)));
+    };
+    desenharSel();
+    if (!$("dlgMon").open) $("dlgMon").showModal();
+  }
+  async function montarRota(stops) {
+    $("monDet").innerHTML = '<h2>🧭 Roteirizar</h2><p class="loading" id="rtMsg">Localizando a loja…</p>';
+    const origem = await origemLoja();
+    if (!origem) { $("monDet").innerHTML = '<h2>🧭 Roteirizar</h2><p>Não consegui localizar a loja agora. Confira a internet e tente de novo.</p><button class="btn ghost" type="button" id="monFechar" style="width:100%">Fechar</button>'; $("monFechar").onclick = () => $("dlgMon").close(); return; }
+    const com = [], sem = [];
+    for (let k = 0; k < stops.length; k++) {
+      const it = stops[k]; $("rtMsg").textContent = "Localizando endereços… " + (k + 1) + " de " + stops.length;
+      let c = rotaGeo[it.id] || coordDe(it);
+      if (!c) { try { c = await geocodificar(it); } catch (e) { c = null; } }
+      if (c) { rotaGeo[it.id] = c; com.push({ it, c }); } else sem.push(it);
+    }
+    if (!com.length) { $("monDet").innerHTML = '<h2>🧭 Roteirizar</h2><p>Não consegui localizar os endereços no mapa.</p><button class="btn ghost" type="button" id="monFechar" style="width:100%">Fechar</button>'; $("monFechar").onclick = () => $("dlgMon").close(); return; }
+    $("rtMsg").textContent = "Calculando a melhor ordem…";
+    const pts = [origem].concat(com.map((x) => x.c));
+    const M = await matrizDist(pts);
+    const ordem = otimizarRota(M.km, com.length);
+    mostrarRota({ com, sem, M, ordem, ini: ordem.slice(), origem, antes: custoRota(com.map((_, i) => i + 1), M.km) });
+  }
+  function mostrarRota(R) {
+    const { com, sem, M, ordem } = R;
+    let at = 0, tk = 0, tm = 0;
+    const linhas = ordem.map((p, k) => { const km = M.km[at][p]; tk += km; tm += M.min[at][p] + 5; at = p; const it = com[p - 1].it;
+      return '<div class="rtStop"><div class="rtNum">' + (k + 1) + '</div><div class="t"><div class="w">' + esc(nomeRota(it)) + "</div><small>" + esc(it.rua + ", " + it.numero + " · " + it.bairro) + '</small><span class="km">+' + kmTxt(km) + " · Frete " + esc(brl(it.frete)) + '</span><div class="acts" style="margin-top:4px"><a class="pill" href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(endTxt(it)) + '&travelmode=driving" target="_blank" rel="noopener" style="min-height:32px">Navegar</a></div></div>' +
+        '<div class="rtMv"><button type="button" data-u="' + k + '" aria-label="Subir">▲</button><button type="button" data-d="' + k + '" aria-label="Descer">▼</button></div></div>'; }).join("");
+    const horas = Math.floor(tm / 60), mins = Math.round(tm % 60);
+    const dests = ordem.map((p) => endTxt(com[p - 1].it));
+    const lim = dests.slice(0, 10), way = lim.slice(0, -1);
+    const linkAll = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(lim[lim.length - 1]) + (way.length ? "&waypoints=" + encodeURIComponent(way.join("|")) : "") + "&travelmode=driving";
+    $("monDet").innerHTML = "<h2>🧭 Rota</h2>" +
+      '<p class="pnote" style="margin:0 0 6px"><b>' + kmTxt(tk) + "</b> no total · cerca de <b>" + (horas ? horas + " h " : "") + mins + " min</b> (com ~5 min por entrega)" + (R.antes - tk > 1 ? " · economiza " + kmTxt(R.antes - tk) + " em relação à ordem dos horários" : "") + "." + (M.estimada ? " Distâncias aproximadas (sem internet para o mapa)." : "") + " Não considera trânsito.</p>" +
+      (sem.length ? '<p class="pnote" style="color:#b3261e;margin:0 0 6px">Sem localização no mapa (ficam de fora): ' + esc(sem.map(nomeRota).join(", ")) + ".</p>" : "") +
+      linhas +
+      '<a class="btn" href="' + linkAll + '" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:10px;text-decoration:none">Abrir rota no Google Maps' + (dests.length > 10 ? " (as 10 primeiras)" : "") + "</a>" +
+      '<button class="btn" type="button" id="rtUsa" style="width:100%;margin-top:8px">Usar esta ordem na agenda</button>' +
+      '<button class="btn ghost" type="button" id="rtVolta" style="width:100%;margin-top:8px">Voltar e escolher entregas</button>' +
+      '<button class="btn ghost" type="button" id="monFechar" style="width:100%;margin-top:8px">Fechar</button>';
+    $("monFechar").onclick = () => $("dlgMon").close();
+    $("rtVolta").onclick = abrirRota;
+    $("rtUsa").onclick = () => { rotaGravar(ordem.map((p) => com[p - 1].it.id)); desenhar(); $("dlgMon").close(); toast("Ordem salva. As entregas mostram a parada de cada uma."); };
+    $("monDet").querySelectorAll("[data-u],[data-d]").forEach((b) => b.addEventListener("click", () => {
+      const k = Number(b.dataset.u != null ? b.dataset.u : b.dataset.d), j = b.dataset.u != null ? k - 1 : k + 1;
+      if (j < 0 || j >= ordem.length) return;
+      [ordem[k], ordem[j]] = [ordem[j], ordem[k]]; mostrarRota(R);
+    }));
+  }
+  $("btnRota").addEventListener("click", abrirRota);
+
   function desenhar() {
     const d = new Date(state.date + "T12:00:00");
     $("wd").textContent = d.toLocaleDateString("pt-BR", { weekday: "long" });
@@ -1651,6 +1778,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         const zap = linkZap(it);
         const tempo = tempoEntrega(it);
         const tags =
+          (!it.entregue && rotaPos(it.id) ? '<span class="tag go">🧭 Parada ' + rotaPos(it.id) + "</span>" : "") +
           (!it.entregue && it.pedido_pronto ? '<span class="tag prontoret">✓ Pedido pronto para retirada na loja</span>' : "") +
           (it.entregue ? '<span class="tag done">Entregue às ' + horaLocal(it.entregue_em) + esc(quemTxt(it)) + "</span>" : "") +
           (!it.entregue && it.saiu_em ? '<span class="tag go">Em rota desde ' + horaLocal(it.saiu_em) + "</span>" : "") +
@@ -1719,6 +1847,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         "<div><b>" + (total - feitas) + "</b><span>Faltam</span></div>";
 
     $("btnLembretes").hidden = total - feitas === 0;
+    $("btnRota").hidden = total - feitas < 2;
     const tc = dono ? textoCorte() : "";
     $("corte").innerHTML = tc ? '<div class="corte">' + esc(tc) + "</div>" : "";
     state.corteKey = chaveCorte();
