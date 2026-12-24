@@ -671,6 +671,48 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   @keyframes spLn{to{width:min(60vw,320px)}}
   @keyframes spPulse{to{box-shadow:0 0 0 38px rgba(227,194,122,0),0 18px 50px rgba(0,0,0,.5)}}
   @keyframes spOut{to{opacity:0;visibility:hidden}}
+  /* entregador: tela enxuta, o pedido em primeiro lugar */
+  body.entregador .datebar{margin:0 0 6px;gap:6px}
+  body.entregador .datebar .nav{width:36px;height:36px;border-radius:10px}
+  body.entregador .datebar .nav svg{width:16px;height:16px}
+  body.entregador .datebar .wd{font-size:11px;line-height:1.1}
+  body.entregador .datebar .dm{font-size:16px;line-height:1.2}
+  body.entregador .datetools{display:flex;gap:6px;margin:0 0 6px}
+  body.entregador .datetools input{min-height:34px!important;height:34px;font-size:14px;padding:0 10px;flex:1}
+  body.entregador .datetools .btn{min-height:34px!important;height:34px;padding:0 14px;font-size:14px;flex:none;width:auto}
+  body.entregador .strip{margin:0 0 6px;border-radius:10px}
+  body.entregador .strip div{padding:5px 10px;display:flex;align-items:baseline;gap:6px}
+  body.entregador .strip b{display:inline;font-size:17px}
+  body.entregador .strip span{font-size:12px}
+  body.entregador #btnLembretes{width:auto;min-height:30px;padding:4px 12px;font-size:12px;margin:0 0 8px}
+  body.entregador .slot{grid-template-columns:42px 1fr;gap:6px;margin:0 0 6px}
+  body.entregador .time{font-size:14px;padding-top:7px}
+  body.entregador .card{padding:6px 8px;border-left-width:5px}
+  body.entregador .head{gap:6px}
+  body.entregador .status{font-size:12.5px}
+  body.entregador .dot{width:9px;height:9px;border-width:1.5px}
+  body.entregador .dots{gap:3px}
+  body.entregador .add{padding:4px 9px;font-size:12.5px}
+  body.entregador .items{margin:5px 0 0;gap:6px}
+  body.entregador .item{padding:7px 8px}
+  body.entregador .item .who{font-size:15px;line-height:1.25}
+  body.entregador .item .prod{font-size:14px;line-height:1.3}
+  body.entregador .item .where{font-size:13px;line-height:1.3}
+  body.entregador .item .frete{font-size:13px;margin-top:1px}
+  body.entregador .tag{font-size:11px;padding:1px 6px;margin:4px 4px 0 0}
+  body.entregador .acts{margin-top:6px;gap:6px}
+  body.entregador .pill{min-height:34px;font-size:13px;padding:0 9px;border-radius:8px}
+  body.entregador .icon{width:34px;height:34px}
+  body.entregador .btn.saida{min-height:36px;font-size:14px;padding:0 10px;margin:0}
+  body.entregador .prox{padding:6px 10px;margin:0 0 6px;border-radius:10px}
+  body.entregador .prox small{font-size:11px}
+  body.entregador .prox b{font-size:16px;margin:0}
+  body.entregador .prox span{font-size:12.5px}
+  body.entregador details.item summary{padding:6px 8px;min-height:34px;gap:6px}
+  body.entregador details.item summary .fin{font-size:12.5px}
+  body.entregador details.item summary .who{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  body.entregador #corte{margin:0}
+  body.entregador details.item{padding:0}
   #envTela{position:fixed;inset:0;z-index:290;display:flex;align-items:center;justify-content:center;background:radial-gradient(700px 480px at 50% 42%,#8a1626 0,#5a0d17 45%,#2a050a 100%);animation:envIn .35s ease-out both}
   #envTela[hidden]{display:none}
   #envTela .spInner{max-width:560px}
@@ -1171,11 +1213,12 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     }
     document.body.classList.toggle("balcao", state.isBalcao);
     document.body.classList.toggle("producao", state.isProducao);
+    document.body.classList.toggle("entregador", !state.isOwner && !state.isBalcao && !state.isProducao);
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v73";
+    $("papel").textContent = "v74";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
