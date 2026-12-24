@@ -1232,7 +1232,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v76";
+    $("papel").textContent = "v77";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -1472,8 +1472,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const { error } = await db.rpc("marcar_saida", { p_ids: ids, p_valor: valor });
     if (error) return toast(/pronto/i.test(error.message || "") ? "Pedido ainda não está pronto. Aguarde a produção." : "Não consegui registrar a saída. Tente de novo.");
     toast(valor ? "Saída registrada. Boa entrega!" : "Saída desfeita.");
-    await carregarDia();
-    if (valor && state.date === hojeISO()) perguntarRota();
+    carregarDia();
   }
 
   function linkMapa(it) {
