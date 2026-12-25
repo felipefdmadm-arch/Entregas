@@ -4047,6 +4047,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   function casaBusca(p, q, qd) {
     const campos = normTxt([p.numero, p.cliente, p.destinatario, p.produto].join(" | "));
     if (q && campos.includes(q)) return true;
+    // número do pedido sem o tracinho: "0032" acha "003-2…"
+    if (/^[0-9 -]+$/.test(q) && qd.length >= 1 && String(p.numero || "").replace(/\D/g, "").startsWith(qd)) return true;
     return qd.length >= 4 && String(p.telefone || "").replace(/\D/g, "").includes(qd);
   }
   function listaPedidosTela() {
@@ -4101,7 +4103,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     if (!filtrando || lista.length || q.length < 3) { if (filtrando && !lista.length) $("pedBuscaInfo").textContent = "Nenhum pedido encontrado. Digite pelo menos 3 caracteres para buscar nos antigos."; return; }
     const seq = ++buscaSeq;
     buscaTimer = setTimeout(async () => {
-      const t = q.replace(/[^a-z0-9\- ]/g, "").trim();
+      let t = q.replace(/[^a-z0-9\- ]/g, "").trim();
+      if (/^\d{4,}$/.test(t)) t = t.slice(0, 3) + "-" + t.slice(3); // 0032 -> 003-2
       if (!t) return;
       let r;
       try { r = await db.from("pedidos").select("*").or("numero.ilike.%" + t + "%,cliente.ilike.%" + t + "%").order("data", { ascending: false }).limit(10); } catch (e) { if (seq === buscaSeq) $("pedBuscaInfo").textContent = "Nenhum pedido encontrado."; return; }
