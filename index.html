@@ -736,6 +736,34 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   .envNao{margin-top:34px;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:12px 26px;font:inherit;font-size:15px;cursor:pointer}
   @keyframes envIn{from{opacity:0}to{opacity:1}}
   @keyframes envPulse{0%{box-shadow:0 0 0 0 rgba(227,194,122,.6),0 18px 50px rgba(0,0,0,.5)}100%{box-shadow:0 0 0 42px rgba(227,194,122,0),0 18px 50px rgba(0,0,0,.5)}}
+
+  /* ===== v78 polimento ===== */
+  .antigos{color:#fff;background:rgba(224,160,40,.16);border:1px solid rgba(224,160,40,.45);border-radius:14px;padding:10px 12px;margin:0 0 14px}
+  .antigos.plain{background:none;border:0;padding:0;margin:8px 0;color:var(--ink)}
+  .antH{font-weight:700;margin-bottom:6px}.antH small{display:block;font-weight:400;opacity:.75;margin-top:2px}
+  .antRow{display:flex;align-items:center;gap:10px;padding:9px 4px;border-top:1px solid var(--line);cursor:pointer;transition:background .15s}
+  .antRow:first-of-type{border-top:0}.antRow:hover{background:rgba(255,255,255,.06)}
+  .antT{flex:1;min-width:0}.antT small{display:block;opacity:.75;font-size:.82em;margin-top:2px}
+  .antRow .pill{flex:none;border:1px solid #e27a73;color:#ff9b94;background:transparent;border-radius:999px;padding:6px 12px;font-size:.85em}
+  html{-webkit-tap-highlight-color:transparent}
+  body{font-variant-numeric:tabular-nums}
+  .btn{transition:transform .12s ease,box-shadow .18s ease,filter .18s ease;box-shadow:0 2px 6px rgba(60,10,16,.22)}
+  .btn:hover{filter:brightness(1.08);box-shadow:0 4px 12px rgba(60,10,16,.3)}
+  .btn:active{transform:scale(.97);box-shadow:0 1px 3px rgba(60,10,16,.3)}
+  .btn.ghost{box-shadow:none}
+  .ped{transition:transform .15s ease,box-shadow .2s ease,border-color .2s}
+  @media (hover:hover){.ped:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.18)}}
+  input:focus,select:focus,textarea:focus{outline:0;border-color:#E3C27A!important;box-shadow:0 0 0 3px rgba(227,194,122,.28)}
+  section[id^="view"]:not([hidden]){animation:fdmUp .28s ease-out}
+  @keyframes fdmUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  dialog{border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  dialog::backdrop{backdrop-filter:blur(4px)}
+  .toast{border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.35);border:1px solid rgba(227,194,122,.35);animation:fdmUp .22s ease-out}
+  .loading{position:relative}.loading::before{content:"";display:block;width:22px;height:22px;margin:0 auto 8px;border:3px solid rgba(227,194,122,.3);border-top-color:#E3C27A;border-radius:50%;animation:fdmSpin .8s linear infinite}
+  @keyframes fdmSpin{to{transform:rotate(360deg)}}
+  header,.topbar{box-shadow:0 1px 0 rgba(227,194,122,.35)}
+  @media (hover:hover) and (min-width:900px){*{scrollbar-width:thin;scrollbar-color:#5a2a2e transparent}}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -820,6 +848,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     <section id="viewMonitor" hidden>
       <div class="mhead"><h3 id="monTitulo">Pedidos de hoje</h3><span id="monResumo"></span><button type="button" class="chip" id="btn48" hidden>Próximas 48h</button><button type="button" class="chip" id="btnSom" hidden>🔔 Som</button></div>
       <div class="chips mchips" id="monChips"></div>
+      <div id="monAntigos"></div>
       <div class="mgrid" id="monGrid"></div>
       <p class="pnote" style="margin:10px 0 16px">Atualiza sozinho a cada 30 segundos. Toque em um pedido para ver os detalhes e mudar o status.</p>
       <div class="bolsa" id="bolsa"></div>
@@ -881,6 +910,11 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         <button class="btn full" type="button" id="btnProdutos">Abrir produtos cadastrados</button></div>
       <div class="ped"><div class="cli">Modo impressão</div><p class="sub2">Use só no computador da loja, ligado à impressora. Os pedidos novos saem impressos sozinhos.</p>
         <button class="btn full" type="button" id="btnImp">🖨 Ligar modo impressão</button></div>
+      <div class="ped"><div class="cli">Roteirização</div><p class="sub2">Regras da rota dos entregadores. Valem para todos os aparelhos.</p>
+        <label for="cfgRaio">Adiantar entrega que esteja a até (km)</label><input id="cfgRaio" type="text" inputmode="decimal" autocomplete="off">
+        <label for="cfgAtraso">Atraso aceitável para quem for ultrapassado (min)</label><input id="cfgAtraso" type="text" inputmode="numeric" autocomplete="off">
+        <label for="cfgParada">Tempo médio por entrega (min)</label><input id="cfgParada" type="text" inputmode="numeric" autocomplete="off">
+        <button class="btn full" type="button" id="cfgSalvar" style="margin-top:10px">Salvar regras</button></div>
       <div class="ped"><div class="cli">Conferir sistema</div><p class="sub2">Testa se está tudo certo: internet, banco de dados, impressão, avisos e o que falta configurar.</p>
         <button class="btn full" type="button" id="btnConf">Conferir agora</button></div>
       <div class="ped"><div class="cli">Backup e Excel</div><p class="sub2">Baixa uma planilha do Excel com pedidos, entregas, produtos e equipe, e uma cópia completa de segurança.</p>
@@ -1231,8 +1265,9 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const ses = await db.auth.getSession();
     state.userId = ses.data.session ? ses.data.session.user.id : null;
     await carregarPerfis();
+    carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v77";
+    $("papel").textContent = "v78";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -1285,6 +1320,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
 
   /* ---- Abas ---- */
   function setView(v) {
+    if (v === "ferram" && $("cfgRaio")) setTimeout(mostrarCfgRota, 0);
     state.view = v;
     $("viewAgenda").hidden = v !== "agenda";
     $("viewReceb").hidden = v !== "receb";
@@ -1390,9 +1426,10 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       return;
     }
     const novos = data.map((x) => ({ ...x, horario: String(x.horario).slice(0, 5) }));
+    const rotasMudou = await carregarRotas();
     if (silencioso) {
       const ch = (a) => JSON.stringify(a.map((x) => [x.id, x.pedido_pronto, x.entregue, x.saiu_em]));
-      if (ch(novos) === ch(state.items)) return;
+      if (ch(novos) === ch(state.items) && !rotasMudou) return;
     }
     state.items = novos;
     desenhar();
@@ -1605,14 +1642,45 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
 
   /* ---- Agenda: desenho ---- */
   /* ---- Roteirizar: só com o que está em rota (saiu da loja). Horário primeiro; adianta quem está no caminho ---- */
-  const RAIO_ADIANTA_KM = 1, ATRASO_MAX_MIN = 5, MIN_POR_PARADA = 5;
+  let RAIO_ADIANTA_KM = 1, ATRASO_MAX_MIN = 5, MIN_POR_PARADA = 5;
   const rotaMem = {}, rotaGeo = {};
   const rotaChave = () => "fdmRota:" + state.date, prioChave = () => "fdmPrio:" + state.date;
   const lerLS = (k, mem) => { let a = null; try { a = JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { /* sem armazenamento */ } return a || mem[k] || []; };
   const gravarLS = (k, mem, v) => { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignora */ } };
-  const rotaLer = () => lerLS(rotaChave(), rotaMem), rotaGravar = (v) => gravarLS(rotaChave(), rotaMem, v);
-  const prioLer = () => lerLS(prioChave(), rotaMem), prioGravar = (v) => gravarLS(prioChave(), rotaMem, v);
-  function rotaPos(id) { const a = rotaLer(); const i = a.indexOf(id); return i >= 0 ? i + 1 : 0; }
+  const rotaLer = () => lerLS(rotaChave(), rotaMem), rotaGravar = (v) => { gravarLS(rotaChave(), rotaMem, v); salvarRotaNoBanco(); };
+  const prioLer = () => lerLS(prioChave(), rotaMem), prioGravar = (v) => { gravarLS(prioChave(), rotaMem, v); salvarRotaNoBanco(); };
+  // a rota fica no banco: a Matriz vê a ordem e as prioridades de cada entregador
+  async function salvarRotaNoBanco() {
+    try {
+      const eu = state.perfis && state.perfis[state.userId];
+      const r = await db.from("rotas").upsert({ data: state.date, nome: eu ? eu.nome : null, ids: rotaLer(), prio: prioLer(), atualizado_em: new Date().toISOString() }, { onConflict: "data,usuario" });
+      if (!r.error) carregarRotas();
+    } catch (e) { /* sem a tabela, a rota continua só neste aparelho */ }
+  }
+  async function carregarRotas() {
+    try {
+      const r = await db.from("rotas").select("*").eq("data", state.date);
+      const novo = r.error ? [] : (r.data || []);
+      const sig = JSON.stringify(novo.map((x) => [x.usuario, x.ids, x.prio]));
+      const mudou = sig !== state.rotasSig; state.rotas = novo; state.rotasSig = sig;
+      return mudou;
+    } catch (e) { return false; }
+  }
+  function rotaInfo(id) {
+    let b = null;
+    (state.rotas || []).forEach((r) => { const i = (r.ids || []).indexOf(id); if (i >= 0 && (!b || r.usuario === state.userId)) b = { pos: i + 1, nome: r.nome }; });
+    if (!b) { const i = rotaLer().indexOf(id); if (i >= 0) b = { pos: i + 1 }; }
+    return b;
+  }
+  const temPrio = (id) => prioLer().indexOf(id) >= 0 || (state.rotas || []).some((r) => (r.prio || []).indexOf(id) >= 0);
+  function rotaPos(id) { const b = rotaInfo(id); return b ? b.pos : 0; }
+  async function carregarConfigRota() {
+    try {
+      const r = await db.from("config").select("valor").eq("chave", "rota").limit(1);
+      const v = r.data && r.data[0] && r.data[0].valor;
+      if (v) { RAIO_ADIANTA_KM = Number(v.raio) || 1; ATRASO_MAX_MIN = Number(v.atraso) >= 0 ? Number(v.atraso) : 5; MIN_POR_PARADA = Number(v.parada) >= 0 ? Number(v.parada) : 5; }
+    } catch (e) { /* usa os valores padrão */ }
+  }
   const emRota = () => state.items.filter((i) => i.saiu_em && !i.entregue);
   const kmTxt = (x) => x.toFixed(1).replace(".", ",") + " km";
   const endTxt = (it) => it.rua + ", " + it.numero + " - " + it.bairro + ", " + (it.cidade || CIDADE_BASE);
@@ -1808,8 +1876,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         const zap = linkZap(it);
         const tempo = tempoEntrega(it);
         const tags =
-          (!it.entregue && rotaPos(it.id) ? '<span class="tag go">🧭 Parada ' + rotaPos(it.id) + "</span>" : "") +
-          (!it.entregue && prioLer().indexOf(it.id) >= 0 ? '<span class="tag warn">⭐ Prioridade</span>' : "") +
+          (!it.entregue && rotaPos(it.id) ? '<span class="tag go">🧭 Parada ' + rotaPos(it.id) + ((rotaInfo(it.id) || {}).nome && dono ? " · " + esc(rotaInfo(it.id).nome.split(" ")[0]) : "") + "</span>" : "") +
+          (!it.entregue && temPrio(it.id) ? '<span class="tag warn">⭐ Prioridade</span>' : "") +
           (!it.entregue && it.pedido_pronto ? '<span class="tag prontoret">✓ Pedido pronto para retirada na loja</span>' : "") +
           (it.entregue ? '<span class="tag done">Entregue às ' + horaLocal(it.entregue_em) + esc(quemTxt(it)) + "</span>" : "") +
           (!it.entregue && it.saiu_em ? '<span class="tag go">Em rota desde ' + horaLocal(it.saiu_em) + "</span>" : "") +
@@ -2371,6 +2439,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     state.mon.mapa = {}; state.mon.entregas.forEach((e) => { if (e.pedido_id) state.mon.mapa[e.pedido_id] = e; });
     avisarNovos();
     state.mon.entregas = re.error ? [] : re.data.map((x) => ({ ...x, horario: String(x.horario).slice(0, 5) }));
+    carregarAntigos();
     if (state.view === "monitor") { desenharMonitor(); desenharAnalise(); }
     if (!state.isBalcao && !state.isProducao && (!state.mon.hist || Date.now() - state.mon.histTs > 300000)) {
       pedidosHistorico().then((h) => {
@@ -2379,6 +2448,51 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       });
     }
   }
+
+  /* ---- Pedidos antigos sem conclusão (rede de segurança para a Matriz) ---- */
+  const nomeStatus = (k) => { const x = STATUS.find((y) => y[0] === k); return x ? x[1] : k; };
+  async function carregarAntigos() {
+    if (!state.isOwner) return;
+    const hoje = hojeISO();
+    let r; try { r = await db.from("pedidos").select("*").lt("data", hoje).gte("data", somaDias(hoje, -90)).neq("status", "concluido").order("data", { ascending: false }); } catch (e) { r = { error: e }; }
+    state.mon.antigos = r.error ? [] : (r.data || []);
+    desenharAntigos();
+  }
+  function linhaPendente(p) {
+    return '<div class="antRow" data-ab="' + p.id + '"><div class="antT"><b>' + esc(p.cliente || "Cliente") + "</b>" + (p.numero ? " · #" + esc(p.numero) : "") + "<small>" + dataBR(p.data) + " " + esc(String(p.horario || "").slice(0, 5)) + " · " + tipoNome(p.tipo) + " · " + esc(nomeStatus(stKey(p.status))) + "</small></div>" +
+      '<button type="button" class="pill" data-ex="' + p.id + '">Excluir</button></div>';
+  }
+  function ligarLinhasPendentes(box, lista) {
+    box.querySelectorAll("[data-ab]").forEach((r) => r.addEventListener("click", (e) => {
+      if (e.target.closest("[data-ex]")) return;
+      const p = lista.find((x) => x.id === r.dataset.ab); if (p) { if (!$("dlgMon").open) $("dlgMon").showModal(); abrirDetalhe(p.id, p); }
+    }));
+    box.querySelectorAll("[data-ex]").forEach((b) => b.addEventListener("click", async () => {
+      const p = lista.find((x) => x.id === b.dataset.ex);
+      if (p && (await excluirPedido(p))) { state.mon.antigos = (state.mon.antigos || []).filter((x) => x.id !== p.id); desenharAntigos(); if ($("dlgMon").open) abrirListaProducao(); }
+    }));
+  }
+  function desenharAntigos() {
+    const box = $("monAntigos"); if (!box) return;
+    const L = (state.mon && state.mon.antigos) || [];
+    if (!state.isOwner || !L.length) { box.innerHTML = ""; return; }
+    box.innerHTML = '<div class="antigos"><div class="antH">⚠ ' + L.length + (L.length > 1 ? " pedidos de dias anteriores" : " pedido de dia anterior") + ' sem conclusão<small>Toque para abrir, concluir ou excluir.</small></div>' + L.map(linhaPendente).join("") + "</div>";
+    ligarLinhasPendentes(box, L);
+  }
+  async function abrirListaProducao() {
+    $("monDet").innerHTML = '<h2>🌹 Em produção</h2><p class="loading">Carregando…</p>';
+    if (!$("dlgMon").open) $("dlgMon").showModal();
+    const hoje = hojeISO();
+    const r = await db.from("pedidos").select("*").eq("status", "producao").gte("data", somaDias(hoje, -90)).order("data", { ascending: true });
+    const L = r.error ? [] : (r.data || []);
+    $("monDet").innerHTML = "<h2>🌹 Em produção (" + L.length + ")</h2>" +
+      (L.length ? '<div class="antigos plain">' + L.map(linhaPendente).join("") + "</div>" : '<p class="empty">Nenhum pedido em produção.</p>') +
+      '<button class="btn" type="button" id="rpMon" style="width:100%;margin-top:10px">Ver no Monitor</button><button class="btn ghost" type="button" id="monFechar" style="width:100%;margin-top:8px">Fechar</button>';
+    $("monFechar").onclick = () => $("dlgMon").close();
+    $("rpMon").onclick = () => { $("dlgMon").close(); setView("monitor"); state.mon.filtro = "producao"; if (state.mon.pedidos) desenharMonitor(); };
+    ligarLinhasPendentes($("monDet"), L);
+  }
+  $("dlgMon").addEventListener("close", () => { if (state.isOwner && state.view === "monitor") carregarAntigos(); });
 
   /* ---- Equipe (floristas) e produção ---- */
   const tipoNome = (t) => (t === "entrega" ? "Entrega" : t === "togo" ? "To-go" : "Retirada");
@@ -2699,6 +2813,10 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       const r = await db.from(tb).select(col).limit(1);
       add(!r.error, nome, r.error ? "falta configurar no banco" : "ok", r.error ? sql : "");
     }
+    for (const [tb, col, nome, sql] of [["rotas", "data", "Rota dos entregadores (salva no banco)", "create table if not exists public.rotas (data date not null, usuario uuid not null default auth.uid(), nome text, ids jsonb not null default '[]', prio jsonb not null default '[]', atualizado_em timestamptz not null default now(), primary key (data, usuario));\nalter table public.rotas enable row level security;\ncreate policy rotas_ler on public.rotas for select to authenticated using (usuario = auth.uid() or public.eh_dono());\ncreate policy rotas_inserir on public.rotas for insert to authenticated with check (usuario = auth.uid());\ncreate policy rotas_alterar on public.rotas for update to authenticated using (usuario = auth.uid()) with check (usuario = auth.uid());\nnotify pgrst, 'reload schema';"], ["config", "chave", "Regras da roteirização", "create table if not exists public.config (chave text primary key, valor jsonb not null, atualizado_em timestamptz default now());\nalter table public.config enable row level security;\ncreate policy config_ler on public.config for select to authenticated using (true);\ncreate policy config_dono on public.config for all to authenticated using (public.eh_dono()) with check (public.eh_dono());\nnotify pgrst, 'reload schema';"]]) {
+      const r = await db.from(tb).select(col).limit(1);
+      add(!r.error, nome, r.error ? "falta configurar no banco" : "ok", r.error ? sql : "");
+    }
     try {
       const b = await db.storage.from("pedidos-fotos").list("", { limit: 1 });
       add(!b.error, "Armazenamento de fotos", b.error ? (b.error.message || "erro") : "ok");
@@ -2726,6 +2844,14 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     }));
   }
   $("btnConf").addEventListener("click", conferirSistema);
+  function mostrarCfgRota() { $("cfgRaio").value = String(RAIO_ADIANTA_KM).replace(".", ","); $("cfgAtraso").value = String(ATRASO_MAX_MIN); $("cfgParada").value = String(MIN_POR_PARADA); }
+  $("cfgSalvar").addEventListener("click", async () => {
+    const raio = lerFrete($("cfgRaio").value), atraso = parseInt($("cfgAtraso").value, 10), parada = parseInt($("cfgParada").value, 10);
+    if (!(raio > 0 && raio <= 20) || !(atraso >= 0 && atraso <= 60) || !(parada >= 0 && parada <= 60)) return toast("Confira os números: raio de 0,1 a 20 km; minutos de 0 a 60.");
+    const r = await db.from("config").upsert({ chave: "rota", valor: { raio, atraso, parada }, atualizado_em: new Date().toISOString() });
+    if (r.error) return toast("Não consegui salvar. Rode o SQL de Conferir sistema e tente de novo.");
+    RAIO_ADIANTA_KM = raio; ATRASO_MAX_MIN = atraso; MIN_POR_PARADA = parada; toast("Regras da roteirização salvas.");
+  });
 
   // ===== Backup e Excel =====
   const BKP = {
@@ -3003,7 +3129,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       db.from("entregas").select("*").not("saiu_em", "is", null).eq("entregue", false).gte("data", somaDias(hoje, -2)),
       db.from("entregas").select("*").eq("entregue", true).gte("entregue_em", desde),
       db.from("pedidos").select("*").eq("tipo", "entrega").eq("status", "pronto").gte("data", somaDias(hoje, -1)).lte("data", somaDias(hoje, 3)),
-      db.from("pedidos").select("id,status,data").eq("status", "producao").gte("data", somaDias(hoje, -1)).lte("data", somaDias(hoje, 3)),
+      db.from("pedidos").select("id,status,data").eq("status", "producao").gte("data", somaDias(hoje, -90)).lte("data", somaDias(hoje, 3)),
       db.from("pedidos").select("*").eq("tipo", "retirada").eq("status", "pronto").gte("data", somaDias(hoje, -10)).lte("data", somaDias(hoje, 60))
     ]);
     if (rt.error || re.error || rp.error) return;
@@ -3037,7 +3163,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const d = state.dock || { entregues: [], prontos: [], retiradas: [] };
     if (b.dataset.dk === "ret") { avisarRetirada(d.retiradas || []); return; }
     if (b.dataset.dk === "rua") { setView("monitor"); state.mon.filtro = "transito"; if (state.mon.pedidos) desenharMonitor(); return; }
-    if (b.dataset.dk === "prod") { setView("monitor"); state.mon.filtro = "producao"; if (state.mon.pedidos) desenharMonitor(); return; }
+    if (b.dataset.dk === "prod") { abrirListaProducao(); return; }
     if (b.dataset.dk === "ent") { const e = d.entregues.find((x) => String(x.id) === b.dataset.id); if (e) avisarEntregueCliente(e); return; }
     const p = d.prontos.find((x) => String(x.id) === b.dataset.id); if (p) avisarEntregador(p);
   });
