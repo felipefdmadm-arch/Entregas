@@ -789,6 +789,13 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   #vitShow .vx{right:12px}#vitShow .vall{left:12px}
   body.balcao #btnVitrine{min-height:84px;font-size:24px;margin-top:12px;border-radius:20px}
   @media (prefers-reduced-motion:reduce){#vitShow img,#vitShow .vtq{animation:none}}
+
+  /* v79 cabeçalho limpo */
+  #vitTopo{background:transparent!important;border:0!important;padding:10px 12px 4px;gap:8px}
+  #vitChips{flex:1;padding:0!important;gap:6px!important}
+  #vitChips button{padding:7px 14px!important;font-size:.9em!important;border-color:rgba(227,194,122,.3)!important;color:#d9b8bc!important}
+  #vitChips button.on{background:transparent!important;color:#E3C27A!important;border-color:#E3C27A!important;font-weight:600!important}
+  #vitTopo>button{width:38px;height:38px;padding:0!important;border-radius:50%!important;border-color:rgba(227,194,122,.3)!important;font-size:.95em!important;color:#d9b8bc!important}
 </style>
 </head>
 <body>
@@ -816,8 +823,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
 <div id="popPronto" hidden></div>
 <div id="dockAvisos" hidden></div>
 <dialog id="dlgVit" aria-label="Catálogo">
-  <div id="vitTopo"><b>FLOR DE MARIA</b><span id="vitDica">Toque no buquê que o cliente gostou para abrir o pedido</span><button type="button" id="vitModo">▶ Vitrine</button><button type="button" id="vitFechar">✕ Fechar</button></div>
-  <div id="vitChips"></div><div id="vitGrid"></div>
+  <div id="vitTopo"><div id="vitChips"></div><button type="button" id="vitModo" aria-label="Vitrine" title="Vitrine">▶</button><button type="button" id="vitFechar" aria-label="Fechar">✕</button></div>
+  <div id="vitGrid"></div>
   <div id="vitShow" hidden><button type="button" class="vbt vall" id="vitTodos">Ver todos</button><button type="button" class="vbt vx" id="vitFechar2">✕</button><button type="button" class="vtq" id="vitPedir">Toque para pedir este</button></div>
 </dialog>
 <dialog id="dlgEnt"><div class="sheet"><h2>Avisar qual entregador?</h2><div id="entEsc"></div><div class="actions"><button class="btn ghost" type="button" id="entEscFechar">Cancelar</button></div></div></dialog>
@@ -3944,7 +3951,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   }
   function vitShow(on) {
     $("vitShow").hidden = !on; clearInterval(vitTimer);
-    $("vitModo").textContent = on ? "▦ Catálogo" : "▶ Vitrine";
+    $("vitModo").textContent = on ? "▦" : "▶";
     if (!on) return;
     const L = VIT_IMG.slice(); vitIdx = 0;
     $("vitShow").querySelectorAll("img").forEach((e) => e.remove());
