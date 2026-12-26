@@ -1318,7 +1318,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v81";
+    $("papel").textContent = "v82";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -3286,7 +3286,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       document.body.appendChild(f);
       const d = f.contentWindow.document;
       d.open();
-      d.write('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:80mm auto;margin:0}html,body{margin:0;padding:0;background:#fff}body{width:72mm;padding:3mm 4mm 16mm;font:700 17px/1.4 Arial,Helvetica,sans-serif;color:#000;-webkit-text-stroke:.5px #000}.lg{display:block;margin:0 auto 5px;width:36mm;height:auto}h1{font-size:26px;text-align:center;margin:0 0 4px;letter-spacing:1px}.tp{font-size:19px;text-align:center;font-weight:800}.num{font-size:38px;font-weight:900;text-align:center;margin:6px 0}pre{white-space:pre-wrap;word-wrap:break-word;margin:8px 0;font:inherit}.l{border-top:3px solid #000;margin:8px 0}.c{text-align:center}</style></head><body>' + corpo + "</body></html>");
+      d.write('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:80mm auto;margin:0}html,body{margin:0;padding:0;background:#fff}body{width:72mm;padding:3mm 4mm 16mm;font:700 17px/1.4 Arial,Helvetica,sans-serif;color:#000;-webkit-text-stroke:.5px #000}.lg{display:block;margin:0 auto 2px;width:15mm;height:auto}h1{font-size:26px;text-align:center;margin:0 0 4px;letter-spacing:1px}.tp{font-size:19px;text-align:center;font-weight:800}.num{font-size:38px;font-weight:900;text-align:center;margin:6px 0}pre{white-space:pre-wrap;word-wrap:break-word;margin:8px 0;font:inherit}.l{border-top:3px solid #000;margin:8px 0}.c{text-align:center}</style></head><body>' + corpo + "</body></html>");
       d.close();
       setTimeout(() => {
         try { f.contentWindow.focus(); f.contentWindow.print(); } catch (err) { /* ignora */ }
