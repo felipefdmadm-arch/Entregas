@@ -569,7 +569,6 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
 
   /* Tablet: só novo pedido e busca */
   body.balcao #viewPedidos > .pbusca,body.balcao #pedBuscaInfo,body.balcao #pedNota,body.balcao #pedLista{display:none}
-  body.balcao #novoPedido{min-height:110px;font-size:28px;margin-top:6px;border-radius:22px}
   body:not(.balcao) #bbBox{display:none}
   body.balcao .tabs{display:none}
   body.balcao .wrap{padding-bottom:70px}
@@ -787,7 +786,6 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   @keyframes vpulse{50%{transform:translateX(-50%) scale(1.05)}}
   #vitShow .vbt{position:absolute;top:12px;border:1px solid rgba(227,194,122,.6);background:rgba(26,5,9,.6);color:#E3C27A;border-radius:999px;padding:9px 16px;z-index:2}
   #vitShow .vx{right:12px}#vitShow .vall{left:12px}
-  body.balcao #btnVitrine{min-height:84px;font-size:24px;margin-top:12px;border-radius:20px}
   @media (prefers-reduced-motion:reduce){#vitShow img,#vitShow .vtq{animation:none}}
 
   /* v79 cabeçalho limpo */
@@ -796,6 +794,19 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   #vitChips button{padding:7px 14px!important;font-size:.9em!important;border-color:rgba(227,194,122,.3)!important;color:#d9b8bc!important}
   #vitChips button.on{background:transparent!important;color:#E3C27A!important;border-color:#E3C27A!important;font-weight:600!important}
   #vitTopo>button{width:38px;height:38px;padding:0!important;border-radius:50%!important;border-color:rgba(227,194,122,.3)!important;font-size:.95em!important;color:#d9b8bc!important}
+
+  /* v79 tela inicial do tablet */
+  .bHome{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:4px 0 6px}
+  .bTile{position:relative;overflow:hidden;border:0;border-radius:24px;min-height:200px;padding:22px 24px;text-align:left;display:flex;align-items:flex-end;box-shadow:0 10px 26px rgba(0,0,0,.35);transition:transform .15s}
+  .bTile:active{transform:scale(.98)}
+  .bTile.novo{background:linear-gradient(135deg,#f6dc9c,#E3C27A 55%,#c9a24f);color:#4a0b14;flex-direction:column;justify-content:space-between;align-items:flex-start}
+  .bTile.novo b{font-size:30px;letter-spacing:.01em}
+  .bTile .bic{width:64px;height:64px;border-radius:50%;background:rgba(74,11,20,.12);border:2px solid rgba(74,11,20,.35);display:flex;align-items:center;justify-content:center}
+  .bTile.cat{background:linear-gradient(135deg,#7a1220,#4a0b14);border:1px solid rgba(227,194,122,.55);color:#fff}
+  .bTile.cat .bcT{position:relative;z-index:2;display:flex;flex-direction:column;gap:4px}
+  .bTile.cat b{font-size:30px;color:#E3C27A}.bTile.cat small{opacity:.8;font-size:15px}
+  .bcImg{position:absolute;top:0;right:0;bottom:0;width:48%;background-size:cover;background-position:center 30%;opacity:.95;transition:background-image .6s;-webkit-mask-image:linear-gradient(90deg,transparent,#000 40%);mask-image:linear-gradient(90deg,transparent,#000 40%)}
+  @media (max-width:560px){.bTile{min-height:130px;padding:14px}.bTile.novo b,.bTile.cat b{font-size:20px}.bTile .bic{width:44px;height:44px}.bTile .bic svg{width:24px;height:24px}.bTile.cat small{display:none}}
 </style>
 </head>
 <body>
@@ -893,8 +904,10 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     </section>
 
     <section id="viewPedidos" hidden>
-      <button class="btn full" type="button" id="novoPedido">Novo pedido</button>
-      <button class="btn full ghost" type="button" id="btnVitrine">📖 Catálogo para o cliente</button>
+      <div class="bHome">
+        <button type="button" id="novoPedido" class="bTile novo"><span class="bic"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><b>Novo pedido</b></button>
+        <button type="button" id="btnVitrine" class="bTile cat"><span class="bcT"><b>Catálogo</b><small>Toque para ver os modelos</small></span><span class="bcImg" id="bcImg"></span></button>
+      </div>
       <div id="bbBox">
       <div class="mhead" style="margin-top:22px"><h3>Buscar pedido</h3></div>
       <div class="pbusca"><span class="lupa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>
@@ -3973,6 +3986,9 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     colocarProduto(c ? c.nome : v.n, c ? Number(c.preco) || v.p : v.p);
   }
   $("btnVitrine").addEventListener("click", () => abrirVitrine(false));
+  let bcK = 0;
+  function bcGira() { const e = $("bcImg"); if (!e || !VIT_IMG.length) return; if (!e.style.backgroundImage || (state.view === "pedidos" && !document.hidden)) { e.style.backgroundImage = "url(" + VIT_IMG[bcK % VIT_IMG.length].i + ")"; bcK++; } }
+  bcGira(); setInterval(bcGira, 4000);
   $("vitFechar").addEventListener("click", fecharVitrine);
   $("vitFechar2").addEventListener("click", fecharVitrine);
   $("dlgVit").addEventListener("cancel", () => clearInterval(vitTimer));
