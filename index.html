@@ -1318,7 +1318,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v80";
+    $("papel").textContent = "v81";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -1425,6 +1425,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     let h = '<div class="bbw"><div class="bbtop"><button type="button" class="btn ghost" id="bbVoltar">← Voltar</button><div class="num">#' + esc(p.numero || "") + '</div><button type="button" class="pico" id="bbImp" aria-label="Reimprimir pedido" title="Reimprimir"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M6 14h12v7H6z"/></svg></button></div>' +
       '<div class="bbstage" style="--c:' + cor + '"><b>' + et[n] + "</b><span>" + esc(sub) + "</span>" +
       '<div class="bbsteps">' + et.map((x, i) => '<i class="' + (i <= n ? "on" : "") + '"></i>').join("") + '</div><div class="bblabels">' + et.map((x, i) => '<span class="' + (i === n ? "on" : "") + '">' + x + "</span>").join("") + "</div></div>" +
+      (p.tipo === "retirada" && stKey(p.status) !== "concluido" ? '<button type="button" class="btn full" id="bbBaixa" style="margin:14px 0;min-height:76px;font-size:24px;border-radius:20px;background:linear-gradient(135deg,#f6dc9c,#E3C27A,#c9a24f);color:#4a0b14">✓ Dar baixa: cliente retirou</button>' : "") +
       '<div class="bbgrid">' +
       card("Cliente", esc(p.cliente || "") + (p.telefone ? "<br>" + esc(p.telefone) : "")) +
       card(tipoTxt, dataBR(p.data) + " às " + String(p.horario).slice(0, 5)) +
@@ -1439,6 +1440,16 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const box = $("bbFull"); box.innerHTML = h; box.hidden = false; box.scrollTop = 0;
     $("bbVoltar").onclick = () => { box.hidden = true; $("bbInput").focus(); };
     $("bbImp").onclick = () => reimprimir(p);
+    if ($("bbBaixa")) $("bbBaixa").onclick = async () => {
+      if (stKey(p.status) !== "pronto" && !confirm("Este pedido ainda não consta como pronto. Dar baixa mesmo assim?")) return;
+      $("bbBaixa").disabled = true;
+      // o tablet só pode concluir retirada (função no banco); a Matriz usa o status normal
+      const r = state.isOwner ? await aplicarStatus(p, "concluido", {}) : await db.rpc("baixar_retirada", { p_id: p.id });
+      if (r.error) { $("bbBaixa").disabled = false; return toast("Não consegui dar baixa. Se continuar, avise a Matriz (falta ativar a permissão do tablet no banco)."); }
+      p.status = "concluido";
+      toast("Baixa feita. Pedido " + (p.numero ? "#" + p.numero + " " : "") + "retirado.");
+      abrirResultadoBusca(p);
+    };
   }
   let bbTimer = null, bbSeq = 0;
   async function rodarBusca() {
