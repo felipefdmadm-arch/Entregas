@@ -1318,7 +1318,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v79";
+    $("papel").textContent = "v80";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -4127,7 +4127,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       if (r.error) return falha("Não consegui salvar. Detalhe técnico: " + (r.error.message || r.error.code));
       const nr = r.data && r.data[0] && r.data[0].numero;
       dlgPed.close(); toast((tipo === "togo" ? "Pedido to-go registrado." : "Retirada registrada.") + (nr ? " Pedido " + nr + "." : "")); carregarProdutos(); carregarPedidos();
-      if (state.isBalcao && tipo === "retirada" && r.data && r.data[0]) telaEnviar(r.data[0].id);
+      if (tipo === "retirada" && r.data && r.data[0]) telaEnviar(r.data[0].id);
       return;
     }
     // entrega: segue para o formulário de endereço, que respeita vagas, encaixe e montagem
@@ -5011,7 +5011,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     carregarDia();
     if (idSalvo && enderecoMudou) localizarEmSegundoPlano(idSalvo, { rua, numero, bairro, cidade }, edicao);
     if (ped && !conv) carregarProdutos();
-    if (ped && pedId && state.isBalcao && !conv) telaEnviar(pedId);
+    if (ped && pedId && !conv && !edicao) telaEnviar(pedId);
     if (conv) atualizarDock().catch(() => {});
     if (state.view === "pedidos") carregarPedidos();
     if (state.view === "monitor") carregarMonitor(true);
