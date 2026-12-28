@@ -38,11 +38,12 @@ dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);co
 dialog::backdrop{background:#000a}dialog form,dialog section{display:grid;gap:12px}
 #aviso{position:fixed;inset:auto 16px 20px;margin:auto;max-width:440px;background:var(--ink);color:#2a0a14;padding:14px 18px;border-radius:12px;font-weight:600;z-index:9}
 .demo{background:var(--gold);color:#2a0a14;text-align:center;padding:8px 16px;font-size:14px}.demo button{min-height:44px;background:none;border-color:#2a0a14;margin-left:6px;padding:4px 10px}
+footer{text-align:center;color:var(--soft);font-size:14px;padding:10px 16px 40px}footer details{max-width:460px;margin:auto;text-align:left}footer summary{text-align:center;cursor:pointer;padding:12px}
 .entrar{max-width:400px;margin:8vh auto 0}
 .papel{display:none}
 [hidden]{display:none!important}
 @media(max-width:560px){table{font-size:14px}td,th{padding:9px 3px}}
-@media print{@page{size:A4;margin:9mm}:root{color-scheme:light}body{background:#fff;color:#000;font:10px/1.3 Arial,sans-serif}header,nav,.demo,main>*:not(.papel),#aviso{display:none!important}main{padding:0;max-width:none;display:block}
+@media print{@page{size:A4;margin:9mm}:root{color-scheme:light}body{background:#fff;color:#000;font:10px/1.3 Arial,sans-serif}header,footer,nav,.demo,main>*:not(.papel),#aviso{display:none!important}main{padding:0;max-width:none;display:block}
 .papel{display:block}.papel h2{font:700 16px Arial;margin:0}.papel .cab{display:grid;grid-template-columns:1fr 190px;border:1px solid #000}.papel .cab>div{padding:5px;display:grid;gap:3px;align-content:start}.papel .cnpj{border-left:1px solid #000;text-align:center;font-weight:700}
 .papel table{font-size:9.5px;table-layout:fixed}.papel td,.papel th{padding:2px;border:1px solid #000;color:#000;text-align:center;font-size:9.5px}.papel tbody td{height:6.6mm;vertical-align:middle}.papel td:nth-child(7){border-right:3px solid #000}.papel .pe{display:grid;grid-template-columns:1.5fr 1fr;gap:30px;margin-top:8px;break-inside:avoid}.papel .pe td{text-align:left;padding:5px;height:auto;border:1px solid #000}.papel .ass{border-top:1px solid #000;text-align:center;margin-top:28px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -59,7 +60,11 @@ const SUPABASE_URL = '', SUPABASE_CHAVE_PUBLICA = '';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const TZ='America/Sao_Paulo', DS=['dom','seg','ter','qua','qui','sex','sáb'], DL=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-const TIPOS={feriado:'Feriado',atestado:'Atestado',ferias:'Férias',folga:'Folga extra'}, PASSOS=['Entrada','Saída intervalo','Volta','Saída'];
+const TIPOS={feriado:'Feriado',atestado:'Atestado',ferias:'Férias',folga:'Folga extra'}, PASSOS=['Entrada','Saída refeição','Volta refeição','Saída de turno'], PASSO=['Entrada','Saída para refeição','Volta da refeição','Saída de turno'];
+// VERSÃO: aumente a cada atualização. BANCO = versão do ponto-dados.txt que esta página precisa.
+const VERSAO='1.5', VDATA='28/12/2026', BANCO='1.5';
+const NOVIDADES=[['1.5','Número da versão no rodapé; nome de cada horário ao digitar; a janela fecha sozinha na saída de turno.'],['1.4','Sábado das 8h às 17h.'],['1.3','Férias e atestados.'],['1.2','Dados da empresa e folha no modelo do contador.'],['1.1','Localização no registro.'],['1.0','Primeira versão.']];
+let vBanco=null;
 
 /* ---------- datas ---------- */
 const fmtD=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'});
@@ -237,7 +242,7 @@ function telaFunc(){
   const H=hoje(),r=apura(f,H,B),n=r.ok.length,{L,t}=mes(f,V.m,B),s=segunda(H);
   $('#app').innerHTML=topo(f.nome+(f.cargo?' · '+f.cargo:''))+`<main><section class="card"><div class="relogio" id="rel">--:--</div>
   <p class="soft" style="text-align:center">${DL[dow(H)]}, ${+H.slice(8)} de ${MES[+H.slice(5,7)-1]}${r.es.off?` · ${r.es.rotulo}`:''}</p>
-  <button class="ouro bater" data-a="bater">${n<4?'Registrar '+['entrada','saída para o intervalo','volta do intervalo','saída'][n]:'Fazer outro registro'}</button>
+  <button class="ouro bater" data-a="bater">${n<4?'Registrar '+PASSO[n].toLowerCase():'Fazer outro registro'}</button>
   <div class="passos">${PASSOS.map((p,i)=>`<div class="${i<n?'feito':''}"><b>${i<n?hora(r.ok[i].momento):'--:--'}</b>${p}</div>`).join('')}</div></section>
   <section class="card"><h2>Minha semana</h2><div class="sem">${[0,1,2,3,4,5,6].map(i=>{const d=soma(s,i),e=escala(f,d,B);return`<div class="${e.off?'off':''} ${d===H?'hj':''}"><b>${DS[dow(d)]}</b><br>${e.off?(e.rotulo==='Folga'?'folga':esc(e.rotulo.toLowerCase())):`${e.e/60|0}h às ${e.s/60|0}h`}</div>`}).join('')}</div></section>
   <section class="card"><h2>Férias e atestados</h2>${B.ferias.filter(x=>x.inicio&&fimDe(x)>=H).map(x=>`<p>Férias: ${feriasTxt(x)}</p>`).join('')||'<p class="soft">Nenhuma férias marcada.</p>'}<button data-a="novoat">Enviar foto de atestado</button>${ordAt().map(x=>linhaAt(x)).join('')}</section>
@@ -284,11 +289,13 @@ function papel(f,L,t){
   <div><div class="ass">Visto funcionário</div><div class="ass">Visto chefia</div><p style="margin-top:10px;text-align:center">Data ____/____/________</p></div></div>
   <p>* Horário incluído manualmente. Tolerância de 5 minutos por registro, até 10 minutos por dia.${notas.length?'<br>'+notas.map(esc).join('<br>'):''}</p></section>`;
 }
+const rodape=()=>{const b=demo?'':!eu.admin?'':vBanco===BANCO?`<br>Banco: <span class="ok">versão ${esc(vBanco)}, atualizado</span>`:`<br><span class="bad">Banco desatualizado${vBanco?` (versão ${esc(vBanco)})`:''}. Rode o ponto-dados.txt da versão ${BANCO} no Supabase.</span>`;
+  return`<footer>Ecossis Ponto <b>versão ${VERSAO}</b> · ${VDATA}${b}${eu.admin?`<details><summary>O que mudou</summary>${NOVIDADES.map(([v,t])=>`<p><b>${v}</b> ${t}</p>`).join('')}</details>`:''}</footer>`};
 const semCadastro=()=>{$('#app').innerHTML=topo('')+'<main><section class="card"><h2>Este login não está no ponto</h2><p>O e-mail precisa ser igual ao cadastrado na aba Equipe. Para o dono, igual ao informado no arquivo do Supabase.</p></section></main>'};
 function telaEntrar(cfg){
-  $('#app').innerHTML=`<main class="entrar"><h1 style="font-size:38px">Ecossis Ponto</h1>${cfg?`<form class="card" id="fentrar"><label>E-mail<input id="email" type="email" autocomplete="username" required></label><label>Senha<input id="senha" type="password" autocomplete="current-password" required></label><button class="ouro">Entrar</button></form>`:`<section class="card"><h2>Falta colocar no site</h2><p>Envie este arquivo para a mesma pasta do Ecossis no GitHub. Ele se conecta sozinho ao Supabase. Até lá, use a demonstração.</p></section>`}<button data-a="demo">Ver demonstração</button></main>`;
+  $('#app').innerHTML=`<main class="entrar"><h1 style="font-size:38px">Ecossis Ponto</h1>${cfg?`<form class="card" id="fentrar"><label>E-mail<input id="email" type="email" autocomplete="username" required></label><label>Senha<input id="senha" type="password" autocomplete="current-password" required></label><button class="ouro">Entrar</button></form>`:`<section class="card"><h2>Falta colocar no site</h2><p>Envie este arquivo para a mesma pasta do Ecossis no GitHub. Ele se conecta sozinho ao Supabase. Até lá, use a demonstração.</p></section>`}<button data-a="demo">Ver demonstração</button></main>`+rodape();
 }
-const pinta=()=>eu.admin?telaDono():telaFunc();
+const pinta=()=>{eu.admin?telaDono():telaFunc();$('#app').insertAdjacentHTML('beforeend',rodape())};
 async function recarrega(){const s=++serie,b=await api.carrega(V.m);if(s!==serie)return;B=b;pinta()}
 function tique(){const r=$('#rel');if(r)r.textContent=fmtS.format(agora())}setInterval(tique,1000);
 setInterval(()=>{if(api&&!demo&&!document.hidden&&!$('#dlg').open&&document.activeElement?.tagName!=='SELECT')recarrega().catch(()=>{})},30000);
@@ -299,9 +306,18 @@ const abre=h=>{document.body.append($('#aviso'));$('#dlg').innerHTML=h;if(!$('#d
 function dlgDia(d){
   const f=B.func.find(x=>x.id===V.f),r=apura(f,d,B),e=B.dias.find(x=>x.data===d&&x.funcionaria_id===f.id)||B.dias.find(x=>x.data===d&&x.funcionaria_id==null);
   abre(`<section><div class="linha entre"><h2>${esc(pri(f.nome))}, ${br(d)}</h2><button class="liso" data-a="fecha">Fechar</button></div>
-  ${r.ms.map(m=>`<div class="linha entre"><span>${m.anulada?`<s>${hora(m.momento)}</s> <span class="soft">desconsiderado: ${esc(m.motivo_anulacao)}</span>`:`<b>${hora(m.momento)}</b> <span class="soft">${m.origem==='ajuste'?'incluído: '+esc(m.motivo):'pelo celular'+(local(m)?', '+local(m):'')}</span>`}</span>${m.anulada?'':`<button data-a="anula" data-id="${m.id}" data-d="${d}">Desconsiderar</button>`}</div>`).join('')||'<p class="soft">Nenhum registro neste dia.</p>'}
-  <form id="fajuste" data-d="${d}" class="card" style="background:var(--card2)"><b>Incluir horário esquecido</b><label>Horário<input id="ajh" type="time" required></label><label>Motivo<input id="ajm" required placeholder="Ex.: esqueceu de registrar a volta"></label><button class="ouro">Incluir</button></form>
+  ${r.ms.map(m=>`<div class="linha entre"><span>${m.anulada?'':`<span class="gold">${PASSO[r.ok.indexOf(m)]||'Registro extra'}</span><br>`}${m.anulada?`<s>${hora(m.momento)}</s> <span class="soft">desconsiderado: ${esc(m.motivo_anulacao)}</span>`:`<b>${hora(m.momento)}</b> <span class="soft">${m.origem==='ajuste'?'incluído: '+esc(m.motivo):'pelo celular'+(local(m)?', '+local(m):'')}</span>`}</span>${m.anulada?'':`<button data-a="anula" data-id="${m.id}" data-d="${d}">Desconsiderar</button>`}</div>`).join('')||'<p class="soft">Nenhum registro neste dia.</p>'}
+  <form id="fajuste" data-d="${d}" class="card" style="background:var(--card2)"><div><span class="soft" id="ajn"></span><h2 id="ajt" class="gold"></h2></div><label>Horário<input id="ajh" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="Ex.: 0900" required style="font-size:24px"></label><label>Motivo<input id="ajm" required value="${esc(V.motivo)}" placeholder="Ex.: esqueceu de registrar"></label><button class="ouro">Incluir</button></form>
   <label>Tipo do dia<select id="tipod" data-d="${d}"><option value="">Seguir a escala</option>${Object.entries(TIPOS).filter(([k])=>!['ferias','atestado'].includes(k)||e?.tipo===k).map(([k,n])=>`<option value="${k}" ${e?.tipo===k?'selected':''}>${n}${k==='feriado'?' (vale para todas)':''}</option>`).join('')}</select></label>${['Férias','Atestado'].includes(r.es.rotulo)&&!e?`<p class="gold">${r.es.rotulo} neste dia. Altere na aba ${r.es.rotulo==='Férias'?'Férias':'Atestados'}.</p>`:'<p class="soft">Férias e atestados são marcados nas abas próprias.</p>'}</section>`);
+  nomeia();
+}
+// Diz qual registro está sendo digitado, pela posição do horário entre os que já existem.
+const hhmm=v=>{const m=v.match(/^(\d{1,2}):?(\d{2})$/);return m&&+m[1]<24&&+m[2]<60?m[1].padStart(2,'0')+':'+m[2]:null};
+function nomeia(){
+  const F=$('#fajuste');if(!F)return;const f=B.func.find(x=>x.id===V.f),r=apura(f,F.dataset.d,B),h=r.ok.map(m=>hora(m.momento)),v=hhmm($('#ajh').value),n=h.length;
+  const fim=!r.es.off&&n===3&&min(h[2])>=r.es.s-60, i=v?h.filter(x=>x<=v).length:n;
+  $('#ajn').textContent=n<4?`Registro ${n+1} de 4`:'O dia já tem os 4 registros';
+  $('#ajt').textContent=n>3?'Registro extra':!v&&fim?'Horário que falta':PASSO[i];
 }
 function dlgFunc(id){const f=B.func.find(x=>x.id===id)||{nome:'',email:'',entrada:'09:00',saida:'18:00',entrada_sabado:'08:00',saida_sabado:'17:00',intervalo_min:60,folga_semana:1,semana_troca:1,inicio:hoje(),ativo:true};
   f.entrada_sabado=entSab(f);
@@ -326,7 +342,7 @@ const A={
     if(p.prec>100)throw Error(`A leitura está imprecisa (${Math.round(p.prec)} m). Use o celular com o GPS ligado, perto da porta.`);
     await api.salvaLocal({lat:p.lat,lng:p.lng,raio_m:B.loja?.raio_m||150});await recarrega();if($('#dlg').open)fecha();aviso('Local da loja definido.')},
   pedelocal(){abre('<section><h2>Redefinir local da loja</h2><p>O ponto de referência passa a ser onde você está agora. Os registros anteriores não mudam.</p><button class="ouro" data-a="local">Estou na loja, redefinir</button><button data-a="fecha">Cancelar</button></section>')},
-  bater(){pos=demo?Promise.resolve(null):posicao().catch(()=>null);const n=apura(B.func[0],hoje(),B).ok.length;abre(`<section style="text-align:center"><h2>${n<4?PASSOS[n]:'Outro registro'}</h2><p style="font-size:42px" class="gold">${hora(agora())}</p><p class="soft">A localização é lida só agora, para conferir se você está na loja. Fica guardada apenas a distância.</p><button class="ouro bater" data-a="confirma">Confirmar registro</button><button data-a="fecha">Cancelar</button></section>`)},
+  bater(){pos=demo?Promise.resolve(null):posicao().catch(()=>null);const n=apura(B.func[0],hoje(),B).ok.length;abre(`<section style="text-align:center"><h2>${n<4?PASSO[n]:'Outro registro'}</h2><p style="font-size:42px" class="gold">${hora(agora())}</p><p class="soft">A localização é lida só agora, para conferir se você está na loja. Fica guardada apenas a distância.</p><button class="ouro bater" data-a="confirma">Confirmar registro</button><button data-a="fecha">Cancelar</button></section>`)},
   async confirma(b,el){el.textContent='Registrando…';let m;try{m=await api.bater(await pos)}catch(e){el.textContent='Confirmar registro';throw e}abre(`<section style="text-align:center"><h2>Ponto registrado</h2><p style="font-size:42px" class="ok">${hora(m.momento)}</p><p>${br(dia(m.momento))} · registro nº ${m.id}</p>${local(m)?`<p class="${m.local==='loja'?'soft':'gold'}">${local(m)[0].toUpperCase()+local(m).slice(1)}${m.local==='sem_local'?'. O registro valeu. Para as próximas vezes, permita a localização no navegador.':''}</p>`:''}<button class="ouro" data-a="fecha">Pronto</button></section>`);await recarrega()},
   admissao(b){const f=B.func.find(x=>x.id===+b.f);abre(`<form id="fadm" data-f="${f.id}"><h2>Contratação da ${esc(pri(f.nome))}</h2>${dataMin('adm','Data de admissão na carteira',f.admissao,`max="${hoje()}"`)}<button class="ouro">Salvar</button>${cancela}</form>`)},
   poef(b){const [f,p]=acha(b.f,b.p);abre(`<form id="fferias" data-f="${f.id}" data-p="${p.ini}"><h2>Férias da ${esc(pri(f.nome))}</h2><p class="soft">Período de ${brA(p.ini)} a ${brA(p.fim)}. Saldo de ${p.saldo} dias.</p>${dataMin('fi','Primeiro dia','')}<label>Dias corridos<input id="fd" type="number" min="1" max="30" value="${Math.min(30,p.saldo)}" required></label><label>Dias vendidos (abono)<input id="fa" type="number" min="0" max="10" value="0" required></label><div id="fav"></div><button class="ouro">Salvar</button>${cancela}</form>`)},
@@ -351,10 +367,14 @@ document.addEventListener('keydown',e=>{const t=e.target.closest?.('tr[data-dia]
 document.addEventListener('change',e=>{const x=e.target;if(x.id==='self'){V.f=+x.value;pinta()}
   if(x.id==='raio')roda(x,async()=>{const {lat,lng}=B.loja;await api.salvaLocal({lat,lng,raio_m:+x.value});await recarrega();aviso('Distância atualizada.')});
   if(x.id==='tipod')roda(x,async()=>{const d=x.dataset.d,v=x.value;if(v==='feriado'){await api.marcaDia(V.f,d,'');await api.marcaDia(null,d,v)}else{if(B.dias.some(y=>y.data===d&&y.funcionaria_id==null))await api.marcaDia(null,d,'');await api.marcaDia(V.f,d,v)}await recarrega();aviso('Dia atualizado.')})});
-document.addEventListener('input',e=>{if(e.target.closest('#fferias'))avisaFerias()});
+document.addEventListener('input',e=>{if(e.target.closest('#fferias'))avisaFerias();const x=e.target;if(x.id==='ajh'){const apaga=/delete/.test(e.inputType||''),n=x.value.replace(/\D/g,'').slice(0,4);x.value=n.length>2||(n.length===2&&!apaga)?n.slice(0,2)+':'+n.slice(2):n;nomeia()}});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,b=f.querySelector('button.ouro');roda(b,async()=>{
   if(f.id==='fentrar'){chk(await sb.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#senha').value}));await entra()}
-  if(f.id==='fajuste'){const d=f.dataset.d;await api.ajustar(V.f,`${d}T${$('#ajh').value}:00-03:00`,$('#ajm').value.trim());await recarrega();dlgDia(d)}
+  if(f.id==='fajuste'){const d=f.dataset.d,v=hhmm($('#ajh').value),F=B.func.find(x=>x.id===V.f);
+    if(!v){$('#ajh').focus();throw Error('Horário inválido. Digite 4 números, como 0900 ou 1230.')}
+    if(apura(F,d,B).ok.some(m=>hora(m.momento)===v)){$('#ajh').select();throw Error(`O horário ${v} já está registrado neste dia.`)}
+    V.motivo=$('#ajm').value.trim();await api.ajustar(V.f,`${d}T${v}:00-03:00`,V.motivo);await recarrega();
+    const x=apura(F,d,B);if(x.ok.length===4){fecha();aviso(`${br(d)} completo: ${dur(x.trab)}. ${x.st}${x.extra?' +'+dur(x.extra):''}${x.atraso?' −'+dur(x.atraso):''}.`)}else{dlgDia(d);$('#ajh').focus()}}
   if(f.id==='fanula'){const d=f.dataset.d;await api.anular(+f.dataset.id,$('#anm').value.trim());await recarrega();dlgDia(d)}
   if(f.id==='fadm'){const id=+f.dataset.f,v=$('#adm').value;if(B.ferias.some(x=>x.funcionaria_id===id)&&v!==B.func.find(x=>x.id===id).admissao)throw Error('Já há férias lançadas. Exclua os lançamentos antes de mudar a data.');await api.salvaFunc(id,{admissao:v});await recarrega();fecha()}
   if(f.id==='fferias'){const [F,p]=acha(f.dataset.f,f.dataset.p),i=$('#fi').value,d=+$('#fd').value,a=+$('#fa').value,c=confere(F,p,i,d,a,B);if(c.duro.length)throw Error(c.duro[0]);await api.poeFerias({funcionaria_id:F.id,periodo:p.ini,inicio:i,dias:d,abono:a});await recarrega();fecha();aviso('Férias programadas.')}
@@ -364,7 +384,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,b=f.q
   if(f.id==='ffunc'){const o=Object.fromEntries(new FormData(f));for(const k of['intervalo_min','folga_semana','semana_troca'])o[k]=+o[k];for(const k of['cargo','codigo','cbo','ctps','horas_mes','admissao'])o[k]=o[k].trim()||null;o.ativo=!!o.ativo;o.email=o.email.trim().toLowerCase();o.nome=o.nome.trim();if(min(o.saida)-min(o.entrada)<=o.intervalo_min||min(o.saida_sabado)-min(o.entrada_sabado)<=o.intervalo_min)throw Error('A saída precisa ser depois da entrada, com espaço para o intervalo.');{const i=+f.dataset.id;if(i&&B.ferias.some(x=>x.funcionaria_id===i)&&o.admissao!==(B.func.find(x=>x.id===i).admissao||null))throw Error('Já há férias lançadas. Exclua os lançamentos antes de mudar a contratação.')}await api.salvaFunc(+f.dataset.id||0,o);await recarrega();fecha()}
 })});
 
-async function entra(){const adm=chk(await sb.rpc('ponto_sou_admin'));eu={admin:adm};api=real;await acerta();V.m=hoje().slice(0,7);await recarrega()}
+async function entra(){const adm=chk(await sb.rpc('ponto_sou_admin'));eu={admin:adm};api=real;const v=await sb.rpc('ponto_versao');vBanco=v.error?null:v.data;await acerta();V.m=hoje().slice(0,7);await recarrega()}
 async function config(){
   if(SUPABASE_URL&&SUPABASE_CHAVE_PUBLICA)return[SUPABASE_URL,SUPABASE_CHAVE_PUBLICA];
   if(!/^https?:/.test(location.protocol))return;
