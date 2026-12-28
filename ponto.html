@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ecossis Ponto</title>
+<meta name="theme-color" content="#2a0a14">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#22070f;--card:#350f1b;--card2:#471725;--line:#6b2f40;--ink:#fbeee6;--soft:#dcb9b4;--gold:#e3bb6b;--ok:#9fd6a3;--bad:#ffa08f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,.relogio{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1.1}
+h1{font-size:26px}h2{font-size:23px}p{margin:0}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card2);padding:8px 14px}
+button{cursor:pointer}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select{width:100%;background:var(--bg)}label{display:grid;gap:4px;font-size:14px;color:var(--soft)}label input,label select{font-size:16px;color:var(--ink)}
+.ouro{background:var(--gold);color:#2a0a14;border-color:var(--gold);font-weight:700}
+.liso{background:none}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px max(16px,4vw);border-bottom:1px solid var(--line)}
+header small{display:block;color:var(--gold);font-size:14px}
+main{max-width:1040px;margin:auto;padding:20px 16px 60px;display:grid;gap:18px}
+.card{background:var(--card);border-radius:16px;padding:18px;display:grid;gap:14px}
+.duas{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.linha{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.entre{justify-content:space-between}
+.soft{color:var(--soft)}.ok{color:var(--ok)}.bad{color:var(--bad)}.gold{color:var(--gold)}
+nav{display:flex;gap:6px}nav button{flex:1;background:none}nav button[aria-current=true]{background:var(--gold);color:#2a0a14;font-weight:700}
+.relogio{font-size:clamp(58px,19vw,104px);text-align:center;color:var(--gold)}
+.bater{min-height:76px;font-size:21px;border-radius:18px}
+.passos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:13px;color:var(--soft)}
+.passos b{display:block;font-size:19px;color:var(--ink)}.passos div{border-top:4px solid var(--line);padding-top:8px}.passos .feito{border-color:var(--gold)}
+.sem{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px}
+.sem div{background:var(--card2);border-radius:10px;padding:8px 1px}.sem .off{background:none;border:1px dashed var(--line);color:var(--soft)}.sem .hj{outline:2px solid var(--gold)}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px}.tot b{display:block;font-size:26px;line-height:1.2}.tot span{font-size:14px;color:var(--soft)}
+table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-weight:600;color:var(--soft);font-size:13px}
+td,th{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+tr[data-dia]{cursor:pointer}tr.off td{color:var(--soft)}
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);width:min(94vw,460px);max-height:90dvh;overflow:auto;padding:20px}
+dialog::backdrop{background:#000a}dialog form,dialog section{display:grid;gap:12px}
+#aviso{position:fixed;inset:auto 16px 20px;margin:auto;max-width:440px;background:var(--ink);color:#2a0a14;padding:14px 18px;border-radius:12px;font-weight:600;z-index:9}
+.demo{background:var(--gold);color:#2a0a14;text-align:center;padding:8px 16px;font-size:14px}.demo button{min-height:44px;background:none;border-color:#2a0a14;margin-left:6px;padding:4px 10px}
+.entrar{max-width:400px;margin:8vh auto 0}
+.papel{display:none}
+[hidden]{display:none!important}
+@media(max-width:560px){table{font-size:14px}td,th{padding:9px 3px}}
+@media print{@page{margin:12mm}:root{color-scheme:light}body{background:#fff;color:#000;font-size:11px}header,nav,.demo,main>*:not(.papel),#aviso{display:none!important}main{padding:0;max-width:none}.papel{display:block}.papel h2{font-size:18px}.papel table{font-size:10.5px;margin:10px 0}.papel td,.papel th{padding:3px 4px;border:1px solid #999;color:#000}.papel .ass{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:44px}.papel .ass div{border-top:1px solid #000;padding-top:4px;text-align:center}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="app"><main><p class="soft">Abrindo o ponto…</p></main></div>
+<dialog id="dlg"></dialog><div id="aviso" role="status" hidden></div>
+<script>
+// Deixe vazio: a página lê o endereço e a chave pública do index.html que está na mesma pasta.
+const SUPABASE_URL = '', SUPABASE_CHAVE_PUBLICA = '';
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const TZ='America/Sao_Paulo', DS=['dom','seg','ter','qua','qui','sex','sáb'], DL=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const TIPOS={feriado:'Feriado',atestado:'Atestado',ferias:'Férias',folga:'Folga extra'}, PASSOS=['Entrada','Saída intervalo','Volta','Saída'];
+
+/* ---------- datas ---------- */
+const fmtD=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'});
+const fmtH=new Intl.DateTimeFormat('pt-BR',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const fmtS=new Intl.DateTimeFormat('pt-BR',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+let desvio=0; const agora=()=>new Date(Date.now()+desvio), hoje=()=>fmtD.format(agora());
+const dia=t=>fmtD.format(new Date(t)), hora=t=>fmtH.format(new Date(t));
+const U=d=>new Date(d+'T12:00:00Z'), iso=x=>x.toISOString().slice(0,10), dow=d=>U(d).getUTCDay();
+const soma=(d,n)=>{const x=U(d);x.setUTCDate(x.getUTCDate()+n);return iso(x)};
+const segunda=d=>soma(d,-((dow(d)+6)%7)), br=d=>d.slice(8)+'/'+d.slice(5,7);
+const diasMes=m=>{const r=[];for(let d=m+'-01';d.slice(0,7)===m;d=soma(d,1))r.push(d);return r};
+const andaMes=(m,n)=>{const x=U(m+'-01');x.setUTCMonth(x.getUTCMonth()+n);return iso(x).slice(0,7)};
+const min=h=>+h.slice(0,2)*60+ +h.slice(3,5), dur=n=>Math.floor(n/60)+'h'+String(n%60).padStart(2,'0');
+const nomeMes=m=>MES[+m.slice(5)-1]+' de '+m.slice(0,4), pri=n=>n.split(' ')[0];
+
+/* ---------- regras do ponto ---------- */
+// Escala do dia: quem trabalha, que horas entra e sai.
+function escala(f,d,b){
+  const esp=b.dias.find(x=>x.data===d&&x.funcionaria_id===f.id)||b.dias.find(x=>x.data===d&&x.funcionaria_id==null);
+  const w=dow(d), troca=b.trocas.some(t=>t.funcionaria_id===f.id&&t.segunda===segunda(d));
+  if(esp)return{off:true,rotulo:TIPOS[esp.tipo]};
+  if(w===0||w===(troca?6:f.folga_semana))return{off:true,rotulo:'Folga'};
+  const e=min(f.entrada),s=min(w===6?f.saida_sabado:f.saida);
+  return{e,s,i:f.intervalo_min,prev:s-e-f.intervalo_min};
+}
+// Apuração. Tolerância: até 5 min por marcação, no máximo 10 min no dia.
+function apura(f,d,b){
+  const ms=b.marc.filter(m=>m.funcionaria_id===f.id&&dia(m.momento)===d).sort((x,y)=>x.momento<y.momento?-1:1);
+  const ok=ms.filter(m=>!m.anulada), h=ok.map(m=>min(hora(m.momento))), es=escala(f,d,b);
+  const r={d,ms,ok,es,trab:0,extra:0,folga:0,atraso:0,falta:0,st:'',cls:'',pend:false}, H=hoje();
+  if(!h.length){
+    if(es.off)r.st=es.rotulo; else if(d<f.inicio||d>H)r.st=''; else if(d===H)r.st='Hoje';
+    else{r.st='Falta';r.falta=es.prev;r.cls='bad'} return r}
+  if(h.length%2){r.st=d===H?'Em andamento':'Falta um registro';r.pend=d!==H;r.cls=d===H?'gold':'bad';return r}
+  for(let k=0;k<h.length;k+=2)r.trab+=h[k+1]-h[k];
+  if(es.off){r.folga=r.trab;r.st=es.rotulo+' trabalhada';if(es.rotulo==='Feriado')r.st='Feriado trabalhado';r.cls='gold';return r}
+  if(d===H&&h.length<4){r.st='Em andamento';r.cls='gold';return r}
+  const parou=h.at(-1)-h[0]-r.trab;
+  let v=[h[0]-es.e, es.s-h.at(-1), parou-es.i]; // positivo = faltou tempo; negativo = sobrou
+  if(v.reduce((a,x)=>a+Math.abs(x),0)<=10)v=v.map(x=>Math.abs(x)<=5?0:x);
+  for(const x of v)x>0?r.atraso+=x:r.extra-=x;
+  if(h.length<4&&es.i){r.pend=true;r.st='Sem intervalo';r.cls='bad'}
+  else if(r.atraso&&r.extra){r.st='Atraso e extra';r.cls='gold'}else if(r.atraso){r.st='Atraso ou saída cedo';r.cls='bad'}else if(r.extra){r.st='Hora extra';r.cls='ok'}else r.st='Normal';
+  return r;
+}
+function mes(f,m,b){const L=diasMes(m).map(d=>apura(f,d,b)),t={trab:0,extra:0,folga:0,atraso:0,falta:0,faltas:0,pend:0,fora:0};
+  for(const r of L){for(const k of['trab','extra','folga','atraso','falta'])t[k]+=r[k];t.faltas+=r.falta>0;t.pend+=r.pend;t.fora+=alertas(r).length}return{L,t}}
+window.__ponto={escala,apura,mes};
+
+/* ---------- localização: lida só no momento do registro ---------- */
+const posicao=()=>new Promise((ok,nao)=>{const t=setTimeout(()=>nao({code:3}),15000);if(!navigator.geolocation)return nao({code:2});
+  navigator.geolocation.getCurrentPosition(p=>{clearTimeout(t);ok({lat:p.coords.latitude,lng:p.coords.longitude,prec:p.coords.accuracy})},e=>{clearTimeout(t);nao(e)},{enableHighAccuracy:true,timeout:12000,maximumAge:0})});
+let pos=null;
+const longe=n=>n==null?'':n<1000?n+' m':(n/1000).toFixed(1).replace('.',',')+' km';
+const local=m=>m.local==='fora'?`fora da loja, a ${longe(m.distancia_m)}`:m.local==='sem_local'?'local não identificado':m.local==='loja'?'na loja':'';
+const alertas=r=>r.ok.filter(m=>m.local==='fora'||m.local==='sem_local');
+
+/* ---------- dados ---------- */
+let sb,api,eu={},V={aba:'hoje',m:hoje().slice(0,7),f:null},B={func:[],marc:[],dias:[],trocas:[],loja:null},demo=false,serie=0;
+const chk=r=>{if(r.error)throw r.error;return r.data};
+const real={
+  async carrega(m){const de=soma(segunda(m+'-01'),0),H=hoje(),a=soma(andaMes(m,1)+'-01',7);
+    const pag=async(ini,fim)=>{let o=[],p;do{p=chk(await sb.from('ponto_marcacoes').select('*').gte('momento',ini+'T00:00:00-03:00').lt('momento',fim+'T00:00:00-03:00').order('id').range(o.length,o.length+999));o=o.concat(p)}while(p.length===1000);return o};
+    const [func,mm,mh,dias,trocas,loja]=await Promise.all([sb.from('ponto_funcionarias').select('*').order('nome').then(chk),pag(de,a),pag(H,soma(H,1)),sb.from('ponto_dias').select('*').then(chk),sb.from('ponto_trocas').select('*').then(chk),sb.from('ponto_local').select('*').then(chk)]);
+    return{func,marc:[...new Map([...mm,...mh].map(x=>[x.id,x])).values()],dias,trocas,loja:loja[0]||null}},
+  salvaLocal:async o=>chk(await sb.from('ponto_local').upsert({id:1,...o})),
+  bater:async p=>chk(await sb.rpc('ponto_bater',{p_lat:p?.lat??null,p_lng:p?.lng??null,p_precisao:p?.prec??null})),
+  ajustar:async(f,t,mo)=>chk(await sb.rpc('ponto_ajustar',{p_funcionaria:f,p_momento:t,p_motivo:mo})),
+  anular:async(id,mo)=>chk(await sb.rpc('ponto_anular',{p_id:id,p_motivo:mo})),
+  async marcaDia(f,d,tipo){let q=sb.from('ponto_dias').delete().eq('data',d);chk(await(f==null?q.is('funcionaria_id',null):q.eq('funcionaria_id',f)));if(tipo)chk(await sb.from('ponto_dias').insert({funcionaria_id:f,data:d,tipo}))},
+  troca:async(f,s,on)=>chk(await(on?sb.from('ponto_trocas').insert({funcionaria_id:f,segunda:s}):sb.from('ponto_trocas').delete().eq('funcionaria_id',f).eq('segunda',s))),
+  salvaFunc:async(id,o)=>chk(await(id?sb.from('ponto_funcionarias').update(o).eq('id',id):sb.from('ponto_funcionarias').insert(o))),
+};
+function fazDemo(){
+  const D={func:[],marc:[],dias:[],trocas:[],loja:{raio_m:150}},H=hoje(),ini=andaMes(H.slice(0,7),-1)+'-01';let id=1;
+  const base={entrada:'09:00',saida:'18:00',saida_sabado:'17:00',intervalo_min:60,inicio:ini,ativo:true};
+  D.func=[{...base,id:1,nome:'Flávia Moura de Carvalho',email:'flavia@exemplo.com',folga_semana:2,semana_troca:1},{...base,id:2,nome:'Márcia Vanessa Soares Sanga',email:'marcia@exemplo.com',folga_semana:3,semana_troca:2}];
+  const bota=(f,d,n)=>{const t=new Date(`${d}T${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}:00-03:00`);if(t<=agora())D.marc.push({id:id++,funcionaria_id:f,momento:t.toISOString(),origem:'app',anulada:false,...(id%37===5||id===D.fora?{local:'fora',distancia_m:2300}:id%53===7?{local:'sem_local'}:{local:'loja',distancia_m:20})})};
+  for(let d=ini,k=0;d<=H;d=soma(d,1),k++)for(const f of D.func){const e=escala(f,d,D);if(e.off)continue;const z=(k*7+f.id*5)%23;if(z===11&&d<H)continue;
+    bota(f.id,d,e.e+(z===4?22:z%5-2));bota(f.id,d,720+z%6);bota(f.id,d,780+z%6);if(!(z===8&&d<H))bota(f.id,d,e.s+(z===15?45:z%4))}
+  const cp=()=>JSON.parse(JSON.stringify(D));
+  return{carrega:async()=>{const c=cp();if(!eu.admin){c.func=c.func.filter(f=>f.id===eu.id);c.marc=c.marc.filter(m=>m.funcionaria_id===eu.id)}return c},
+    bater:async()=>{const m={id:id++,funcionaria_id:eu.id,momento:agora().toISOString(),origem:'app',anulada:false,local:'loja',distancia_m:18};D.marc.push(m);return m},
+    salvaLocal:async o=>{D.loja={...D.loja,...o}},
+    ajustar:async(f,t,mo)=>{if(new Date(t)>agora())throw Error('Esse horário ainda não chegou.');D.marc.push({id:id++,funcionaria_id:f,momento:new Date(t).toISOString(),origem:'ajuste',motivo:mo,anulada:false})},
+    anular:async(i,mo)=>Object.assign(D.marc.find(m=>m.id===i),{anulada:true,motivo_anulacao:mo}),
+    marcaDia:async(f,d,tipo)=>{D.dias=D.dias.filter(x=>!(x.data===d&&x.funcionaria_id===f));if(tipo)D.dias.push({funcionaria_id:f,data:d,tipo})},
+    troca:async(f,s,on)=>{D.trocas=D.trocas.filter(x=>!(x.funcionaria_id===f&&x.segunda===s));if(on)D.trocas.push({funcionaria_id:f,segunda:s})},
+    salvaFunc:async(i,o)=>{i?Object.assign(D.func.find(f=>f.id===i),o):D.func.push({...o,id:Math.max(...D.func.map(f=>f.id))+1,ativo:true})}};
+}
+
+/* ---------- telas ---------- */
+let tAviso;const aviso=t=>{const a=$('#aviso');a.textContent=t;a.hidden=false;clearTimeout(tAviso);tAviso=setTimeout(()=>a.hidden=true,5000);if($('#dlg').open)$('#dlg').append(a);else document.body.append(a)};
+const erro=e=>{console.error(e);const m=String(e?.message||e);aviso(/fetch|network/i.test(m)?'Sem internet. Nada foi registrado; tente de novo.':/Invalid login/i.test(m)?'E-mail ou senha incorretos.':/duplicate/i.test(m)?'Já existe um cadastro com esses dados.':/schema cache|does not exist|Could not find/i.test(m)?'O ponto ainda não foi criado no Supabase. Rode o arquivo ponto-supabase.sql.':m)};
+const topo=sub=>`${demo?`<div class="demo">Demonstração com horários inventados<button data-a="ver">${eu.admin?'Ver como Flávia':'Ver como dono'}</button></div>`:''}<header><div><h1>Ecossis Ponto</h1><small>${esc(sub)}</small></div><button class="liso" data-a="sair">Sair</button></header>`;
+const horas=r=>r.ok.map(m=>hora(m.momento)+(m.origem==='ajuste'?'*':''));
+const totais=t=>`<div class="tot"><div><b>${dur(t.trab)}</b><span>Trabalhadas</span></div><div><b class="ok">${dur(t.extra)}</b><span>Extras em dia normal</span></div><div><b class="gold">${dur(t.folga)}</b><span>Em folga ou feriado</span></div><div><b class="${t.atraso?'bad':''}">${dur(t.atraso)}</b><span>Atrasos e saídas cedo</span></div><div><b class="${t.faltas?'bad':''}">${t.faltas}</b><span>Faltas</span></div></div>${t.pend?`<p class="bad">${t.pend} ${t.pend>1?'dias precisam':'dia precisa'} de conferência antes de fechar o mês.</p>`:''}${t.fora?`<p class="gold">${t.fora} ${t.fora>1?'registros':'registro'} fora da loja ou sem local identificado.</p>`:''}`;
+const tabela=(L,adm)=>`<table><thead><tr><th>Dia</th><th>Registros</th><th>Total</th><th>Situação</th></tr></thead><tbody>${L.map(r=>`<tr class="${r.es.off&&!r.ok.length?'off':''}" ${adm?`data-dia="${r.d}" tabindex="0"`:''}><td>${br(r.d)}<br><span class="soft">${DS[dow(r.d)]}</span></td><td>${horas(r).join(' ')}</td><td>${r.trab?dur(r.trab):''}</td><td class="${r.cls}">${r.st}${r.extra?`<br>+${dur(r.extra)}`:''}${r.atraso?`<br>−${dur(r.atraso)}`:''}${r.ok.some(m=>m.local==='fora')?'<br><span class="bad">Fora da loja</span>':r.ok.some(m=>m.local==='sem_local')?'<br><span class="gold">Sem local</span>':''}</td></tr>`).join('')}</tbody></table>`;
+const navMes=()=>`<div class="linha entre"><button data-a="mes" data-n="-1" aria-label="Mês anterior">‹</button><h2>${nomeMes(V.m)}</h2><button data-a="mes" data-n="1" aria-label="Próximo mês">›</button></div>`;
+
+function telaFunc(){
+  const f=B.func[0];if(!f)return semCadastro();
+  const H=hoje(),r=apura(f,H,B),n=r.ok.length,{L,t}=mes(f,V.m,B),s=segunda(H);
+  $('#app').innerHTML=topo(f.nome)+`<main><section class="card"><div class="relogio" id="rel">--:--</div>
+  <p class="soft" style="text-align:center">${DL[dow(H)]}, ${+H.slice(8)} de ${MES[+H.slice(5,7)-1]}${r.es.off?` · ${r.es.rotulo}`:''}</p>
+  <button class="ouro bater" data-a="bater">${n<4?'Registrar '+['entrada','saída para o intervalo','volta do intervalo','saída'][n]:'Fazer outro registro'}</button>
+  <div class="passos">${PASSOS.map((p,i)=>`<div class="${i<n?'feito':''}"><b>${i<n?hora(r.ok[i].momento):'--:--'}</b>${p}</div>`).join('')}</div></section>
+  <section class="card"><h2>Minha semana</h2><div class="sem">${[0,1,2,3,4,5,6].map(i=>{const d=soma(s,i),e=escala(f,d,B);return`<div class="${e.off?'off':''} ${d===H?'hj':''}"><b>${DS[dow(d)]}</b><br>${e.off?(e.rotulo==='Folga'?'folga':esc(e.rotulo.toLowerCase())):`${e.e/60|0}h às ${e.s/60|0}h`}</div>`}).join('')}</div></section>
+  <section class="card">${navMes()}${totais(t)}${tabela(L.filter(x=>x.d<=H&&x.d>=f.inicio||x.ok.length).reverse())}<p class="soft">* horário incluído pelo dono</p></section></main>`;
+  tique();
+}
+function telaDono(){
+  const H=hoje(),at=B.func.filter(f=>f.ativo);if(!B.func.some(f=>f.id===V.f))V.f=(at[0]||B.func[0])?.id;
+  let c='';
+  if(V.aba==='hoje'){const mn=min(hora(agora()));
+    c=`<div class="linha entre"><h2>${DL[dow(H)]}, ${br(H)}</h2><div class="gold" id="rel" style="font-size:22px"></div></div><div class="duas">${at.map(f=>{const r=apura(f,H,B),n=r.ok.length,e=r.es;
+      const [s,k]=n?n%2?['Trabalhando','ok']:n<4&&!(e.s<=mn)?['Em intervalo','gold']:['Encerrou o dia','soft']:e.off?[e.rotulo,'soft']:mn>e.e+5?['Ainda não chegou','bad']:['Entra às '+f.entrada.slice(0,5),'soft'];
+      return`<section class="card"><div><h2>${esc(pri(f.nome))}</h2><p class="${k}" style="font-size:20px;font-weight:600">${s}</p></div><div class="passos">${PASSOS.map((p,i)=>`<div class="${i<n?'feito':''}"><b>${i<n?hora(r.ok[i].momento):'--:--'}</b>${p}</div>`).join('')}</div>${alertas(r).map(m=>`<p class="${m.local==='fora'?'bad':'gold'}">${hora(m.momento)}: ${local(m)}</p>`).join('')}<button data-a="abremes" data-f="${f.id}">Ver o mês</button></section>`}).join('')}</div>`}
+  if(V.aba==='mes'){const f=B.func.find(x=>x.id===V.f);if(f){const {L,t}=mes(f,V.m,B),segs=diasMes(V.m).filter(d=>dow(d)===1);
+    c=`<label>Funcionária<select id="self">${B.func.map(x=>`<option value="${x.id}" ${x.id===f.id?'selected':''}>${esc(x.nome)}${x.ativo?'':' (inativa)'}</option>`).join('')}</select></label>
+    <section class="card">${navMes()}${totais(t)}<div class="linha"><button class="ouro" data-a="imprimir">Imprimir espelho</button><button data-a="csv">Baixar planilha</button></div></section>
+    <section class="card"><h2>Troca da ${DL[f.folga_semana]} pelo sábado</h2><p class="soft">Toque na semana em que ela vai folgar sábado e domingo e trabalhar na ${DL[f.folga_semana]}.</p><div class="linha">${segs.map((s,i)=>{const on=B.trocas.some(x=>x.funcionaria_id===f.id&&x.segunda===s);return`<button class="${on?'ouro':''}" aria-pressed="${on}" data-a="troca" data-s="${s}" data-on="${on?'':1}">${br(s)} a ${br(soma(s,6))}${i+1===f.semana_troca?' · prevista':''}</button>`}).join('')}</div></section>
+    <section class="card"><p class="soft">Toque em um dia para corrigir um registro ou marcar feriado, atestado ou férias.</p>${tabela(L,true)}<p class="soft">* horário incluído por você</p></section>${papel(f,L,t)}`}}
+  if(V.aba==='equipe')c=`<section class="card"><div><h2>Local da loja</h2><p class="${B.loja?'soft':'bad'}">${B.loja?'Definido. Registros além dessa distância aparecem como fora da loja.':'Ainda não definido. Toque no botão estando dentro da loja, de preferência pelo celular.'}</p></div>${B.loja?`<label>Distância aceita<select id="raio">${[100,150,200,300].map(n=>`<option value="${n}" ${n===B.loja.raio_m?'selected':''}>${n} metros</option>`).join('')}</select></label>`:''}<button class="${B.loja?'':'ouro'}" data-a="${B.loja?'pedelocal':'local'}">${B.loja?'Redefinir local':'Definir local da loja'}</button></section><div class="duas">${B.func.map(f=>`<section class="card"><div><h2>${esc(f.nome)}</h2><p class="soft">${esc(f.email)}${f.ativo?'':' · inativa'}</p></div><p>Seg a sex das ${f.entrada.slice(0,5)} às ${f.saida.slice(0,5)}, sábado até ${f.saida_sabado.slice(0,5)}, intervalo de ${f.intervalo_min} min.<br>Folga na ${DL[f.folga_semana]} e no domingo. Troca prevista na ${f.semana_troca}ª semana.</p><button data-a="editaf" data-f="${f.id}">Editar</button></section>`).join('')}</div><button data-a="editaf" data-f="">Cadastrar funcionária</button>`;
+  $('#app').innerHTML=topo('Matriz')+`<main><nav>${[['hoje','Hoje'],['mes','Mês'],['equipe','Equipe']].map(([k,n])=>`<button data-a="aba" data-k="${k}" aria-current="${V.aba===k}">${n}</button>`).join('')}</nav>${c}</main>`;
+  tique();
+}
+const papel=(f,L,t)=>`<section class="papel"><h2>Espelho de ponto · ${nomeMes(V.m)}</h2><p>Flor de Maria<br>Funcionária: ${esc(f.nome)}</p><table><thead><tr><th>Dia</th><th>Registros</th><th>Trabalhadas</th><th>Extras</th><th>Folga/feriado</th><th>Atraso</th><th>Situação</th></tr></thead><tbody>${L.map(r=>`<tr><td>${br(r.d)} ${DS[dow(r.d)]}</td><td>${horas(r).join('  ')}</td>${['trab','extra','folga','atraso'].map(k=>`<td>${r[k]?dur(r[k]):''}</td>`).join('')}<td>${r.st}</td></tr>`).join('')}<tr><th>Total</th><th></th>${['trab','extra','folga','atraso'].map(k=>`<th>${dur(t[k])}</th>`).join('')}<th>Faltas: ${t.faltas}</th></tr></tbody></table><p>* Horário incluído manualmente. Tolerância de 5 minutos por registro, até 10 minutos por dia.</p>${L.flatMap(r=>r.ms.filter(m=>m.origem==='ajuste'||m.anulada).map(m=>`<p>${br(r.d)} ${hora(m.momento)}: ${m.origem==='ajuste'?'incluído, '+esc(m.motivo):''}${m.anulada?' desconsiderado, '+esc(m.motivo_anulacao):''}</p>`)).join('')}<div class="ass"><div>${esc(f.nome)}</div><div>Flor de Maria</div></div></section>`;
+const semCadastro=()=>{$('#app').innerHTML=topo('')+'<main><section class="card"><h2>Este login não está no ponto</h2><p>O e-mail precisa ser igual ao cadastrado na aba Equipe. Para o dono, igual ao informado no arquivo do Supabase.</p></section></main>'};
+function telaEntrar(cfg){
+  $('#app').innerHTML=`<main class="entrar"><h1 style="font-size:38px">Ecossis Ponto</h1>${cfg?`<form class="card" id="fentrar"><label>E-mail<input id="email" type="email" autocomplete="username" required></label><label>Senha<input id="senha" type="password" autocomplete="current-password" required></label><button class="ouro">Entrar</button></form>`:`<section class="card"><h2>Falta colocar no site</h2><p>Envie este arquivo para a mesma pasta do Ecossis no GitHub. Ele se conecta sozinho ao Supabase. Até lá, use a demonstração.</p></section>`}<button data-a="demo">Ver demonstração</button></main>`;
+}
+const pinta=()=>eu.admin?telaDono():telaFunc();
+async function recarrega(){const s=++serie,b=await api.carrega(V.m);if(s!==serie)return;B=b;pinta()}
+function tique(){const r=$('#rel');if(r)r.textContent=fmtS.format(agora())}setInterval(tique,1000);
+setInterval(()=>{if(api&&!demo&&!document.hidden&&!$('#dlg').open&&document.activeElement?.tagName!=='SELECT')recarrega().catch(()=>{})},30000);
+document.addEventListener('visibilitychange',()=>{if(api&&!demo&&!document.hidden&&!$('#dlg').open){acerta();recarrega().catch(()=>{})}});
+const acerta=async()=>{const a=Date.now(),r=await sb.rpc('ponto_agora');if(!r.error)desvio=new Date(r.data)-(a+Date.now())/2};
+const abre=h=>{document.body.append($('#aviso'));$('#dlg').innerHTML=h;if(!$('#dlg').open)$('#dlg').showModal()}, fecha=()=>{document.body.append($('#aviso'));$('#dlg').close()};
+
+function dlgDia(d){
+  const f=B.func.find(x=>x.id===V.f),r=apura(f,d,B),e=B.dias.find(x=>x.data===d&&x.funcionaria_id===f.id)||B.dias.find(x=>x.data===d&&x.funcionaria_id==null);
+  abre(`<section><div class="linha entre"><h2>${esc(pri(f.nome))}, ${br(d)}</h2><button class="liso" data-a="fecha">Fechar</button></div>
+  ${r.ms.map(m=>`<div class="linha entre"><span>${m.anulada?`<s>${hora(m.momento)}</s> <span class="soft">desconsiderado: ${esc(m.motivo_anulacao)}</span>`:`<b>${hora(m.momento)}</b> <span class="soft">${m.origem==='ajuste'?'incluído: '+esc(m.motivo):'pelo celular'+(local(m)?', '+local(m):'')}</span>`}</span>${m.anulada?'':`<button data-a="anula" data-id="${m.id}" data-d="${d}">Desconsiderar</button>`}</div>`).join('')||'<p class="soft">Nenhum registro neste dia.</p>'}
+  <form id="fajuste" data-d="${d}" class="card" style="background:var(--card2)"><b>Incluir horário esquecido</b><label>Horário<input id="ajh" type="time" required></label><label>Motivo<input id="ajm" required placeholder="Ex.: esqueceu de registrar a volta"></label><button class="ouro">Incluir</button></form>
+  <label>Tipo do dia<select id="tipod" data-d="${d}"><option value="">Seguir a escala</option>${Object.entries(TIPOS).map(([k,n])=>`<option value="${k}" ${e?.tipo===k?'selected':''}>${n}${k==='feriado'?' (vale para todas)':''}</option>`).join('')}</select></label></section>`);
+}
+function dlgFunc(id){const f=B.func.find(x=>x.id===id)||{nome:'',email:'',entrada:'09:00',saida:'18:00',saida_sabado:'17:00',intervalo_min:60,folga_semana:1,semana_troca:1,inicio:hoje(),ativo:true};
+  const c=(k,n,t)=>`<label>${n}<input name="${k}" type="${t}" value="${esc(t==='time'?f[k].slice(0,5):f[k])}" ${t==='number'?'min="0" max="240"':''} required></label>`;
+  abre(`<form id="ffunc" data-id="${id||''}"><h2>${id?'Editar':'Cadastrar'} funcionária</h2>${c('nome','Nome completo','text')}${c('email','E-mail do login no Supabase','email')}${c('entrada','Entrada','time')}${c('saida','Saída de segunda a sexta','time')}${c('saida_sabado','Saída no sábado','time')}${c('intervalo_min','Intervalo em minutos','number')}
+  <label>Folga fixa, além do domingo<select name="folga_semana">${[1,2,3,4,5].map(i=>`<option value="${i}" ${i===f.folga_semana?'selected':''}>${DL[i]}</option>`).join('')}</select></label><label>Semana do mês em que pode trocar<select name="semana_troca">${[1,2,3,4].map(i=>`<option value="${i}" ${i===f.semana_troca?'selected':''}>${i}ª semana</option>`).join('')}</select></label>${c('inicio','Contar faltas a partir de','date')}
+  <label>Situação<select name="ativo"><option value="1">Ativa</option><option value="" ${f.ativo?'':'selected'}>Inativa</option></select></label><p class="soft">Mudar o horário recalcula também os meses anteriores. Imprima os espelhos antes.</p><button class="ouro">Salvar</button><button type="button" data-a="fecha">Cancelar</button></form>`)}
+const papelDemo=adm=>{eu=adm?{admin:true}:{id:1};V.m=hoje().slice(0,7);return recarrega()};
+
+const A={
+  demo(){demo=true;desvio=0;api=fazDemo();return papelDemo(true)}, ver(){return papelDemo(!eu.admin)},
+  async sair(){if(demo){demo=false;api=null;eu={};return inicia()}await sb.auth.signOut({scope:'local'});api=null;eu={};telaEntrar(true)},
+  aba(b){V.aba=b.k;pinta()}, mes(b){V.m=andaMes(V.m,+b.n);return recarrega()}, abremes(b){V.f=+b.f;V.aba='mes';pinta();scrollTo(0,0)},
+  async local(){if(demo){aviso('Na demonstração o local já vem definido.');return fecha()}
+    let p;try{p=await posicao()}catch(e){throw Error(e.code===1?'Libere a localização para este site nas configurações do navegador.':'Não consegui ler a localização. Confira se o GPS está ligado e tente de novo.')}
+    if(p.prec>100)throw Error(`A leitura está imprecisa (${Math.round(p.prec)} m). Use o celular com o GPS ligado, perto da porta.`);
+    await api.salvaLocal({lat:p.lat,lng:p.lng,raio_m:B.loja?.raio_m||150});await recarrega();if($('#dlg').open)fecha();aviso('Local da loja definido.')},
+  pedelocal(){abre('<section><h2>Redefinir local da loja</h2><p>O ponto de referência passa a ser onde você está agora. Os registros anteriores não mudam.</p><button class="ouro" data-a="local">Estou na loja, redefinir</button><button data-a="fecha">Cancelar</button></section>')},
+  bater(){pos=demo?Promise.resolve(null):posicao().catch(()=>null);const n=apura(B.func[0],hoje(),B).ok.length;abre(`<section style="text-align:center"><h2>${n<4?PASSOS[n]:'Outro registro'}</h2><p style="font-size:42px" class="gold">${hora(agora())}</p><p class="soft">A localização é lida só agora, para conferir se você está na loja. Fica guardada apenas a distância.</p><button class="ouro bater" data-a="confirma">Confirmar registro</button><button data-a="fecha">Cancelar</button></section>`)},
+  async confirma(b,el){el.textContent='Registrando…';let m;try{m=await api.bater(await pos)}catch(e){el.textContent='Confirmar registro';throw e}abre(`<section style="text-align:center"><h2>Ponto registrado</h2><p style="font-size:42px" class="ok">${hora(m.momento)}</p><p>${br(dia(m.momento))} · registro nº ${m.id}</p>${local(m)?`<p class="${m.local==='loja'?'soft':'gold'}">${local(m)[0].toUpperCase()+local(m).slice(1)}${m.local==='sem_local'?'. O registro valeu. Para as próximas vezes, permita a localização no navegador.':''}</p>`:''}<button class="ouro" data-a="fecha">Pronto</button></section>`);await recarrega()},
+  fecha, imprimir(){try{window.print()}catch(e){erro(e)}},
+  async troca(b){await api.troca(V.f,b.s,!!b.on);await recarrega()}, editaf(b){dlgFunc(+b.f||0)},
+  anula(b){abre(`<form id="fanula" data-id="${b.id}" data-d="${b.d}"><h2>Desconsiderar registro</h2><p class="soft">Ele sai da conta, mas continua guardado no histórico. Não dá para voltar atrás; se precisar, inclua o horário de novo.</p><label>Motivo<input id="anm" required placeholder="Ex.: registrou duas vezes"></label><button class="ouro">Desconsiderar</button><button type="button" data-a="fecha">Cancelar</button></form>`)},
+  csv(){const f=B.func.find(x=>x.id===V.f),{L,t}=mes(f,V.m,B),q=x=>`"${String(x).replace(/"/g,'""')}"`,h=n=>n?`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`:'';
+    const R=[['Funcionária',f.nome],['Mês',nomeMes(V.m)],[],['Data','Dia','Registros','Trabalhadas','Extras em dia normal','Horas em folga ou feriado','Atrasos e saídas cedo','Horas de falta','Situação'],...L.map(r=>[r.d.split('-').reverse().join('/'),DS[dow(r.d)],horas(r).join(' '),h(r.trab),h(r.extra),h(r.folga),h(r.atraso),h(r.falta),r.st]),['Total','','',h(t.trab),h(t.extra),h(t.folga),h(t.atraso),h(t.falta),'Faltas: '+t.faltas]];
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+R.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download=`ponto-${pri(f.nome).normalize('NFD').replace(/[^\w]/g,'').toLowerCase()}-${V.m}.csv`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)}
+};
+const roda=async(el,fn)=>{if(el)el.disabled=true;try{await fn()}catch(e){erro(e)}finally{if(el)el.disabled=false}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)return void roda(b,()=>A[b.dataset.a](b.dataset,b));const t=e.target.closest('tr[data-dia]');if(t)dlgDia(t.dataset.dia)});
+document.addEventListener('keydown',e=>{const t=e.target.closest?.('tr[data-dia]');if(t&&e.key==='Enter')dlgDia(t.dataset.dia)});
+document.addEventListener('change',e=>{const x=e.target;if(x.id==='self'){V.f=+x.value;pinta()}
+  if(x.id==='raio')roda(x,async()=>{const {lat,lng}=B.loja;await api.salvaLocal({lat,lng,raio_m:+x.value});await recarrega();aviso('Distância atualizada.')});
+  if(x.id==='tipod')roda(x,async()=>{const d=x.dataset.d,v=x.value;if(v==='feriado'){await api.marcaDia(V.f,d,'');await api.marcaDia(null,d,v)}else{if(B.dias.some(y=>y.data===d&&y.funcionaria_id==null))await api.marcaDia(null,d,'');await api.marcaDia(V.f,d,v)}await recarrega();aviso('Dia atualizado.')})});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,b=f.querySelector('button.ouro');roda(b,async()=>{
+  if(f.id==='fentrar'){chk(await sb.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#senha').value}));await entra()}
+  if(f.id==='fajuste'){const d=f.dataset.d;await api.ajustar(V.f,`${d}T${$('#ajh').value}:00-03:00`,$('#ajm').value.trim());await recarrega();dlgDia(d)}
+  if(f.id==='fanula'){const d=f.dataset.d;await api.anular(+f.dataset.id,$('#anm').value.trim());await recarrega();dlgDia(d)}
+  if(f.id==='ffunc'){const o=Object.fromEntries(new FormData(f));for(const k of['intervalo_min','folga_semana','semana_troca'])o[k]=+o[k];o.ativo=!!o.ativo;o.email=o.email.trim().toLowerCase();o.nome=o.nome.trim();if(min(o.saida)-min(o.entrada)<=o.intervalo_min||min(o.saida_sabado)-min(o.entrada)<=o.intervalo_min)throw Error('A saída precisa ser depois da entrada, com espaço para o intervalo.');await api.salvaFunc(+f.dataset.id||0,o);await recarrega();fecha()}
+})});
+
+async function entra(){const adm=chk(await sb.rpc('ponto_sou_admin'));eu={admin:adm};api=real;await acerta();V.m=hoje().slice(0,7);await recarrega()}
+async function config(){
+  if(SUPABASE_URL&&SUPABASE_CHAVE_PUBLICA)return[SUPABASE_URL,SUPABASE_CHAVE_PUBLICA];
+  if(!/^https?:/.test(location.protocol))return;
+  try{const r=await fetch('index.html');if(!r.ok)return;const t=await r.text(),u=t.match(/https:\/\/[a-z0-9]{20}\.supabase\.co/)?.[0];
+    const k=[...t.matchAll(/sb_publishable_[\w-]+|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+/g)].map(x=>x[0]).find(x=>{if(x[0]==='s')return true;try{return JSON.parse(atob(x.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role==='anon'}catch{return false}});
+    if(u&&k)return[u,k]}catch{}
+}
+async function inicia(){
+  const c=await config();if(!c||!window.supabase)return telaEntrar(false);
+  sb??=supabase.createClient(c[0],c[1],{auth:{storageKey:'ecossis-ponto'}});
+  const {data}=await sb.auth.getSession();if(!data.session)return telaEntrar(true);
+  try{await entra()}catch(e){telaEntrar(true);erro(e)}
+}
+inicia();
+}
+</script></body></html>
