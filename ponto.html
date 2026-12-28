@@ -23,7 +23,7 @@ main{max-width:1040px;margin:auto;padding:20px 16px 60px;display:grid;gap:18px}
 .duas{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .linha{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.entre{justify-content:space-between}
 .soft{color:var(--soft)}.ok{color:var(--ok)}.bad{color:var(--bad)}.gold{color:var(--gold)}
-nav{display:flex;gap:6px}nav button{flex:1;background:none}nav button[aria-current=true]{background:var(--gold);color:#2a0a14;font-weight:700}
+nav{display:flex;gap:4px}nav button{flex:1 1 auto;background:none;padding:8px 4px;font-size:15px}.item{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}#foto{width:100%;border-radius:10px;background:#fff}nav button[aria-current=true]{background:var(--gold);color:#2a0a14;font-weight:700}
 .relogio{font-size:clamp(58px,19vw,104px);text-align:center;color:var(--gold)}
 .bater{min-height:76px;font-size:21px;border-radius:18px}
 .passos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:13px;color:var(--soft)}
@@ -76,8 +76,11 @@ const min=h=>+h.slice(0,2)*60+ +h.slice(3,5), dur=n=>Math.floor(n/60)+'h'+String
 const nomeMes=m=>MES[+m.slice(5)-1]+' de '+m.slice(0,4), pri=n=>n.split(' ')[0];
 
 /* ---------- regras do ponto ---------- */
+const fimDe=x=>soma(x.inicio,x.dias-1), brA=d=>d.split('-').reverse().join('/'), entre=(a,b)=>Math.round((U(b)-U(a))/864e5);
 // Escala do dia: quem trabalha, que horas entra e sai.
 function escala(f,d,b){
+  if((b.ferias||[]).some(x=>x.funcionaria_id===f.id&&x.inicio&&d>=x.inicio&&d<=fimDe(x)))return{off:true,rotulo:'Férias'};
+  if((b.atest||[]).some(x=>x.funcionaria_id===f.id&&x.status==='aceito'&&d>=x.inicio&&d<=fimDe(x)))return{off:true,rotulo:'Atestado'};
   const esp=b.dias.find(x=>x.data===d&&x.funcionaria_id===f.id)||b.dias.find(x=>x.data===d&&x.funcionaria_id==null);
   const w=dow(d), troca=b.trocas.some(t=>t.funcionaria_id===f.id&&t.segunda===segunda(d));
   if(esp)return{off:true,rotulo:TIPOS[esp.tipo]};
@@ -95,7 +98,7 @@ function apura(f,d,b){
     else{r.st='Falta';r.falta=es.prev;r.cls='bad'} return r}
   if(h.length%2){r.st=d===H?'Em andamento':'Falta um registro';r.pend=d!==H;r.cls=d===H?'gold':'bad';return r}
   for(let k=0;k<h.length;k+=2)r.trab+=h[k+1]-h[k];
-  if(es.off){r.folga=r.trab;r.st=es.rotulo+' trabalhada';if(es.rotulo==='Feriado')r.st='Feriado trabalhado';r.cls='gold';return r}
+  if(es.off){r.folga=r.trab;r.st=es.rotulo+' trabalhada';if(es.rotulo!=='Folga')r.st={Feriado:'Feriado trabalhado','Férias':'Trabalhou nas férias',Atestado:'Trabalhou com atestado'}[es.rotulo]||r.st;r.cls='gold';return r}
   if(d===H&&h.length<4){r.st='Em andamento';r.cls='gold';return r}
   const parou=h.at(-1)-h[0]-r.trab;
   let v=[h[0]-es.e, es.s-h.at(-1), parou-es.i]; // positivo = faltou tempo; negativo = sobrou
@@ -107,7 +110,50 @@ function apura(f,d,b){
 }
 function mes(f,m,b){const L=diasMes(m).map(d=>apura(f,d,b)),t={trab:0,extra:0,folga:0,atraso:0,falta:0,faltas:0,pend:0,fora:0};
   for(const r of L){for(const k of['trab','extra','folga','atraso','falta'])t[k]+=r[k];t.faltas+=r.falta>0;t.pend+=r.pend;t.fora+=alertas(r).length}return{L,t}}
-window.__ponto={escala,apura,mes};
+/* ---------- férias ---------- */
+const maisAnos=(d,n)=>{const y=+d.slice(0,4)+n,r=y+d.slice(4);return d.slice(5)==='02-29'&&new Date(Date.UTC(y,1,29)).getUTCMonth()!==1?y+'-03-01':r};
+// Cada 12 meses de casa formam um período de 30 dias, a tirar nos 12 meses seguintes.
+function periodos(f,b){
+  const H=hoje(),R=[];if(!f.admissao)return R;
+  for(let k=0;maisAnos(f.admissao,k)<=H;k++){
+    const ini=maisAnos(f.admissao,k),fim=soma(maisAnos(f.admissao,k+1),-1),limite=soma(maisAnos(f.admissao,k+2),-1);
+    const L=(b.ferias||[]).filter(x=>x.funcionaria_id===f.id&&x.periodo===ini).sort((x,y)=>(x.inicio||'')<(y.inicio||'')?-1:1);
+    const saldo=30-L.reduce((a,x)=>a+x.dias+x.abono,0),formado=fim<H,ate=soma(limite,1-Math.max(saldo,1)),falta=entre(H,ate);
+    const st=!formado?'forma':saldo<=0?'ok':limite<H?'vencida':falta<0?'tarde':falta<=90?'perto':'livre';
+    R.push({ini,fim,limite,L,saldo,formado,ate,st});
+  }
+  return R;
+}
+// Avisos sobre um agendamento. duro = não dá para salvar.
+function confere(f,p,ini,dias,abono,b){
+  const duro=[],leve=[],fim=soma(ini,dias-1),G=p.L.filter(x=>x.inicio),H=hoje();
+  if(dias+abono>p.saldo)duro.push(`Passa do saldo: restam ${p.saldo} dias neste período.`);
+  if((b.ferias||[]).some(x=>x.funcionaria_id===f.id&&x.inicio&&ini<=fimDe(x)&&x.inicio<=fim))duro.push('Já há férias marcadas nessas datas.');
+  if(G.length>=3)duro.push('As férias só podem ser divididas em até 3 partes.');
+  if(ini<=p.fim)leve.push(`O período só se completa em ${brA(p.fim)}. Férias antes disso são antecipadas.`);
+  if(fim>p.limite)leve.push(`Termina depois do prazo de ${brA(p.limite)}. Pode gerar pagamento em dobro.`);
+  if(dias<5)leve.push('Cada parte precisa ter pelo menos 5 dias corridos.');
+  const resto=p.saldo-dias-abono;
+  if(resto>=0&&!p.L.some(x=>!x.inicio)&&Math.max(dias,resto,...G.map(x=>x.dias))<14)leve.push('Uma das partes precisa ter pelo menos 14 dias corridos.');
+  if(resto>0&&resto<5)leve.push(`Sobrariam ${resto} dias, menos que o mínimo de 5 por parte.`);
+  if(resto>0&&G.length===2)leve.push(`Esta seria a 3ª e última parte, e ainda sobrariam ${resto} dias.`);
+  const d2=[1,2].map(n=>soma(ini,n)).find(d=>{const w=dow(d);return w===0||w===f.folga_semana||b.dias.some(x=>x.data===d&&x.tipo==='feriado')});
+  if(d2)leve.push(`Começa a menos de 2 dias de folga ou feriado (${br(d2)}), o que a CLT não permite.`);
+  if(ini>=H&&entre(H,ini)<30)leve.push('O aviso por escrito deve ser dado 30 dias antes.');
+  if(abono)leve.push('A venda de dias precisa ser pedida por ela.');
+  return{duro,leve,fim};
+}
+window.__ponto={escala,apura,mes,periodos,confere};
+
+/* ---------- arquivo do atestado ---------- */
+async function preparaFoto(a){
+  if(!a)throw Error('Escolha a foto do atestado.');
+  if(a.type.startsWith('image/'))try{const im=await createImageBitmap(a),k=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    const b=await new Promise(z=>c.toBlob(z,'image/jpeg',.82));if(b)return{b,ext:'jpg'}}catch{}
+  else if(a.type!=='application/pdf')throw Error('Envie uma foto ou um PDF.');
+  if(a.size>5*1024*1024)throw Error('O arquivo passa de 5 MB. Tire uma foto ou reduza o PDF.');
+  return{b:a,ext:a.type==='application/pdf'?'pdf':(a.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')};
+}
 
 /* ---------- localização: lida só no momento do registro ---------- */
 const posicao=()=>new Promise((ok,nao)=>{const t=setTimeout(()=>nao({code:3}),15000);if(!navigator.geolocation)return nao({code:2});
@@ -118,13 +164,19 @@ const local=m=>m.local==='fora'?`fora da loja, a ${longe(m.distancia_m)}`:m.loca
 const alertas=r=>r.ok.filter(m=>m.local==='fora'||m.local==='sem_local');
 
 /* ---------- dados ---------- */
-let sb,api,eu={},V={aba:'hoje',m:hoje().slice(0,7),f:null},B={func:[],marc:[],dias:[],trocas:[],loja:null,emp:null},demo=false,serie=0;
+let sb,api,eu={},V={aba:'hoje',m:hoje().slice(0,7),f:null},B={func:[],marc:[],dias:[],trocas:[],loja:null,emp:null,ferias:[],atest:[]},demo=false,serie=0;
 const chk=r=>{if(r.error)throw r.error;return r.data};
 const real={
   async carrega(m){const de=soma(segunda(m+'-01'),0),H=hoje(),a=soma(andaMes(m,1)+'-01',7);
     const pag=async(ini,fim)=>{let o=[],p;do{p=chk(await sb.from('ponto_marcacoes').select('*').gte('momento',ini+'T00:00:00-03:00').lt('momento',fim+'T00:00:00-03:00').order('id').range(o.length,o.length+999));o=o.concat(p)}while(p.length===1000);return o};
-    const [func,mm,mh,dias,trocas,loja,emp]=await Promise.all([sb.from('ponto_funcionarias').select('*').order('nome').then(chk),pag(de,a),pag(H,soma(H,1)),sb.from('ponto_dias').select('*').then(chk),sb.from('ponto_trocas').select('*').then(chk),sb.from('ponto_local').select('*').then(chk),sb.from('ponto_empresa').select('*').then(x=>x.data||[])]);
-    return{func,marc:[...new Map([...mm,...mh].map(x=>[x.id,x])).values()],dias,trocas,loja:loja[0]||null,emp:emp[0]||null}},
+    const [func,mm,mh,dias,trocas,loja,emp,ferias,atest]=await Promise.all([sb.from('ponto_funcionarias').select('*').order('nome').then(chk),pag(de,a),pag(H,soma(H,1)),sb.from('ponto_dias').select('*').then(chk),sb.from('ponto_trocas').select('*').then(chk),sb.from('ponto_local').select('*').then(chk),...['ponto_empresa','ponto_ferias','ponto_atestados'].map(t=>sb.from(t).select('*').order('id').then(x=>x.data||[]))]);
+    return{func,marc:[...new Map([...mm,...mh].map(x=>[x.id,x])).values()],dias,trocas,loja:loja[0]||null,emp:emp[0]||null,ferias,atest}},
+  poeFerias:async o=>chk(await sb.from('ponto_ferias').insert(o)),
+  tiraFerias:async id=>chk(await sb.from('ponto_ferias').delete().eq('id',id)),
+  async enviaAtest(o,{b,ext}){const arquivo=`${o.funcionaria_id}/${o.inicio}-${Date.now()}.${ext}`;chk(await sb.storage.from('ponto-atestados').upload(arquivo,b,{contentType:b.type}));chk(await sb.from('ponto_atestados').insert({...o,arquivo}))},
+  mudaAtest:async(id,status)=>chk(await sb.from('ponto_atestados').update({status}).eq('id',id)),
+  async apagaAtest(x){chk(await sb.storage.from('ponto-atestados').remove([x.arquivo]));chk(await sb.from('ponto_atestados').delete().eq('id',x.id))},
+  verAtest:async x=>chk(await sb.storage.from('ponto-atestados').createSignedUrl(x.arquivo,300)).signedUrl,
   salvaEmp:async o=>chk(await sb.from('ponto_empresa').upsert({id:1,...o})),
   salvaLocal:async o=>chk(await sb.from('ponto_local').upsert({id:1,...o})),
   bater:async p=>chk(await sb.rpc('ponto_bater',{p_lat:p?.lat??null,p_lng:p?.lng??null,p_precisao:p?.prec??null})),
@@ -135,16 +187,23 @@ const real={
   salvaFunc:async(id,o)=>chk(await(id?sb.from('ponto_funcionarias').update(o).eq('id',id):sb.from('ponto_funcionarias').insert(o))),
 };
 function fazDemo(){
-  const D={func:[],marc:[],dias:[],trocas:[],loja:{raio_m:150},emp:{codigo:'0000',nome:'Empresa de Exemplo',cnpj:'00.000.000/0000-00',endereco:'Rua de Exemplo, 100',bairro:'Centro',cidade:'Hortolândia',uf:'SP',cep:'00000-000',setor:'0001'}},H=hoje(),ini=andaMes(H.slice(0,7),-1)+'-01';let id=1;
+  const D={func:[],marc:[],dias:[],trocas:[],loja:{raio_m:150},emp:{codigo:'0000',nome:'Empresa de Exemplo',cnpj:'00.000.000/0000-00',endereco:'Rua de Exemplo, 100',bairro:'Centro',cidade:'Hortolândia',uf:'SP',cep:'00000-000',setor:'0001'},ferias:[],atest:[]},H=hoje(),ini=andaMes(H.slice(0,7),-1)+'-01';let id=1;
   const base={entrada:'09:00',saida:'18:00',saida_sabado:'17:00',intervalo_min:60,inicio:ini,ativo:true,cargo:'Florista',cbo:'0000-00',ctps:'00000000/000',horas_mes:220,codigo:'000001'};
   D.func=[{...base,id:1,nome:'Flávia Moura de Carvalho',email:'flavia@exemplo.com',folga_semana:2,semana_troca:1},{...base,id:2,nome:'Márcia Vanessa Soares Sanga',email:'marcia@exemplo.com',folga_semana:3,semana_troca:2}];
+  D.func[0].admissao=soma(maisAnos(H,-2),45);D.func[1].admissao=soma(maisAnos(H,-1),-130);
+  const im='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420"><rect width="600" height="420" fill="#fff"/><text x="300" y="200" font-size="34" text-anchor="middle" font-family="Arial">Atestado de exemplo</text></svg>');
+  D.atest.push({id:900,funcionaria_id:2,inicio:soma(H,-6),dias:1,arquivo:im,status:'enviado'});
   const bota=(f,d,n)=>{const t=new Date(`${d}T${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}:00-03:00`);if(t<=agora())D.marc.push({id:id++,funcionaria_id:f,momento:t.toISOString(),origem:'app',anulada:false,...(id%37===5||id===D.fora?{local:'fora',distancia_m:2300}:id%53===7?{local:'sem_local'}:{local:'loja',distancia_m:20})})};
   for(let d=ini,k=0;d<=H;d=soma(d,1),k++)for(const f of D.func){const e=escala(f,d,D);if(e.off)continue;const z=(k*7+f.id*5)%23;if(z===11&&d<H)continue;
     bota(f.id,d,e.e+(z===4?22:z%5-2));bota(f.id,d,720+z%6);bota(f.id,d,780+z%6);if(!(z===8&&d<H))bota(f.id,d,e.s+(z===15?45:z%4))}
+  D.ferias.push({id:id++,funcionaria_id:1,periodo:D.func[0].admissao,inicio:soma(segunda(H),35),dias:15,abono:0});
   const cp=()=>JSON.parse(JSON.stringify(D));
-  return{carrega:async()=>{const c=cp();if(!eu.admin){c.func=c.func.filter(f=>f.id===eu.id);c.marc=c.marc.filter(m=>m.funcionaria_id===eu.id)}return c},
+  return{carrega:async()=>{const c=cp();if(!eu.admin){c.func=c.func.filter(f=>f.id===eu.id);for(const k of['marc','ferias','atest'])c[k]=c[k].filter(m=>m.funcionaria_id===eu.id)}return c},
     bater:async()=>{const m={id:id++,funcionaria_id:eu.id,momento:agora().toISOString(),origem:'app',anulada:false,local:'loja',distancia_m:18};D.marc.push(m);return m},
     salvaEmp:async o=>{D.emp=o},
+    poeFerias:async o=>{D.ferias.push({...o,id:id++})}, tiraFerias:async i=>{D.ferias=D.ferias.filter(x=>x.id!==i)},
+    enviaAtest:async(o,{b})=>{D.atest.push({status:'enviado',...o,id:id++,pdf:b.type==='application/pdf',arquivo:URL.createObjectURL(b)})},
+    mudaAtest:async(i,st)=>{D.atest.find(x=>x.id===i).status=st}, apagaAtest:async x=>{D.atest=D.atest.filter(y=>y.id!==x.id)}, verAtest:async x=>x.arquivo,
     salvaLocal:async o=>{D.loja={...D.loja,...o}},
     ajustar:async(f,t,mo)=>{if(new Date(t)>agora())throw Error('Esse horário ainda não chegou.');D.marc.push({id:id++,funcionaria_id:f,momento:new Date(t).toISOString(),origem:'ajuste',motivo:mo,anulada:false})},
     anular:async(i,mo)=>Object.assign(D.marc.find(m=>m.id===i),{anulada:true,motivo_anulacao:mo}),
@@ -162,6 +221,16 @@ const totais=t=>`<div class="tot"><div><b>${dur(t.trab)}</b><span>Trabalhadas</s
 const tabela=(L,adm)=>`<table><thead><tr><th>Dia</th><th>Registros</th><th>Total</th><th>Situação</th></tr></thead><tbody>${L.map(r=>`<tr class="${r.es.off&&!r.ok.length?'off':''}" ${adm?`data-dia="${r.d}" tabindex="0"`:''}><td>${br(r.d)}<br><span class="soft">${DS[dow(r.d)]}</span></td><td>${horas(r).join(' ')}</td><td>${r.trab?dur(r.trab):''}</td><td class="${r.cls}">${r.st}${r.extra?`<br>+${dur(r.extra)}`:''}${r.atraso?`<br>−${dur(r.atraso)}`:''}${r.ok.some(m=>m.local==='fora')?'<br><span class="bad">Fora da loja</span>':r.ok.some(m=>m.local==='sem_local')?'<br><span class="gold">Sem local</span>':''}</td></tr>`).join('')}</tbody></table>`;
 const navMes=()=>`<div class="linha entre"><button data-a="mes" data-n="-1" aria-label="Mês anterior">‹</button><h2>${nomeMes(V.m)}</h2><button data-a="mes" data-n="1" aria-label="Próximo mês">›</button></div>`;
 
+const ST={enviado:['Aguardando conferência','gold'],aceito:['Aceito','ok'],recusado:['Recusado','bad']};
+const linhaAt=(x,adm)=>{const f=B.func.find(y=>y.id===x.funcionaria_id);return`<div class="item"><div>${adm?`<b>${esc(f?.nome)}</b><br>`:''}${brA(x.inicio)}${x.dias>1?` a ${brA(fimDe(x))}`:''} · ${x.dias} ${x.dias>1?'dias':'dia'}<br><span class="${ST[x.status][1]}">${ST[x.status][0]}</span></div><div class="linha"><button data-a="verat" data-id="${x.id}">Ver foto</button>${adm?`${x.status!=='aceito'?`<button class="ouro" data-a="statusat" data-id="${x.id}" data-s="aceito">Aceitar</button>`:''}${x.status!=='recusado'?`<button data-a="statusat" data-id="${x.id}" data-s="recusado">Recusar</button>`:''}<button class="liso" data-a="apagaat" data-id="${x.id}">Apagar</button>`:''}</div></div>`};
+const ordAt=()=>[...B.atest].sort((a,b)=>(b.status==='enviado')-(a.status==='enviado')||(a.inicio<b.inicio?1:-1));
+const feriasTxt=x=>`${brA(x.inicio)} a ${brA(fimDe(x))} · ${x.dias} dias${x.abono?` + ${x.abono} vendidos`:''}`;
+function cardFerias(f){
+  const P=periodos(f,B).reverse(),ab=P.filter(p=>p.st!=='ok'),ok=P.filter(p=>p.st==='ok'),H=hoje();
+  const txt=p=>({forma:['Em formação, completa em '+brA(p.fim),'soft'],vencida:['Vencida: o prazo acabou em '+brA(p.limite)+'. Fale com o contador.','bad'],tarde:[`Os ${p.saldo} dias não cabem mais até ${brA(p.limite)}. Fale com o contador.`,'bad'],perto:['Precisa começar até '+brA(p.ate),'gold'],livre:['Precisa começar até '+brA(p.ate),'soft'],ok:['Quitada','ok']})[p.st];
+  const bloco=p=>`<div class="item"><div><b>${brA(p.ini)} a ${brA(p.fim)}</b><br><span class="${txt(p)[1]}">${txt(p)[0]}</span></div>${p.st!=='forma'&&p.saldo>0?`<div><b style="font-size:24px">${p.saldo} dias</b> <span class="soft">de saldo</span></div>`:''}${p.L.map(x=>`<div class="linha entre"><span>${x.inicio?feriasTxt(x)+(fimDe(x)<H?' <span class="ok">tiradas</span>':x.inicio<=H?' <span class="gold">agora</span>':''):`Baixa de ${x.dias} dias${x.obs?': '+esc(x.obs):''}`}</span><button class="liso" data-a="tiraf" data-id="${x.id}">Excluir</button></div>`).join('')}${p.saldo>0?`<div class="linha"><button class="${p.formado?'ouro':''}" data-a="poef" data-f="${f.id}" data-p="${p.ini}">Programar férias</button>${p.formado?`<button data-a="baixaf" data-f="${f.id}" data-p="${p.ini}">Já tirou</button>`:''}</div>`:''}</div>`;
+  return`<section class="card"><div><h2>${esc(pri(f.nome))}</h2>${f.admissao?`<p class="soft">Contratada em ${brA(f.admissao)} <button class="liso" style="padding:4px 10px" data-a="admissao" data-f="${f.id}">Alterar</button></p>`:''}</div>${f.admissao?(ab.map(bloco).join('')||'<p>Nenhum período ainda.</p>')+(ok.length?`<details><summary style="min-height:44px;cursor:pointer;padding-top:10px">Períodos quitados (${ok.length})</summary>${ok.map(bloco).join('')}</details>`:''):`<p>Falta a data de contratação. Ela está na carteira de trabalho ou com o contador.</p><button class="ouro" data-a="admissao" data-f="${f.id}">Informar data</button>`}</section>`;
+}
 function telaFunc(){
   const f=B.func[0];if(!f)return semCadastro();
   const H=hoje(),r=apura(f,H,B),n=r.ok.length,{L,t}=mes(f,V.m,B),s=segunda(H);
@@ -170,23 +239,26 @@ function telaFunc(){
   <button class="ouro bater" data-a="bater">${n<4?'Registrar '+['entrada','saída para o intervalo','volta do intervalo','saída'][n]:'Fazer outro registro'}</button>
   <div class="passos">${PASSOS.map((p,i)=>`<div class="${i<n?'feito':''}"><b>${i<n?hora(r.ok[i].momento):'--:--'}</b>${p}</div>`).join('')}</div></section>
   <section class="card"><h2>Minha semana</h2><div class="sem">${[0,1,2,3,4,5,6].map(i=>{const d=soma(s,i),e=escala(f,d,B);return`<div class="${e.off?'off':''} ${d===H?'hj':''}"><b>${DS[dow(d)]}</b><br>${e.off?(e.rotulo==='Folga'?'folga':esc(e.rotulo.toLowerCase())):`${e.e/60|0}h às ${e.s/60|0}h`}</div>`}).join('')}</div></section>
+  <section class="card"><h2>Férias e atestados</h2>${B.ferias.filter(x=>x.inicio&&fimDe(x)>=H).map(x=>`<p>Férias: ${feriasTxt(x)}</p>`).join('')||'<p class="soft">Nenhuma férias marcada.</p>'}<button data-a="novoat">Enviar foto de atestado</button>${ordAt().map(x=>linhaAt(x)).join('')}</section>
   <section class="card">${navMes()}${totais(t)}${tabela(L.filter(x=>x.d<=H&&x.d>=f.inicio||x.ok.length).reverse())}<p class="soft">* horário incluído pelo dono</p></section></main>`;
   tique();
 }
 function telaDono(){
   const H=hoje(),at=B.func.filter(f=>f.ativo);if(!B.func.some(f=>f.id===V.f))V.f=(at[0]||B.func[0])?.id;
-  let c='';
+  let c='';const nAt=B.atest.filter(x=>x.status==='enviado').length;
+  if(V.aba==='ferias')c=`<div class="duas">${at.map(cardFerias).join('')}</div><p class="soft">Conta 30 dias por período. Mais de 5 faltas sem justificativa no período reduzem esse direito; confirme com o contador antes de fechar.</p>`;
+  if(V.aba==='atest')c=`<button class="ouro" data-a="novoat">Adicionar atestado</button><section class="card"><h2>Atestados</h2>${ordAt().map(x=>linhaAt(x,true)).join('')||'<p class="soft">Nenhum atestado enviado.</p>'}<p class="soft">Só o atestado aceito abona o dia. A foto pode ser vista apenas por você e por quem enviou.</p></section>`;
   if(V.aba==='hoje'){const mn=min(hora(agora()));
-    c=`<div class="linha entre"><h2>${DL[dow(H)]}, ${br(H)}</h2><div class="gold" id="rel" style="font-size:22px"></div></div><div class="duas">${at.map(f=>{const r=apura(f,H,B),n=r.ok.length,e=r.es;
+    c=`<div class="linha entre"><h2>${DL[dow(H)]}, ${br(H)}</h2><div class="gold" id="rel" style="font-size:22px"></div></div>${at.flatMap(f=>periodos(f,B).filter(p=>['vencida','tarde','perto'].includes(p.st)).map(p=>`<p class="${p.st==='perto'?'gold':'bad'}">Férias da ${esc(pri(f.nome))}: ${p.st==='perto'?`${p.saldo} dias precisam começar até ${brA(p.ate)}`:p.st==='vencida'?'há um período vencido':'os dias não cabem mais no prazo'}.</p>`)).join('')}<div class="duas">${at.map(f=>{const r=apura(f,H,B),n=r.ok.length,e=r.es;
       const [s,k]=n?n%2?['Trabalhando','ok']:n<4&&!(e.s<=mn)?['Em intervalo','gold']:['Encerrou o dia','soft']:e.off?[e.rotulo,'soft']:mn>e.e+5?['Ainda não chegou','bad']:['Entra às '+f.entrada.slice(0,5),'soft'];
       return`<section class="card"><div><h2>${esc(pri(f.nome))}</h2><p class="${k}" style="font-size:20px;font-weight:600">${s}</p></div><div class="passos">${PASSOS.map((p,i)=>`<div class="${i<n?'feito':''}"><b>${i<n?hora(r.ok[i].momento):'--:--'}</b>${p}</div>`).join('')}</div>${alertas(r).map(m=>`<p class="${m.local==='fora'?'bad':'gold'}">${hora(m.momento)}: ${local(m)}</p>`).join('')}<button data-a="abremes" data-f="${f.id}">Ver o mês</button></section>`}).join('')}</div>`}
   if(V.aba==='mes'){const f=B.func.find(x=>x.id===V.f);if(f){const {L,t}=mes(f,V.m,B),segs=diasMes(V.m).filter(d=>dow(d)===1);
     c=`<label>Funcionária<select id="self">${B.func.map(x=>`<option value="${x.id}" ${x.id===f.id?'selected':''}>${esc(x.nome)}${x.ativo?'':' (inativa)'}</option>`).join('')}</select></label>
     <section class="card">${navMes()}${totais(t)}<div class="linha"><button class="ouro" data-a="imprimir">Imprimir folha de ponto</button><button data-a="csv">Baixar planilha</button></div></section>
     <section class="card"><h2>Troca da ${DL[f.folga_semana]} pelo sábado</h2><p class="soft">Toque na semana em que ela vai folgar sábado e domingo e trabalhar na ${DL[f.folga_semana]}.</p><div class="linha">${segs.map((s,i)=>{const on=B.trocas.some(x=>x.funcionaria_id===f.id&&x.segunda===s);return`<button class="${on?'ouro':''}" aria-pressed="${on}" data-a="troca" data-s="${s}" data-on="${on?'':1}">${br(s)} a ${br(soma(s,6))}${i+1===f.semana_troca?' · prevista':''}</button>`}).join('')}</div></section>
-    <section class="card"><p class="soft">Toque em um dia para corrigir um registro ou marcar feriado, atestado ou férias.</p>${tabela(L,true)}<p class="soft">* horário incluído por você</p></section>${papel(f,L,t)}`}}
+    <section class="card"><p class="soft">Toque em um dia para corrigir um registro ou marcar feriado ou folga extra.</p>${tabela(L,true)}<p class="soft">* horário incluído por você</p></section>${papel(f,L,t)}`}}
   if(V.aba==='equipe')c=`<section class="card"><div><h2>Empresa</h2>${B.emp?`<p><b>${esc(B.emp.nome)}</b><br>CNPJ ${esc(B.emp.cnpj)}<br><span class="soft">${esc(ender(B.emp))}</span></p>`:'<p class="bad">Ainda sem os dados da empresa. Rode o arquivo ponto-dados no Supabase.</p>'}</div><button data-a="editae">Editar empresa</button></section><section class="card"><div><h2>Local da loja</h2><p class="${B.loja?'soft':'bad'}">${B.loja?'Definido. Registros além dessa distância aparecem como fora da loja.':'Ainda não definido. Toque no botão estando dentro da loja, de preferência pelo celular.'}</p></div>${B.loja?`<label>Distância aceita<select id="raio">${[100,150,200,300].map(n=>`<option value="${n}" ${n===B.loja.raio_m?'selected':''}>${n} metros</option>`).join('')}</select></label>`:''}<button class="${B.loja?'':'ouro'}" data-a="${B.loja?'pedelocal':'local'}">${B.loja?'Redefinir local':'Definir local da loja'}</button></section><div class="duas">${B.func.map(f=>`<section class="card"><div><h2>${esc(f.nome)}</h2><p class="soft">${esc(f.email)}${f.ativo?'':' · inativa'}</p></div>${f.cargo?`<p><b>${esc(f.cargo)}</b>${ficha(f)}</p>`:'<p class="bad">Faltam os dados da folha: cargo, CBO e CTPS.</p>'}<p>Seg a sex das ${f.entrada.slice(0,5)} às ${f.saida.slice(0,5)}, sábado até ${f.saida_sabado.slice(0,5)}, intervalo de ${f.intervalo_min} min.<br>Folga na ${DL[f.folga_semana]} e no domingo. Troca prevista na ${f.semana_troca}ª semana.</p><button data-a="editaf" data-f="${f.id}">Editar</button></section>`).join('')}</div><button data-a="editaf" data-f="">Cadastrar funcionária</button>`;
-  $('#app').innerHTML=topo('Matriz')+`<main><nav>${[['hoje','Hoje'],['mes','Mês'],['equipe','Equipe']].map(([k,n])=>`<button data-a="aba" data-k="${k}" aria-current="${V.aba===k}">${n}</button>`).join('')}</nav>${c}</main>`;
+  $('#app').innerHTML=topo('Matriz')+`<main><nav>${[['hoje','Hoje'],['mes','Mês'],['ferias','Férias'],['atest','Atestados'+(nAt?` (${nAt})`:'')],['equipe','Equipe']].map(([k,n])=>`<button data-a="aba" data-k="${k}" aria-current="${V.aba===k}">${n}</button>`).join('')}</nav>${c}</main>`;
   tique();
 }
 const ficha=f=>[['Código',f.codigo],['CBO',f.cbo],['CTPS',f.ctps],['Horas por mês',f.horas_mes]].filter(x=>x[1]).map(([k,v])=>`<br><span class="soft">${k}:</span> ${esc(v)}`).join('');
@@ -228,15 +300,19 @@ function dlgDia(d){
   abre(`<section><div class="linha entre"><h2>${esc(pri(f.nome))}, ${br(d)}</h2><button class="liso" data-a="fecha">Fechar</button></div>
   ${r.ms.map(m=>`<div class="linha entre"><span>${m.anulada?`<s>${hora(m.momento)}</s> <span class="soft">desconsiderado: ${esc(m.motivo_anulacao)}</span>`:`<b>${hora(m.momento)}</b> <span class="soft">${m.origem==='ajuste'?'incluído: '+esc(m.motivo):'pelo celular'+(local(m)?', '+local(m):'')}</span>`}</span>${m.anulada?'':`<button data-a="anula" data-id="${m.id}" data-d="${d}">Desconsiderar</button>`}</div>`).join('')||'<p class="soft">Nenhum registro neste dia.</p>'}
   <form id="fajuste" data-d="${d}" class="card" style="background:var(--card2)"><b>Incluir horário esquecido</b><label>Horário<input id="ajh" type="time" required></label><label>Motivo<input id="ajm" required placeholder="Ex.: esqueceu de registrar a volta"></label><button class="ouro">Incluir</button></form>
-  <label>Tipo do dia<select id="tipod" data-d="${d}"><option value="">Seguir a escala</option>${Object.entries(TIPOS).map(([k,n])=>`<option value="${k}" ${e?.tipo===k?'selected':''}>${n}${k==='feriado'?' (vale para todas)':''}</option>`).join('')}</select></label></section>`);
+  <label>Tipo do dia<select id="tipod" data-d="${d}"><option value="">Seguir a escala</option>${Object.entries(TIPOS).filter(([k])=>!['ferias','atestado'].includes(k)||e?.tipo===k).map(([k,n])=>`<option value="${k}" ${e?.tipo===k?'selected':''}>${n}${k==='feriado'?' (vale para todas)':''}</option>`).join('')}</select></label>${['Férias','Atestado'].includes(r.es.rotulo)&&!e?`<p class="gold">${r.es.rotulo} neste dia. Altere na aba ${r.es.rotulo==='Férias'?'Férias':'Atestados'}.</p>`:'<p class="soft">Férias e atestados são marcados nas abas próprias.</p>'}</section>`);
 }
 function dlgFunc(id){const f=B.func.find(x=>x.id===id)||{nome:'',email:'',entrada:'09:00',saida:'18:00',saida_sabado:'17:00',intervalo_min:60,folga_semana:1,semana_troca:1,inicio:hoje(),ativo:true};
   const c=(k,n,t)=>`<label>${n}<input name="${k}" type="${t}" value="${esc(t==='time'?f[k].slice(0,5):f[k])}" ${t==='number'?'min="0" max="240"':''} required></label>`;
   abre(`<form id="ffunc" data-id="${id||''}"><h2>${id?'Editar':'Cadastrar'} funcionária</h2>${c('nome','Nome completo','text')}${c('email','E-mail do login no Supabase','email')}${[['cargo','Cargo'],['codigo','Código na contabilidade'],['cbo','CBO'],['ctps','CTPS'],['horas_mes','Horas por mês']].map(([k,n])=>`<label>${n}<input name="${k}" ${k==='horas_mes'?'type="number" step="0.01" min="0" max="999"':''} value="${esc(f[k])}"></label>`).join('')}${c('entrada','Entrada','time')}${c('saida','Saída de segunda a sexta','time')}${c('saida_sabado','Saída no sábado','time')}${c('intervalo_min','Intervalo em minutos','number')}
-  <label>Folga fixa, além do domingo<select name="folga_semana">${[1,2,3,4,5].map(i=>`<option value="${i}" ${i===f.folga_semana?'selected':''}>${DL[i]}</option>`).join('')}</select></label><label>Semana do mês em que pode trocar<select name="semana_troca">${[1,2,3,4].map(i=>`<option value="${i}" ${i===f.semana_troca?'selected':''}>${i}ª semana</option>`).join('')}</select></label>${c('inicio','Contar faltas a partir de','date')}
+  <label>Folga fixa, além do domingo<select name="folga_semana">${[1,2,3,4,5].map(i=>`<option value="${i}" ${i===f.folga_semana?'selected':''}>${DL[i]}</option>`).join('')}</select></label><label>Semana do mês em que pode trocar<select name="semana_troca">${[1,2,3,4].map(i=>`<option value="${i}" ${i===f.semana_troca?'selected':''}>${i}ª semana</option>`).join('')}</select></label>${c('inicio','Contar faltas a partir de','date')}<label>Data de contratação<input name="admissao" type="date" value="${esc(f.admissao)}"></label>
   <label>Situação<select name="ativo"><option value="1">Ativa</option><option value="" ${f.ativo?'':'selected'}>Inativa</option></select></label><p class="soft">Mudar o horário recalcula também os meses anteriores. Imprima as folhas antes.</p><button class="ouro">Salvar</button><button type="button" data-a="fecha">Cancelar</button></form>`)}
 const EMP=[['nome','Razão social'],['codigo','Código na contabilidade'],['cnpj','CNPJ'],['endereco','Rua e número'],['bairro','Bairro'],['cidade','Cidade'],['uf','UF'],['cep','CEP'],['setor','Setor']];
 const dlgEmp=()=>abre(`<form id="femp"><h2>Dados da empresa</h2>${EMP.map(([k,n])=>`<label>${n}<input name="${k}" value="${esc(B.emp?.[k])}" ${k==='nome'?'required':''}></label>`).join('')}<button class="ouro">Salvar</button><button type="button" data-a="fecha">Cancelar</button></form>`);
+const dataMin=(id,n,v,x='')=>`<label>${n}<input id="${id}" type="date" value="${esc(v)}" ${x} required></label>`, cancela='<button type="button" data-a="fecha">Cancelar</button>';
+const acha=(f,p)=>{const F=B.func.find(x=>x.id===+f);return[F,periodos(F,B).find(x=>x.ini===p)]};
+function avisaFerias(){const m=$('#fferias');if(!m)return;const [f,p]=acha(m.dataset.f,m.dataset.p),i=$('#fi').value,d=+$('#fd').value,a=+$('#fa').value;if(!i||!(d>0)){$('#fav').innerHTML='';return}
+  const r=confere(f,p,i,d,a,B);$('#fav').innerHTML=`<p>Último dia: <b>${brA(r.fim)}</b></p>${r.duro.map(x=>`<p class="bad">${x}</p>`).join('')}${r.leve.map(x=>`<p class="gold">${x}</p>`).join('')}`;m.querySelector('.ouro').disabled=!!r.duro.length;m.querySelector('.ouro').textContent=r.leve.length&&!r.duro.length?'Salvar mesmo assim':'Salvar'}
 const papelDemo=adm=>{eu=adm?{admin:true}:{id:1};V.m=hoje().slice(0,7);return recarrega()};
 
 const A={
@@ -250,6 +326,16 @@ const A={
   pedelocal(){abre('<section><h2>Redefinir local da loja</h2><p>O ponto de referência passa a ser onde você está agora. Os registros anteriores não mudam.</p><button class="ouro" data-a="local">Estou na loja, redefinir</button><button data-a="fecha">Cancelar</button></section>')},
   bater(){pos=demo?Promise.resolve(null):posicao().catch(()=>null);const n=apura(B.func[0],hoje(),B).ok.length;abre(`<section style="text-align:center"><h2>${n<4?PASSOS[n]:'Outro registro'}</h2><p style="font-size:42px" class="gold">${hora(agora())}</p><p class="soft">A localização é lida só agora, para conferir se você está na loja. Fica guardada apenas a distância.</p><button class="ouro bater" data-a="confirma">Confirmar registro</button><button data-a="fecha">Cancelar</button></section>`)},
   async confirma(b,el){el.textContent='Registrando…';let m;try{m=await api.bater(await pos)}catch(e){el.textContent='Confirmar registro';throw e}abre(`<section style="text-align:center"><h2>Ponto registrado</h2><p style="font-size:42px" class="ok">${hora(m.momento)}</p><p>${br(dia(m.momento))} · registro nº ${m.id}</p>${local(m)?`<p class="${m.local==='loja'?'soft':'gold'}">${local(m)[0].toUpperCase()+local(m).slice(1)}${m.local==='sem_local'?'. O registro valeu. Para as próximas vezes, permita a localização no navegador.':''}</p>`:''}<button class="ouro" data-a="fecha">Pronto</button></section>`);await recarrega()},
+  admissao(b){const f=B.func.find(x=>x.id===+b.f);abre(`<form id="fadm" data-f="${f.id}"><h2>Contratação da ${esc(pri(f.nome))}</h2>${dataMin('adm','Data de admissão na carteira',f.admissao,`max="${hoje()}"`)}<button class="ouro">Salvar</button>${cancela}</form>`)},
+  poef(b){const [f,p]=acha(b.f,b.p);abre(`<form id="fferias" data-f="${f.id}" data-p="${p.ini}"><h2>Férias da ${esc(pri(f.nome))}</h2><p class="soft">Período de ${brA(p.ini)} a ${brA(p.fim)}. Saldo de ${p.saldo} dias.</p>${dataMin('fi','Primeiro dia','')}<label>Dias corridos<input id="fd" type="number" min="1" max="30" value="${Math.min(30,p.saldo)}" required></label><label>Dias vendidos (abono)<input id="fa" type="number" min="0" max="10" value="0" required></label><div id="fav"></div><button class="ouro">Salvar</button>${cancela}</form>`)},
+  baixaf(b){const [f,p]=acha(b.f,b.p);abre(`<form id="fbaixa" data-f="${f.id}" data-p="${p.ini}"><h2>Férias já tiradas</h2><p class="soft">Para períodos antigos, de antes do sistema.</p><label>Quantos dias já foram tirados ou pagos?<input id="bd" type="number" min="1" max="${p.saldo}" value="${p.saldo}" required></label><label>Observação<input id="bo" placeholder="Ex.: tirou em julho de 2025"></label><button class="ouro">Dar baixa</button>${cancela}</form>`)},
+  tiraf(b){const x=B.ferias.find(y=>y.id===+b.id);abre(`<section><h2>Excluir este lançamento?</h2><p>${x.inicio?feriasTxt(x):`Baixa de ${x.dias} dias`}. Os dias voltam para o saldo.</p><button class="ouro" data-a="tirafok" data-id="${x.id}">Excluir</button>${cancela}</section>`)},
+  async tirafok(b){await api.tiraFerias(+b.id);await recarrega();fecha()},
+  novoat(){abre(`<form id="fatest"><h2>Enviar atestado</h2>${eu.admin?`<label>Funcionária<select id="atf">${B.func.filter(f=>f.ativo).map(f=>`<option value="${f.id}">${esc(f.nome)}</option>`).join('')}</select></label>`:''}${dataMin('ati','Primeiro dia de afastamento',hoje())}<label>Quantos dias<input id="atd" type="number" min="1" max="180" value="1" required></label><label>Foto ou PDF<input id="ata" type="file" accept="image/*,application/pdf" required></label><p class="soft">Fotografe o papel inteiro, com boa luz.</p><button class="ouro">Enviar</button>${cancela}</form>`)},
+  async verat(b){const x=B.atest.find(y=>y.id===+b.id),u=await api.verAtest(x),pdf=x.pdf||/\.pdf$/.test(x.arquivo);abre(`<section><div class="linha entre"><h2>Atestado</h2><button class="liso" data-a="fecha">Fechar</button></div>${pdf?'':`<img id="foto" alt="Foto do atestado" src="${esc(u)}">`}<a class="gold" href="${esc(u)}" target="_blank" rel="noopener">${pdf?'Abrir o PDF':'Abrir em tela cheia'}</a></section>`)},
+  async statusat(b){await api.mudaAtest(+b.id,b.s);await recarrega();aviso(b.s==='aceito'?'Atestado aceito. Os dias foram abonados.':'Atestado recusado.')},
+  apagaat(b){abre(`<section><h2>Apagar atestado e foto?</h2><p>Não dá para recuperar. Se ele já foi aceito, os dias voltam a contar como falta.</p><button class="ouro" data-a="apagaatok" data-id="${b.id}">Apagar</button>${cancela}</section>`)},
+  async apagaatok(b){await api.apagaAtest(B.atest.find(x=>x.id===+b.id));await recarrega();fecha()},
   fecha, imprimir(){try{window.print()}catch(e){erro(e)}},
   async troca(b){await api.troca(V.f,b.s,!!b.on);await recarrega()}, editaf(b){dlgFunc(+b.f||0)}, editae(){dlgEmp()},
   anula(b){abre(`<form id="fanula" data-id="${b.id}" data-d="${b.d}"><h2>Desconsiderar registro</h2><p class="soft">Ele sai da conta, mas continua guardado no histórico. Não dá para voltar atrás; se precisar, inclua o horário de novo.</p><label>Motivo<input id="anm" required placeholder="Ex.: registrou duas vezes"></label><button class="ouro">Desconsiderar</button><button type="button" data-a="fecha">Cancelar</button></form>`)},
@@ -263,12 +349,17 @@ document.addEventListener('keydown',e=>{const t=e.target.closest?.('tr[data-dia]
 document.addEventListener('change',e=>{const x=e.target;if(x.id==='self'){V.f=+x.value;pinta()}
   if(x.id==='raio')roda(x,async()=>{const {lat,lng}=B.loja;await api.salvaLocal({lat,lng,raio_m:+x.value});await recarrega();aviso('Distância atualizada.')});
   if(x.id==='tipod')roda(x,async()=>{const d=x.dataset.d,v=x.value;if(v==='feriado'){await api.marcaDia(V.f,d,'');await api.marcaDia(null,d,v)}else{if(B.dias.some(y=>y.data===d&&y.funcionaria_id==null))await api.marcaDia(null,d,'');await api.marcaDia(V.f,d,v)}await recarrega();aviso('Dia atualizado.')})});
+document.addEventListener('input',e=>{if(e.target.closest('#fferias'))avisaFerias()});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,b=f.querySelector('button.ouro');roda(b,async()=>{
   if(f.id==='fentrar'){chk(await sb.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#senha').value}));await entra()}
   if(f.id==='fajuste'){const d=f.dataset.d;await api.ajustar(V.f,`${d}T${$('#ajh').value}:00-03:00`,$('#ajm').value.trim());await recarrega();dlgDia(d)}
   if(f.id==='fanula'){const d=f.dataset.d;await api.anular(+f.dataset.id,$('#anm').value.trim());await recarrega();dlgDia(d)}
+  if(f.id==='fadm'){const id=+f.dataset.f,v=$('#adm').value;if(B.ferias.some(x=>x.funcionaria_id===id)&&v!==B.func.find(x=>x.id===id).admissao)throw Error('Já há férias lançadas. Exclua os lançamentos antes de mudar a data.');await api.salvaFunc(id,{admissao:v});await recarrega();fecha()}
+  if(f.id==='fferias'){const [F,p]=acha(f.dataset.f,f.dataset.p),i=$('#fi').value,d=+$('#fd').value,a=+$('#fa').value,c=confere(F,p,i,d,a,B);if(c.duro.length)throw Error(c.duro[0]);await api.poeFerias({funcionaria_id:F.id,periodo:p.ini,inicio:i,dias:d,abono:a});await recarrega();fecha();aviso('Férias programadas.')}
+  if(f.id==='fbaixa'){await api.poeFerias({funcionaria_id:+f.dataset.f,periodo:f.dataset.p,dias:+$('#bd').value,abono:0,obs:$('#bo').value.trim()||null});await recarrega();fecha()}
+  if(f.id==='fatest'){const o={funcionaria_id:eu.admin?+$('#atf').value:B.func[0].id,inicio:$('#ati').value,dias:+$('#atd').value,status:eu.admin?'aceito':'enviado'};b.textContent='Enviando…';try{await api.enviaAtest(o,await preparaFoto($('#ata').files[0]))}finally{b.textContent='Enviar'}await recarrega();fecha();aviso(eu.admin?'Atestado guardado.':'Atestado enviado. Agora é só aguardar a conferência.')}
   if(f.id==='femp'){const o=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,v.trim()]));await api.salvaEmp(o);await recarrega();fecha();aviso('Dados da empresa salvos.')}
-  if(f.id==='ffunc'){const o=Object.fromEntries(new FormData(f));for(const k of['intervalo_min','folga_semana','semana_troca'])o[k]=+o[k];for(const k of['cargo','codigo','cbo','ctps','horas_mes'])o[k]=o[k].trim()||null;o.ativo=!!o.ativo;o.email=o.email.trim().toLowerCase();o.nome=o.nome.trim();if(min(o.saida)-min(o.entrada)<=o.intervalo_min||min(o.saida_sabado)-min(o.entrada)<=o.intervalo_min)throw Error('A saída precisa ser depois da entrada, com espaço para o intervalo.');await api.salvaFunc(+f.dataset.id||0,o);await recarrega();fecha()}
+  if(f.id==='ffunc'){const o=Object.fromEntries(new FormData(f));for(const k of['intervalo_min','folga_semana','semana_troca'])o[k]=+o[k];for(const k of['cargo','codigo','cbo','ctps','horas_mes','admissao'])o[k]=o[k].trim()||null;o.ativo=!!o.ativo;o.email=o.email.trim().toLowerCase();o.nome=o.nome.trim();if(min(o.saida)-min(o.entrada)<=o.intervalo_min||min(o.saida_sabado)-min(o.entrada)<=o.intervalo_min)throw Error('A saída precisa ser depois da entrada, com espaço para o intervalo.');{const i=+f.dataset.id;if(i&&B.ferias.some(x=>x.funcionaria_id===i)&&o.admissao!==(B.func.find(x=>x.id===i).admissao||null))throw Error('Já há férias lançadas. Exclua os lançamentos antes de mudar a contratação.')}await api.salvaFunc(+f.dataset.id||0,o);await recarrega();fecha()}
 })});
 
 async function entra(){const adm=chk(await sb.rpc('ponto_sou_admin'));eu={admin:adm};api=real;await acerta();V.m=hoje().slice(0,7);await recarrega()}
