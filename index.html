@@ -972,6 +972,12 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         <button class="btn full" type="button" id="btnFic">Abrir fichas técnicas</button></div>
       <div class="ped"><div class="cli">Itens e custos</div><p class="sub2">Quanto você pagou em cada item (flores, chocolates, bebidas, embalagens), compras por nota ou manual e estoque do que chegar novo.</p>
         <button class="btn full" type="button" id="btnItens">Abrir itens e custos</button></div>
+      <div class="ped"><div class="cli">Análise de produtos</div><p class="sub2">Lucratividade e vendas de cada produto: unidades, receita, participação no faturamento, custo dos insumos e lucro estimado. Frete não entra.</p>
+        <button class="btn full" type="button" id="btnAnl">Abrir análise de produtos</button></div>
+      <div class="ped"><div class="cli">Taxas de cartão e mão de obra (estimativas)</div><p class="sub2">Valores médios usados na análise. Pix e dinheiro não têm taxa. Sem impostos por enquanto.</p>
+        <div style="display:flex;gap:8px"><div style="flex:1"><label for="cusDeb">Débito (%)</label><input id="cusDeb" type="text" inputmode="decimal" autocomplete="off"></div><div style="flex:1"><label for="cusCred">Crédito (%)</label><input id="cusCred" type="text" inputmode="decimal" autocomplete="off"></div></div>
+        <label for="cusHora">Valor da hora de mão de obra (R$, opcional)</label><input id="cusHora" type="text" inputmode="decimal" autocomplete="off" placeholder="0 = não contar">
+        <button class="btn full" type="button" id="cusSalvar" style="margin-top:10px">Salvar</button></div>
       <div class="ped"><div class="cli">Colar compras (notas dos fornecedores)</div><p class="sub2">Cole aqui o bloco que o Claude devolve depois de ler as fotos das notas.</p>
         <button class="btn full" type="button" id="btnColar">Colar compras</button></div>
       <div class="ped"><div class="cli">Histórico de compras</div><p class="sub2">As últimas compras registradas, com fornecedor, quantidade e custo por unidade.</p>
@@ -1355,7 +1361,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     }
     if (state.isFichas) {
       document.body.classList.add("fichas");
-      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v90"; document.title = "Ecossis Fichas";
+      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v91"; document.title = "Ecossis Fichas";
       ficAbrir();
       return;
     }
@@ -1368,7 +1374,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v90";
+    $("papel").textContent = "v91";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -3356,6 +3362,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     if (r1.error) { FIC.erro = r1.error; return false; }
     FIC.erro = null; FIC.todas = r1.data || []; FIC.fichas = FIC.todas.filter((f) => f.ativo !== false);
     const pr = await db.from("fichas").select("modo_prod").limit(1); FIC.temModo = !pr.error;
+    const pm = await db.from("fichas").select("minutos").limit(1); FIC.temMin = !pm.error;
     const r2 = await db.from("ficha_itens").select("*"); FIC.comp = {};
     (r2.data || []).forEach((c) => { (FIC.comp[c.ficha_id] = FIC.comp[c.ficha_id] || []).push(c); });
     const r3 = await db.rpc("itens_lista"); FIC.itens = r3.data || [];
@@ -3425,7 +3432,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   }
   function ficEditar(id) {
     const f = id ? FIC.fichas.find((x) => x.id === id) : null;
-    FIC.w = f ? { id: f.id, cod: f.cod, nome: f.nome, tipo: f.tipo || "Cesta", preco: f.preco, modo: f.modo || "", modo_prod: f.modo_prod || "encomenda", dias: f.dias_validade || "", meta: f.meta_pronta || "", comp: (FIC.comp[f.id] || []).map((c) => ({ item_id: c.item_id, qtd: Number(c.qtd) })) } : { id: null, cod: ficProxCodigo(), nome: "", tipo: "Cesta", preco: null, modo: "", modo_prod: "encomenda", dias: "", meta: "", comp: [] };
+    FIC.w = f ? { id: f.id, cod: f.cod, nome: f.nome, tipo: f.tipo || "Cesta", preco: f.preco, modo: f.modo || "", modo_prod: f.modo_prod || "encomenda", dias: f.dias_validade || "", meta: f.meta_pronta || "", minutos: f.minutos || "", comp: (FIC.comp[f.id] || []).map((c) => ({ item_id: c.item_id, qtd: Number(c.qtd) })) } : { id: null, cod: ficProxCodigo(), nome: "", tipo: "Cesta", preco: null, modo: "", modo_prod: "encomenda", dias: "", meta: "", minutos: "", comp: [] };
     ficDesenharEd();
   }
   function ficDesenharEd(manter) {
@@ -3436,6 +3443,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       '<label for="fcN">Nome da criação</label><input id="fcN" type="text" autocomplete="off" value="' + esc(w.nome) + '" placeholder="Ex.: Cesta Café da Manhã Premium">' +
       '<label for="fcT">Tipo</label><select id="fcT">' + ["Cesta", "Buquê", "Arranjo", "Box", "Outro"].map((t) => "<option" + (t === w.tipo ? " selected" : "") + ">" + t + "</option>").join("") + "</select>" +
       (FIC.temModo ? '<label for="fcMo">Como é produzida</label><select id="fcMo"><option value="encomenda"' + (w.modo_prod !== "pronta" ? " selected" : "") + '>Sob encomenda (só faço quando pedem)</option><option value="pronta"' + (w.modo_prod === "pronta" ? " selected" : "") + ">Pronta entrega (mantida na câmara fria)</option></select>" + (w.modo_prod === "pronta" ? '<div style="display:flex;gap:8px"><div style="flex:1"><label for="fcDi">Dura quantos dias?</label><input id="fcDi" type="text" inputmode="numeric" autocomplete="off" value="' + esc(String(w.dias)) + '" placeholder="Ex.: 4"></div><div style="flex:1"><label for="fcMe">Meta: quantas manter prontas</label><input id="fcMe" type="text" inputmode="numeric" autocomplete="off" value="' + esc(String(w.meta)) + '" placeholder="Ex.: 5"></div></div>' : "") : "") +
+      (state.isOwner && FIC.temMin ? '<label for="fcMin">Minutos de mão de obra para montar (opcional)</label><input id="fcMin" type="text" inputmode="numeric" autocomplete="off" value="' + esc(String(w.minutos)) + '" placeholder="Ex.: 15">' : "") +
       (state.isOwner ? '<label for="fcP">Preço de venda (R$)</label><input id="fcP" type="text" inputmode="decimal" autocomplete="off" value="' + (w.preco ? String(w.preco).replace(".", ",") : "") + '">' : "") +
       '<h3 style="margin:12px 0 4px">Composição</h3>' +
       (w.comp.length ? w.comp.map((c, k) => { const it = ficItem(c.item_id); return '<div class="fcard" style="display:flex;gap:8px;align-items:center"><div style="flex:1">' + esc(it ? it.nome : "(item removido)") + '<div class="sub2">' + esc(it ? it.uso : "") + '</div></div><input class="fqtd" type="text" inputmode="decimal" data-fq="' + k + '" value="' + String(c.qtd).replace(".", ",") + '"><button class="btn ghost" type="button" data-fx="' + k + '">✕</button></div>'; }).join("") : '<p class="sub2">Nenhum item ainda. Procure abaixo.</p>') +
@@ -3447,7 +3455,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       '<button class="btn full" type="button" id="fcS" style="margin-top:12px">Salvar ficha</button>' +
       (w.id ? '<button class="btn ghost" type="button" id="fcA" style="width:100%;margin-top:8px">Arquivar esta ficha</button>' : "") +
       '<button class="btn ghost" type="button" id="fcV" style="width:100%;margin-top:8px">Voltar</button>';
-    const ler = () => { w.nome = $("fcN").value; w.tipo = $("fcT").value; w.modo = $("fcM").value; if ($("fcP")) w.preco = numBR($("fcP").value) || null; if ($("fcMo")) w.modo_prod = $("fcMo").value; if ($("fcDi")) w.dias = parseInt($("fcDi").value, 10) || ""; if ($("fcMe")) w.meta = parseInt($("fcMe").value, 10) || ""; };
+    const ler = () => { w.nome = $("fcN").value; w.tipo = $("fcT").value; w.modo = $("fcM").value; if ($("fcP")) w.preco = numBR($("fcP").value) || null; if ($("fcMo")) w.modo_prod = $("fcMo").value; if ($("fcDi")) w.dias = parseInt($("fcDi").value, 10) || ""; if ($("fcMe")) w.meta = parseInt($("fcMe").value, 10) || ""; if ($("fcMin")) w.minutos = parseInt($("fcMin").value, 10) || ""; };
     if ($("fcMo")) $("fcMo").onchange = () => { ler(); ficDesenharEd(); };
     $("fcB").oninput = (e) => { ler(); FIC.itemBusca = e.target.value; const p = e.target.selectionStart; ficDesenharEd(); const b = $("fcB"); b.focus(); try { b.setSelectionRange(p, p); } catch (x) { /* ok */ } };
     document.querySelectorAll("[data-fa]").forEach((b) => { b.onclick = () => { ler(); w.comp.push({ item_id: b.dataset.fa, qtd: 1 }); FIC.itemBusca = ""; ficDesenharEd(); }; });
@@ -3469,6 +3477,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       const campos = { nome: w.nome.trim(), tipo: w.tipo, modo: w.modo.trim() || null };
       if (FIC.temModo) { campos.modo_prod = w.modo_prod === "pronta" ? "pronta" : "encomenda"; campos.dias_validade = w.modo_prod === "pronta" && w.dias ? w.dias : null; campos.meta_pronta = w.modo_prod === "pronta" && w.meta ? w.meta : null; }
       if (state.isOwner) campos.preco = w.preco || null;
+      if (state.isOwner && FIC.temMin) campos.minutos = w.minutos || null;
       let id = w.id;
       if (id) { const r = await db.from("fichas").update(campos).eq("id", id); if (r.error) return toast("Não consegui salvar: " + (r.error.message || "erro")); }
       else {
@@ -3544,10 +3553,133 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     document.querySelectorAll("[data-fbx]").forEach((b) => { b.onclick = async () => { const q = parseInt($("fb" + b.dataset.fbx).value, 10); if (!(q > 0)) return toast("Informe a quantidade."); const r = await db.rpc("baixar_pronto", { p_lote: b.dataset.fbx, p_qtd: q }); if (r.error) return toast("Não consegui: " + (r.error.message || "erro")); await ficCarregar(); ficDesenhar("Baixa registrada."); }; });
   }
   $("btnFic").addEventListener("click", ficAbrir);
+
+  // ===== Taxas/mão de obra + Análise de produtos (só Matriz) =====
+  const CUS = { deb: 1.6, cred: 3.3, hora: 0 };
+  async function cusCarregar() {
+    try {
+      const r = await db.from("config").select("valor").eq("chave", "custos").limit(1);
+      const v = r.data && r.data[0] && r.data[0].valor;
+      if (v) { if (v.deb != null) CUS.deb = Number(v.deb); if (v.cred != null) CUS.cred = Number(v.cred); if (v.hora != null) CUS.hora = Number(v.hora); return; }
+    } catch (e) { /* usa padrão */ }
+    try { const l = JSON.parse(localStorage.getItem("fdmCustos") || "null"); if (l) { CUS.deb = l.deb; CUS.cred = l.cred; CUS.hora = l.hora; } } catch (e) { /* ok */ }
+  }
+  function cusMostrar() { if (!$("cusDeb")) return; $("cusDeb").value = String(CUS.deb).replace(".", ","); $("cusCred").value = String(CUS.cred).replace(".", ","); $("cusHora").value = CUS.hora ? String(CUS.hora).replace(".", ",") : ""; }
+  $("cusSalvar").addEventListener("click", async () => {
+    CUS.deb = numBR($("cusDeb").value); CUS.cred = numBR($("cusCred").value); CUS.hora = numBR($("cusHora").value);
+    try { localStorage.setItem("fdmCustos", JSON.stringify(CUS)); } catch (e) { /* ok */ }
+    const r = await db.from("config").upsert({ chave: "custos", valor: { deb: CUS.deb, cred: CUS.cred, hora: CUS.hora }, atualizado_em: new Date().toISOString() });
+    toast(r.error ? "Salvei só neste aparelho (falta a tabela de configurações no banco)." : "Valores salvos.");
+  });
+  const ANL = { dados: null, periodo: "30", ped: null };
+  const anlNome = (t) => String(t || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+  const anlCor = (t) => { const m = /\(([^)]*)\)\s*$/.exec(String(t || "")); return m ? m[1].trim() : ""; };
+  function anlItens(p) {
+    let L = Array.isArray(p.itens) && p.itens.length ? p.itens.map(String) : String(p.produto || "").split(" + ");
+    return L.map((x) => x.trim()).filter(Boolean).map((x) => { const o = sepQtd(x); return { q: o.q, nome: anlNome(o.nome), cor: anlCor(o.nome), bruto: o.nome }; });
+  }
+  async function anlCarregarPedidos() {
+    const todos = [];
+    for (let ini = 0; ini < 30000; ini += 1000) {
+      const r = await db.from("pedidos").select("data,valor,produto,itens,forma_pgto,tipo,status,numero").order("criado_em", { ascending: true }).range(ini, ini + 999);
+      if (r.error || !r.data) break; r.data.forEach((p) => todos.push(p)); if (r.data.length < 1000) break;
+    }
+    ANL.ped = todos;
+  }
+  function anlCustoFicha(fichaId) {
+    const f = (FIC.todas || []).find((x) => x.id === fichaId); if (!f) return null;
+    const linhas = (FIC.comp[f.id] || []).map((c) => { const it = (ITM.lista || []).find((x) => x.id === c.item_id); const k = it ? Number(it.custo) : 0; const iv = (FIC.itens || []).find((x) => x.id === c.item_id); return { nome: iv ? iv.nome : (it ? it.nome : "item"), qtd: Number(c.qtd), custo: k, total: k * Number(c.qtd) }; });
+    const ins = linhas.reduce((a, l) => a + l.total, 0), falta = linhas.filter((l) => !(l.custo > 0)).length;
+    const mo = f.minutos && CUS.hora > 0 ? (Number(f.minutos) / 60) * CUS.hora : 0;
+    return { ficha: f, linhas, ins, falta, mo };
+  }
+  function anlCalcular() {
+    const hoje = hojeISO(), per = ANL.periodo; let ini = "0000-01-01";
+    if (per !== "tudo") { if (per === "mes") ini = hoje.slice(0, 8) + "01"; else if (per === "ano") ini = hoje.slice(0, 4) + "-01-01"; else { const d = new Date(hoje + "T12:00:00"); d.setDate(d.getDate() - Number(per)); ini = d.toISOString().slice(0, 10); } }
+    const cat = state.catalogo || []; const porNome = {}; cat.forEach((c) => { porNome[normTxt(c.nome)] = c; });
+    const prod = {}; let fatTotal = 0, nPed = 0;
+    ANL.ped.forEach((p) => {
+      if (!p.data || String(p.data).slice(0, 10) < ini) return; const val = Number(p.valor || 0); if (!(val > 0)) return;
+      const its = anlItens(p); if (!its.length) return;
+      fatTotal += val; nPed++;
+      const pesos = its.map((i) => { const c = porNome[normTxt(i.nome)]; return { i, c, w: c ? Number(c.preco) * i.q : 0 }; });
+      const conhecidos = pesos.filter((x) => x.w > 0), un = conhecidos.length ? conhecidos.reduce((a, x) => a + x.w / x.i.q, 0) / conhecidos.length : 1;
+      pesos.forEach((x) => { if (!(x.w > 0)) x.w = un * x.i.q; });
+      const soma = pesos.reduce((a, x) => a + x.w, 0) || 1;
+      const forma = normTxt(p.forma_pgto || ""), taxa = forma.indexOf("credito") >= 0 ? CUS.cred : forma.indexOf("debito") >= 0 ? CUS.deb : 0;
+      pesos.forEach((x) => {
+        const k = x.c ? x.c.id : "x:" + normTxt(x.i.nome); const rec = val * x.w / soma;
+        const o = prod[k] || (prod[k] = { id: k, nome: x.c ? x.c.nome : x.i.nome, cat: x.c || null, un: 0, rec: 0, taxa: 0, meses: {}, dow: [0, 0, 0, 0, 0, 0, 0], cores: {}, junto: {}, cartao: 0 });
+        o.un += x.i.q; o.rec += rec; o.taxa += rec * taxa / 100; if (taxa > 0) o.cartao += x.i.q;
+        const mes = String(p.data).slice(0, 7); o.meses[mes] = (o.meses[mes] || 0) + rec;
+        o.dow[new Date(String(p.data).slice(0, 10) + "T12:00:00").getDay()] += x.i.q;
+        if (x.i.cor) o.cores[x.i.cor] = (o.cores[x.i.cor] || 0) + x.i.q;
+        pesos.forEach((y) => { if (y !== x) { const n2 = y.c ? y.c.nome : y.i.nome; o.junto[n2] = (o.junto[n2] || 0) + 1; } });
+      });
+    });
+    Object.values(prod).forEach((o) => {
+      o.partic = fatTotal > 0 ? o.rec / fatTotal * 100 : 0;
+      const c = o.cat && o.cat.ficha_id ? anlCustoFicha(o.cat.ficha_id) : null; o.custo = c;
+      if (c && !c.falta) { o.insumos = c.ins * o.un; o.mo = c.mo * o.un; o.lucro = o.rec - o.insumos - o.mo - o.taxa; o.margem = o.rec > 0 ? o.lucro / o.rec * 100 : 0; } else { o.lucro = null; o.margem = null; }
+    });
+    ANL.dados = { prod, fatTotal, nPed, ini };
+  }
+  const anlPct = (v) => (v == null ? "—" : v.toFixed(0) + "%");
+  async function abrirAnalise(detId) {
+    $("monDet").innerHTML = "<h2>Análise de produtos</h2><p class=\"loading\">Calculando…</p>";
+    if (!$("dlgMon").open) $("dlgMon").showModal();
+    try { await carregarCatalogo(); await itCarregar(); await ficCarregar(); await cusCarregar(); if (!ANL.ped || !detId) await anlCarregarPedidos(); } catch (e) { /* segue com o que houver */ }
+    if (!ANL.ped) { $("monDet").innerHTML = "<h2>Análise de produtos</h2><p class=\"pnote\">Não consegui carregar os pedidos.</p>" + itFechar(); itLigarSair(); return; }
+    anlCalcular(); if (detId) return anlDetalhe(detId); anlLista();
+  }
+  function anlChips() {
+    return '<div class="stbtns" style="margin:6px 0 10px">' + [["30", "30 dias"], ["mes", "Este mês"], ["90", "90 dias"], ["ano", "Este ano"], ["tudo", "Tudo"]].map((x) => '<button type="button" class="chip" style="border-radius:12px" data-anp="' + x[0] + '" aria-pressed="' + (ANL.periodo === x[0]) + '">' + x[1] + "</button>").join("") + "</div>";
+  }
+  function anlLigarChips(volta) { document.querySelectorAll("[data-anp]").forEach((b) => { b.onclick = () => { ANL.periodo = b.dataset.anp; anlCalcular(); volta(); }; }); }
+  function anlLista() {
+    const D = ANL.dados, L = Object.values(D.prod).sort((a, b) => b.rec - a.rec);
+    const lucroTot = L.reduce((a, o) => a + (o.lucro || 0), 0), semFicha = L.filter((o) => o.lucro == null).length;
+    $("monDet").innerHTML = "<h2>Análise de produtos</h2>" + anlChips() +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' + [["Faturamento (produtos)", brl(D.fatTotal)], ["Pedidos", D.nPed], ["Lucro estimado*", brl(lucroTot)]].map((x) => '<div style="flex:1;min-width:110px;background:rgba(255,255,255,.07);border-radius:12px;padding:10px"><div class="sub2">' + x[0] + '</div><div style="font-size:1.15rem;font-weight:700">' + x[1] + "</div></div>").join("") + "</div>" +
+      (L.length ? L.map((o, i) => '<button type="button" data-and="' + esc(o.id) + '" style="display:block;width:100%;text-align:left;background:rgba(255,255,255,.07);border:0;border-radius:12px;padding:10px;margin-bottom:6px;color:inherit;font:inherit"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + (i + 1) + "º " + esc(o.nome) + '</b><b>' + brl(o.rec) + '</b></div><div class="sub2">' + o.un + " un · " + o.partic.toFixed(1).replace(".", ",") + "% do faturamento · " + (o.lucro == null ? (o.cat ? "sem ficha/custo" : "fora do catálogo") : "lucro " + brl(o.lucro) + " (" + anlPct(o.margem) + ")") + "</div></button>").join("") : '<p class="pnote">Nenhuma venda neste período.</p>') +
+      '<p class="sub2" style="margin-top:8px">*Só dos produtos com ficha e custos completos' + (semFicha ? " (" + semFicha + " sem)" : "") + ". Insumos pelo custo atual. Taxa de cartão estimada pela média. Sem frete e sem impostos.</p>" + itFechar();
+    itLigarSair(); anlLigarChips(anlLista);
+    document.querySelectorAll("[data-and]").forEach((b) => { b.onclick = () => anlDetalhe(b.dataset.and); });
+  }
+  function anlDetalhe(id) {
+    const D = ANL.dados, o = D.prod[id];
+    if (!o) { anlLista(); return; }
+    const L = Object.values(D.prod), posRec = L.slice().sort((a, b) => b.rec - a.rec).findIndex((x) => x.id === id) + 1, comLucro = L.filter((x) => x.lucro != null), posLuc = o.lucro == null ? 0 : comLucro.slice().sort((a, b) => b.lucro - a.lucro).findIndex((x) => x.id === id) + 1;
+    const preco = o.cat ? Number(o.cat.preco) : (o.un ? o.rec / o.un : 0), c = o.custo;
+    const taxaUn = o.un ? o.taxa / o.un : 0, insUn = c ? c.ins : null, moUn = c ? c.mo : 0;
+    const lucUn = insUn != null && !c.falta ? preco - insUn - moUn - taxaUn : null;
+    const caixa = (t, v) => '<div style="flex:1;min-width:105px;background:rgba(255,255,255,.07);border-radius:12px;padding:10px"><div class="sub2">' + t + '</div><div style="font-size:1.1rem;font-weight:700">' + v + "</div></div>";
+    const meses = Object.keys(o.meses).sort().slice(-6), mx = Math.max.apply(null, meses.map((m) => o.meses[m]).concat([1]));
+    const dn = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], dmx = Math.max.apply(null, o.dow.concat([1]));
+    const top = (obj, n) => Object.keys(obj).sort((a, b) => obj[b] - obj[a]).slice(0, n);
+    $("monDet").innerHTML = "<h2>" + esc(o.nome) + "</h2>" + (o.cat ? "" : '<p class="sub2">Este nome não está no catálogo (provavelmente digitado à mão).</p>') +
+      "<h3 style=\"margin:8px 0 6px\">Lucro por unidade</h3>" +
+      '<div style="background:rgba(255,255,255,.07);border-radius:12px;padding:10px">' +
+      '<div style="display:flex;justify-content:space-between"><span>Preço de venda</span><b>' + brl(preco) + "</b></div>" +
+      (c ? c.linhas.map((l) => '<div style="display:flex;justify-content:space-between" class="sub2"><span>' + l.qtd + "x " + esc(l.nome) + '</span><span>' + (l.custo > 0 ? brl(l.total) + " (" + (c.ins ? Math.round(l.total / c.ins * 100) : 0) + "%)" : "sem custo") + "</span></div>").join("") + '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Insumos</span><b>− ' + brl(c.ins) + "</b></div>" + (moUn ? '<div style="display:flex;justify-content:space-between"><span>Mão de obra (' + Number(c.ficha.minutos) + " min)</span><b>− " + brl(moUn) + "</b></div>" : "") : '<div class="sub2" style="margin:4px 0">Sem ficha técnica ligada: ligue o produto a uma ficha em Produtos cadastrados para ver o custo.</div>') +
+      '<div style="display:flex;justify-content:space-between"><span>Taxa de cartão média (' + Math.round(o.un ? o.cartao / o.un * 100 : 0) + '% das vendas no cartão)</span><b>− ' + brl(taxaUn) + "</b></div>" +
+      '<div style="display:flex;justify-content:space-between;border-top:1px solid rgba(255,255,255,.2);margin-top:6px;padding-top:6px"><b>Lucro por unidade</b><b>' + (lucUn == null ? "—" : brl(lucUn) + " (" + (preco ? Math.round(lucUn / preco * 100) : 0) + "%)") + "</b></div>" + (c && c.falta ? '<div class="sub2">Faltam ' + c.falta + " item(ns) sem custo na ficha.</div>" : "") + "</div>" +
+      '<h3 style="margin:14px 0 6px">Vendas ' + ({ "30": "(30 dias)", mes: "(este mês)", "90": "(90 dias)", ano: "(este ano)", tudo: "(tudo)" })[ANL.periodo] + "</h3>" + anlChips() +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' + caixa("Unidades", o.un) + caixa("Receita", brl(o.rec)) + caixa("% do faturamento", o.partic.toFixed(1).replace(".", ",") + "%") + caixa("Lucro estimado", o.lucro == null ? "—" : brl(o.lucro)) + caixa("Ranking receita", posRec + "º de " + L.length) + caixa("Ranking lucro", posLuc ? posLuc + "º de " + comLucro.length : "—") + "</div>" +
+      (meses.length ? '<h3 style="margin:14px 0 6px">Receita por mês</h3>' + meses.map((m) => '<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px"><span class="sub2" style="width:58px">' + m.slice(5) + "/" + m.slice(2, 4) + '</span><div style="flex:1;background:rgba(255,255,255,.08);border-radius:6px"><div style="width:' + Math.max(2, Math.round(o.meses[m] / mx * 100)) + '%;background:#c9a24b;border-radius:6px;height:12px"></div></div><span class="sub2" style="width:80px;text-align:right">' + brl(o.meses[m]) + "</span></div>").join("") : "") +
+      '<h3 style="margin:14px 0 6px">Dias da semana (unidades)</h3><div style="display:flex;gap:4px;align-items:flex-end;height:70px">' + o.dow.map((v, k) => '<div style="flex:1;text-align:center"><div style="background:#c9a24b;border-radius:4px;height:' + Math.round(v / dmx * 48) + 'px"></div><div class="sub2">' + dn[k] + "<br>" + v + "</div></div>").join("") + "</div>" +
+      (top(o.cores, 4).length ? '<h3 style="margin:14px 0 6px">Cores mais pedidas</h3><div class="sub2">' + top(o.cores, 4).map((k) => esc(k) + " (" + o.cores[k] + ")").join(" · ") + "</div>" : "") +
+      (top(o.junto, 3).length ? '<h3 style="margin:14px 0 6px">Pedido junto com</h3><div class="sub2">' + top(o.junto, 3).map((k) => esc(k) + " (" + o.junto[k] + "x)").join(" · ") + "</div>" : "") +
+      '<button class="btn ghost" type="button" id="anV" style="width:100%;margin-top:12px">Voltar à lista</button>' + itFechar();
+    itLigarSair(); $("anV").onclick = anlLista; anlLigarChips(() => anlDetalhe(id));
+  }
+  $("btnAnl").addEventListener("click", () => { ANL.ped = null; abrirAnalise(); });
+
   $("btnColar").addEventListener("click", () => abrirItens("colar"));
   $("btnHistC").addEventListener("click", () => abrirItens("hist"));
   async function resumoEstoque() {
     const el = $("estResumoTxt"); if (!el) return;
+    await cusCarregar(); cusMostrar();
     try {
       await carregarCatalogo();
       const okI = await itCarregar(), okF = await ficCarregar();
