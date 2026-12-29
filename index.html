@@ -968,6 +968,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         <button class="btn full" type="button" id="cfgSalvar" style="margin-top:10px">Salvar regras</button></div>
       <div class="ped"><div class="cli">Conferir sistema</div><p class="sub2">Testa se está tudo certo: internet, banco de dados, impressão, avisos e o que falta configurar.</p>
         <button class="btn full" type="button" id="btnConf">Conferir agora</button></div>
+      <div class="ped"><div class="cli">Clientes</div><p class="sub2">Quem mais compra, de quanto em quanto tempo volta e quantos clientes novos chegam por mês. Calculado a partir dos pedidos.</p>
+        <button class="btn full" type="button" id="btnCli">Ver estatísticas de clientes</button></div>
       <div class="ped"><div class="cli">Backup e Excel</div><p class="sub2">Baixa uma planilha do Excel com pedidos, entregas, produtos e equipe, e uma cópia completa de segurança.</p>
         <button class="btn full" type="button" id="btnBkp">Abrir backup</button></div>
       <div class="ped"><div class="cli">Fechamento do dia</div><p class="sub2">Resumo do dia e limpeza das fotos de pedidos concluídos.</p>
@@ -1124,10 +1126,11 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         <input id="p_hora" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Ex.: 14:30" hidden>
       </div>
     </div>
-    <label for="p_cliente">Cliente</label>
-    <input id="p_cliente" type="text" autocomplete="off">
     <div id="pRowTel"><label for="p_tel">Telefone do cliente</label>
     <input id="p_tel" type="tel" inputmode="tel" autocomplete="off" placeholder="(19) 99999-9999"></div>
+    <label for="p_cliente">Cliente</label>
+    <input id="p_cliente" type="text" autocomplete="off">
+    <p class="sub2" id="p_cliHint" hidden style="margin:3px 0 0"></p>
     <div id="pRowDest"><label for="p_dest" id="p_destLbl">Quem vai receber</label>
     <input id="p_dest" type="text" autocomplete="off" placeholder="Só se for outra pessoa"></div>
     <div style="display:flex;gap:8px;margin:2px 0 8px"><button type="button" class="btn" id="pCatBtn" style="flex:1">Escolher da lista</button><button type="button" class="btn ghost" id="pEscBtn" style="flex:1">Escrever o pedido</button></div>
@@ -1323,7 +1326,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v86";
+    $("papel").textContent = "v87";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -3020,6 +3023,93 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     $("bkJ").onclick = () => rodar("json");
   }
   $("btnBkp").addEventListener("click", abrirBackup);
+
+  // ===== Clientes: calculados dos próprios pedidos (sem tabela nova) =====
+  const CLI = { map: null, t: 0, carregando: null };
+  function telChave(t) { let d = digitos(t); if (d.length >= 12 && d.indexOf("55") === 0) d = d.slice(2); return d.length >= 10 ? d : ""; }
+  function cliAdd(map, p) {
+    const k = telChave(p.telefone); if (!k || p.tipo === "togo") return;
+    let c = map[k]; if (!c) c = map[k] = { tel: k, nome: "", n: 0, total: 0, datas: [] };
+    const nm = String(p.cliente || "").trim(); if (nm) c.nome = nm;
+    c.n++; c.total += Number(p.valor || 0); if (p.data) c.datas.push(String(p.data).slice(0, 10));
+  }
+  async function carregarClientes(forcar) {
+    if (CLI.map && !forcar && Date.now() - CLI.t < 120000) return CLI.map;
+    if (CLI.carregando) return CLI.carregando;
+    CLI.carregando = (async () => {
+      const map = {};
+      try {
+        for (let ini = 0; ini < 30000; ini += 1000) {
+          const r = await db.from("pedidos").select("cliente,telefone,data,valor,tipo,criado_em").order("criado_em", { ascending: true }).range(ini, ini + 999);
+          if (r.error || !r.data) break;
+          r.data.forEach((p) => cliAdd(map, p));
+          if (r.data.length < 1000) break;
+        }
+      } catch (e) { /* segue sem cadastro */ }
+      CLI.map = map; CLI.t = Date.now(); CLI.carregando = null; return map;
+    })();
+    return CLI.carregando;
+  }
+  function cliLocal(d) { if (CLI.map) cliAdd(CLI.map, { telefone: d.telefone, cliente: d.cliente, data: d.data, valor: d.valor, tipo: d.tipo }); }
+  async function aoDigitarTelefone() {
+    const hint = $("p_cliHint"), k = telChave($("p_tel").value);
+    if (!k) { hint.hidden = true; return; }
+    const map = await carregarClientes(false);
+    if (telChave($("p_tel").value) !== k) return;
+    const c = map[k];
+    if (!c) { hint.hidden = false; hint.textContent = "Cliente novo: digite o nome. Ele fica cadastrado ao salvar."; return; }
+    const cx = $("p_cliente");
+    if (!cx.value.trim() || cx.dataset.auto === "1") { cx.value = c.nome; cx.dataset.auto = "1"; }
+    hint.hidden = false;
+    hint.textContent = (state.isOwner ? "Cliente conhecido · " + c.n + (c.n === 1 ? " pedido" : " pedidos") : "Cliente conhecido") + (cx.value.trim() !== c.nome ? " · nome no cadastro: " + c.nome : "");
+  }
+  $("p_tel").addEventListener("input", aoDigitarTelefone);
+  $("p_cliente").addEventListener("input", () => { $("p_cliente").dataset.auto = "0"; });
+
+  function diasEntre(a, b) { return Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 86400000); }
+  function fmtTel(k) { return k.length >= 11 ? "(" + k.slice(0, 2) + ") " + k.slice(2, 7) + "-" + k.slice(7, 11) : "(" + k.slice(0, 2) + ") " + k.slice(2, 6) + "-" + k.slice(6); }
+  async function abrirClientes() {
+    $("monDet").innerHTML = "<h2>Clientes</h2><p class=\"loading\">Calculando…</p>";
+    if (!$("dlgMon").open) $("dlgMon").showModal();
+    const map = await carregarClientes(true);
+    const L = Object.values(map);
+    if (!L.length) { $("monDet").innerHTML = "<h2>Clientes</h2><p class=\"pnote\">Ainda não achei pedidos com telefone para calcular.</p><button class=\"btn ghost\" type=\"button\" id=\"monFechar\" style=\"width:100%\">Fechar</button>"; $("monFechar").onclick = () => $("dlgMon").close(); return; }
+    L.forEach((c) => {
+      c.datas = Array.from(new Set(c.datas)).sort(); c.primeiro = c.datas[0] || ""; c.ultimo = c.datas[c.datas.length - 1] || "";
+      c.int = []; for (let i = 1; i < c.datas.length; i++) c.int.push(diasEntre(c.datas[i - 1], c.datas[i]));
+      c.medio = c.int.length ? Math.round(c.int.reduce((a, b) => a + b, 0) / c.int.length) : 0;
+    });
+    const rec = L.filter((c) => c.datas.length >= 2);
+    const todosInt = rec.flatMap((c) => c.int).sort((a, b) => a - b);
+    const mediana = todosInt.length ? todosInt[Math.floor(todosInt.length / 2)] : 0;
+    const pedTot = L.reduce((a, c) => a + c.n, 0), gastoTot = L.reduce((a, c) => a + c.total, 0);
+    const tr = (cols) => "<tr>" + cols.map((x) => "<td style=\"padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.1)\">" + x + "</td>").join("") + "</tr>";
+    const tabela = (cab, linhas) => "<div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:.88rem\"><tr>" + cab.map((x) => "<th style=\"text-align:left;padding:5px 6px;opacity:.7;font-weight:600\">" + x + "</th>").join("") + "</tr>" + linhas.join("") + "</table></div>";
+    const top = L.slice().sort((a, b) => b.total - a.total).slice(0, 20).map((c, i) => tr([(i + 1) + "º", esc(c.nome || "Sem nome") + "<br><span style=\"opacity:.6;font-size:.8em\">" + esc(fmtTel(c.tel)) + "</span>", brl(c.total), c.n, brl(c.total / c.n)]));
+    const freq = rec.slice().sort((a, b) => b.datas.length - a.datas.length || a.medio - b.medio).slice(0, 15).map((c) => tr([esc(c.nome || "Sem nome"), c.datas.length, "a cada " + c.medio + " d", dataBR(c.ultimo).slice(0, 5) + "/" + c.ultimo.slice(2, 4)]));
+    // novos x que voltaram, últimos 6 meses
+    const meses = []; const hj = new Date(hojeISO() + "T12:00:00");
+    for (let i = 5; i >= 0; i--) { const d = new Date(hj.getFullYear(), hj.getMonth() - i, 1); meses.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")); }
+    const mesLinhas = meses.map((m) => {
+      let novos = 0, voltaram = 0;
+      L.forEach((c) => { const nele = c.datas.some((d) => d.slice(0, 7) === m); if (!nele) return; if (c.primeiro.slice(0, 7) === m) novos++; else voltaram++; });
+      return tr([m.slice(5) + "/" + m.slice(0, 4), novos, voltaram]);
+    });
+    const caixa = (t, v) => "<div style=\"flex:1;min-width:120px;background:rgba(255,255,255,.07);border-radius:12px;padding:10px\"><div style=\"opacity:.7;font-size:.78rem\">" + t + "</div><div style=\"font-size:1.25rem;font-weight:700\">" + v + "</div></div>";
+    $("monDet").innerHTML = "<h2>Clientes</h2>" +
+      "<div style=\"display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px\">" +
+      caixa("Clientes cadastrados", L.length) + caixa("Compraram 2+ vezes", rec.length + " (" + Math.round(rec.length * 100 / L.length) + "%)") +
+      caixa("Pedidos por cliente", (pedTot / L.length).toFixed(1).replace(".", ",")) + caixa("Gasto médio por cliente", brl(gastoTot / L.length)) +
+      caixa("Volta em geral a cada", mediana ? mediana + " dias" : "-") + "</div>" +
+      "<h3 style=\"margin:10px 0 4px\">Top 20 por gasto</h3>" + tabela(["#", "Cliente", "Total", "Pedidos", "Ticket"], top) +
+      "<h3 style=\"margin:14px 0 4px\">Quem mais volta</h3>" + (freq.length ? tabela(["Cliente", "Pedidos", "Recorrência", "Último"], freq) : "<p class=\"pnote\">Ninguém comprou 2 vezes ainda.</p>") +
+      "<h3 style=\"margin:14px 0 4px\">Novos x que voltaram, por mês</h3>" + tabela(["Mês", "Novos", "Voltaram"], mesLinhas) +
+      "<p class=\"sub2\" style=\"margin-top:10px\">Cliente = telefone do comprador. Pedidos sem telefone (to-go) não entram. Valores contam todos os pedidos, pagos ou não.</p>" +
+      "<button class=\"btn ghost\" type=\"button\" id=\"monFechar\" style=\"width:100%;margin-top:8px\">Fechar</button>";
+    $("monFechar").onclick = () => $("dlgMon").close();
+  }
+  $("btnCli").addEventListener("click", abrirClientes);
+
   $("btnFech").addEventListener("click", async () => { if (!state.mon.pedidos || !state.mon.pedidos.length) { try { await carregarMonitor(true); } catch (e) { /* segue */ } } abrirFechamento(); });
 
   /* ---- Foto do produto pronto (opcional): registro guardado até 24 h depois da conclusão ---- */
@@ -3966,7 +4056,9 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     if (item && item.tipo === "entrega") setTimeout(atualizarHoras, 0);
     $("p_hora").value = h;
     $("p_cliente").value = item ? item.cliente : "";
+    $("p_cliente").dataset.auto = "0"; $("p_cliHint").hidden = true;
     $("p_tel").value = item ? (item.telefone || "") : "";
+    carregarClientes(false);
     $("pProdExtra").innerHTML = "";
     delete $("p_prod").dataset.preco; delete $("p_prod").dataset.cat; $("p_prodV").value = ""; $("p_prodQ").value = "1"; $("p_valor").dataset.auto = "0";
     const itensAbrir = item ? itensDe(item) : [""];
@@ -4115,6 +4207,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     if (!dados.cliente || !dados.produto) return falha("Preencha cliente e produto.");
     const nd = digitos(dados.telefone).length;
     if (tipo === "togo" ? false : nd < 10) return falha("Informe o telefone do cliente com DDD.");
+    try { if (!state.pedEdit) cliLocal({ ...dados, tipo, data: $("p_data").value }); } catch (e) { /* ignora */ }
     if (!data) return falha("Escolha a data.");
     if (!hora) return falha(tipo === "entrega" ? "Escolha um horário disponível para a entrega." : "Digite o horário da retirada, por exemplo 14:30.");
     if (dados.valor === null) return falha("Informe o valor do pedido.");
