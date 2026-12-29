@@ -1004,6 +1004,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
 <dialog id="dlg">
   <form class="sheet" id="form" method="dialog" novalidate>
     <h2 id="dlgTitle">Nova entrega</h2>
+    <button class="btn ghost" type="button" id="fVoltar" hidden style="margin:0 0 8px;padding:8px 14px;min-height:0;font-size:14px">← Voltar ao pedido (trocar horário, produto…)</button>
     <label for="f_cliente">Cliente</label>
     <input id="f_cliente" type="text" autocomplete="off">
     <label for="f_telefone">Telefone do cliente</label>
@@ -1038,6 +1039,10 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       </div>
     </div>
     <p id="f_total" class="hint ok" hidden style="font-size:16px"></p>
+    <div id="fPagBox" hidden>
+      <label class="check"><input type="checkbox" id="f_pago"><span>Já está pago</span></label>
+      <select id="f_forma" class="fld"><option>Pix</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Dinheiro</option><option>Outro</option></select>
+    </div>
     <label for="f_compl">Complemento e instruções (opcional)</label>
     <textarea id="f_compl" rows="2" placeholder="Bloco, AP, ramal, empresa, setor ou recado para a entrega"></textarea>
     <label class="check"><input type="checkbox" id="f_cartao"><span>Acompanha cartão</span></label>
@@ -1318,7 +1323,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v82";
+    $("papel").textContent = "v85";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -1491,7 +1496,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const novos = data.map((x) => ({ ...x, horario: String(x.horario).slice(0, 5) }));
     const rotasMudou = await carregarRotas();
     if (silencioso) {
-      const ch = (a) => JSON.stringify(a.map((x) => [x.id, x.pedido_pronto, x.entregue, x.saiu_em]));
+      const ch = (a) => JSON.stringify(a.map((x) => [x.id, x.pedido_pronto, x.pedido_pgto, x.entregue, x.saiu_em]));
       if (ch(novos) === ch(state.items) && !rotasMudou) return;
     }
     state.items = novos;
@@ -1563,14 +1568,17 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     return m >= 0 && m <= TEMPO_MAX_MIN ? m : null;
   }
   // só pode sair da loja com pedido pronto (entregas antigas, sem pedido ligado, seguem livres)
-  function liberadaSaida(i) { return !i.pedido_id || i.pedido_pronto === true; }
+  // e só sai com o pagamento confirmado (se a coluna ainda não existe no banco, não bloqueia)
+  const FORMA_ENTREGA = "Receber na entrega";
+  const pagoOk = (i) => !i.pedido_id || !("pedido_pgto" in i) || i.pedido_pgto === "pago" || i.pedido_pgto === "entrega";
+  function liberadaSaida(i) { return !i.pedido_id || (i.pedido_pronto === true && pagoOk(i)); }
   async function saida(ids, valor) {
     if (valor) {
       const bloq = state.items.filter((i) => ids.indexOf(i.id) >= 0 && !liberadaSaida(i));
-      if (bloq.length) { toast("Pedido ainda não está pronto. Aguarde a produção."); return carregarDia(true); }
+      if (bloq.length) { toast(bloq.some((i) => !pagoOk(i)) ? "Não autorizado a sair: pagamento não confirmado. Confirme o pagamento com a loja." : "Pedido ainda não está pronto. Aguarde a produção."); return carregarDia(true); }
     }
     const { error } = await db.rpc("marcar_saida", { p_ids: ids, p_valor: valor });
-    if (error) return toast(/pronto/i.test(error.message || "") ? "Pedido ainda não está pronto. Aguarde a produção." : "Não consegui registrar a saída. Tente de novo.");
+    if (error) return toast(/pagamento/i.test(error.message || "") ? "Não autorizado a sair: pagamento não confirmado. Confirme o pagamento com a loja." : /pronto/i.test(error.message || "") ? "Pedido ainda não está pronto. Aguarde a produção." : "Não consegui registrar a saída. Tente de novo.");
     toast(valor ? "Saída registrada. Boa entrega!" : "Saída desfeita.");
     carregarDia();
   }
@@ -1925,10 +1933,13 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
 
       let itens = "";
       const pend = lista.filter((i) => !i.entregue && !i.saiu_em);
-      const semSaida = pend.filter(liberadaSaida), espera = pend.filter((i) => !liberadaSaida(i));
+      const semSaida = pend.filter(liberadaSaida), espera = pend.filter((i) => i.pedido_id && i.pedido_pronto !== true), semPag = pend.filter((i) => i.pedido_id && i.pedido_pronto === true && !pagoOk(i));
       if (state.date === hojeISO() && semSaida.length) {
         itens += '<button class="btn ghost full saida" type="button" data-act="saida" data-slot="' + h + '">Saí da loja' +
           (semSaida.length > 1 ? " com " + semSaida.length + " entregas" : "") + "</button>";
+      }
+      if (state.date === hojeISO() && semPag.length) {
+        itens += '<div class="aguardaprod pagpend">⛔ <b>Não autorizado a sair: pagamento não confirmado.</b><br>' + semPag.map((i) => esc(i.cliente) + (state.isOwner ? ' <button type="button" class="pill" data-act="pagar" data-modo="pago" data-id="' + i.id + '">Confirmar pagamento</button> <button type="button" class="pill" data-act="pagar" data-modo="entrega" data-id="' + i.id + '">Receber na entrega</button>' : "")).join("<br>") + (state.isOwner ? "" : "<br>Avise a loja para confirmar o pagamento.") + "</div>";
       }
       if (state.date === hojeISO() && espera.length) {
         itens += '<div class="aguardaprod">Aguardando a produção: ' + (espera.length > 1 ? espera.length + " pedidos ainda não estão prontos" : "pedido ainda não está pronto") + ". A saída só libera quando ficar pronto.</div>";
@@ -1941,6 +1952,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         const tags =
           (!it.entregue && rotaPos(it.id) ? '<span class="tag go">🧭 Parada ' + rotaPos(it.id) + ((rotaInfo(it.id) || {}).nome && dono ? " · " + esc(rotaInfo(it.id).nome.split(" ")[0]) : "") + "</span>" : "") +
           (!it.entregue && temPrio(it.id) ? '<span class="tag warn">⭐ Prioridade</span>' : "") +
+          (!it.entregue && it.pedido_id && !pagoOk(it) && !it.saiu_em ? '<span class="tag warn">⛔ Pagamento pendente</span>' : "") +
+          (!it.entregue && it.pedido_id && it.pedido_pgto === "entrega" ? '<span class="tag warn">💵 Receber na entrega</span>' : "") +
           (!it.entregue && it.pedido_pronto ? '<span class="tag prontoret">✓ Pedido pronto para retirada na loja</span>' : "") +
           (it.entregue ? '<span class="tag done">Entregue às ' + horaLocal(it.entregue_em) + esc(quemTxt(it)) + "</span>" : "") +
           (!it.entregue && it.saiu_em ? '<span class="tag go">Em rota desde ' + horaLocal(it.saiu_em) + "</span>" : "") +
@@ -3927,8 +3940,12 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     try { state.pedFoto = await reduzirFoto(f); } catch (x) { state.pedFoto = null; toast("Não consegui ler essa foto. Tente outra."); }
     fotoPrev();
   });
+  function opcaoReceber() {
+    ["p_forma", "f_forma"].forEach((id) => { const sel = $(id); if (sel && state.isOwner && ![...sel.options].some((o) => o.value === FORMA_ENTREGA)) sel.add(new Option(FORMA_ENTREGA, FORMA_ENTREGA)); });
+  }
   function abrirPedido(item) {
-    state.pedEdit = item || null;
+    opcaoReceber();
+    state.pedEdit = item || null; state.enderecoRasc = null;
     state.pedFoto = null; $("pFotoIn").value = ""; fotoPrev();
     $("pedTitulo").textContent = item ? "Editar pedido" : "Novo pedido";
     state.pedTipoNovo = null; state.pedValorOrig = null;
@@ -4665,6 +4682,15 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       if (ids.length) saida(ids, true);
     }
     if (act === "desfsaida") saida([b.dataset.id], false);
+    if (act === "pagar") {
+      const it = state.items.find((i) => i.id === b.dataset.id);
+      if (!it || !it.pedido_id || !state.isOwner) return;
+      const modo = b.dataset.modo === "entrega" ? "entrega" : "pago";
+      const rp = await db.from("pedidos").update(modo === "pago" ? { pago: true } : { forma_pgto: FORMA_ENTREGA }).eq("id", it.pedido_id);
+      if (rp.error) return toast("Não consegui salvar. Tente de novo.");
+      it.pedido_pgto = modo; toast(modo === "pago" ? "Pagamento confirmado. Saída liberada." : "Liberado para receber na entrega.");
+      carregarDia();
+    }
     if (act === "vincular") {
       const it = state.items.find((i) => i.id === b.dataset.id);
       if (!it) return;
@@ -4743,6 +4769,16 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       $("f_cartao").checked = !!state.pedidoNovo.cartao;
       $("dlgTitle").textContent = "Endereço da entrega às " + slot;
     }
+    opcaoReceber();
+    const novoPed = !item && state.pedidoNovo && !state.pedidoNovo.conv;
+    $("fVoltar").hidden = !novoPed; $("fPagBox").hidden = !novoPed;
+    if (novoPed) {
+      $("f_pago").checked = !!state.pedidoNovo.pago;
+      $("f_forma").value = state.pedidoNovo.forma || "Pix";
+      const r = state.enderecoRasc;
+      if (r) { $("f_cep").value = r.cep; $("f_rua").value = r.rua; $("f_numero").value = r.numero; $("f_bairro").value = r.bairro; $("f_cidade").value = r.cidade; $("f_compl").value = r.compl; $("f_frete").value = r.frete; }
+    }
+    state.enderecoRasc = null;
     atualizarForm();
     dlg.showModal();
     $("f_cliente").focus();
@@ -4922,6 +4958,14 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
 
   $("cancelar").addEventListener("click", () => dlg.close());
   dlg.addEventListener("close", () => { state.pedidoNovo = null; });
+  // volta ao primeiro passo sem perder nada (o pedido continua preenchido) e guarda o endereço digitado
+  $("fVoltar").addEventListener("click", () => {
+    state.enderecoRasc = { cep: $("f_cep").value, rua: $("f_rua").value, numero: $("f_numero").value, bairro: $("f_bairro").value, cidade: $("f_cidade").value, compl: $("f_compl").value, frete: $("f_frete").value };
+    $("p_pago").checked = $("f_pago").checked; $("p_forma").value = $("f_forma").value;
+    dlg.close();
+    $("pedErr").hidden = true;
+    dlgPed.showModal();
+  });
   function atualizaTotalForm() {
     const el = $("f_total"), ped = !state.editing ? state.pedidoNovo : null;
     if (!ped) { el.hidden = true; return; }
@@ -4965,6 +5009,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const ped = !edicao ? state.pedidoNovo : null;
     let pedId = null, numPed = null;
     const conv = ped && ped.conv ? ped.conv : null;
+    if (ped && !conv && !$("fPagBox").hidden) { ped.pago = $("f_pago").checked; ped.forma = $("f_forma").value; }
     if (conv) { pedId = conv.id; numPed = conv.numero || null; }
     else if (ped) {
       const rp = await db.from("pedidos").insert({
