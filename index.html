@@ -831,6 +831,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
 .an-col{display:flex;gap:4px;align-items:flex-end;height:96px}.an-col div{flex:1;text-align:center;font-size:.65rem;opacity:.8}.an-col i{display:block;background:#d4a94f;border-radius:4px 4px 0 0;margin-bottom:3px}
 .an-tabs{display:flex;border-bottom:1px solid rgba(128,128,128,.16);margin-bottom:10px}.an-tabs button{flex:1;background:none;border:0;color:inherit;opacity:.65;padding:10px;font:inherit;border-bottom:3px solid transparent}.an-tabs button.on{color:#d4a94f;border-color:#d4a94f;font-weight:700;opacity:1}
 .an-ln{display:flex;justify-content:space-between;padding:3px 0;font-size:.9rem;gap:8px}.an-big{font-size:1.6rem;font-weight:800}.an-mu{opacity:.7;font-size:.8rem}.an-aj summary{cursor:pointer;padding:12px;background:rgba(128,128,128,.16);border-radius:14px;font-weight:700}.an-aj[open] summary{margin-bottom:8px}
+.an-tile.full{grid-column:1/-1}.es-in{width:100%;font-size:1.4rem;text-align:center;padding:12px}.es-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.es-tag{font-size:.68rem;border-radius:6px;padding:2px 6px;margin-left:4px;background:rgba(224,103,90,.25);color:#e0675a;font-weight:700}
 </style>
 </head>
 <body>
@@ -979,7 +980,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       <div class="mhead"><h3>Estoque</h3></div>
       <div class="an-kpis" id="estKpis"><div class="an-kpi"><span class="an-mu">Lucro est. (30 dias)</span><b id="kLuc">…</b></div><div class="an-kpi w"><span class="an-mu">Produtos sem ficha</span><b id="kSf">…</b></div><div class="an-kpi w"><span class="an-mu">Itens sem custo</span><b id="kSc">…</b></div></div>
       <div class="an-tiles">
-        <button class="an-tile hi" type="button" id="btnAnl"><span class="ic">📊</span><b>Análise de produtos</b><span class="an-mu">Lucro e vendas</span></button>
+        <button class="an-tile hi full" type="button" id="btnEst"><span class="ic">📦</span><b>Estoque e contagem</b><span class="an-mu">Quanto tenho de cada item · contar · perdas</span></button>
+        <button class="an-tile" type="button" id="btnAnl"><span class="ic">📊</span><b>Análise de produtos</b><span class="an-mu">Lucro e vendas</span></button>
         <button class="an-tile" type="button" id="btnProdutos"><span class="ic">💐</span><b>Produtos</b><span class="an-mu">Cadastro e preços</span></button>
         <button class="an-tile" type="button" id="btnFic"><span class="ic">📋</span><b>Fichas técnicas</b><span class="an-mu">Composição e produção</span></button>
         <button class="an-tile" type="button" id="btnItens"><span class="ic">🧾</span><b>Itens e custos</b><span class="an-mu">Compras e estoque</span></button>
@@ -1374,7 +1376,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     }
     if (state.isFichas) {
       document.body.classList.add("fichas");
-      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v92"; document.title = "Ecossis Fichas";
+      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v93"; document.title = "Ecossis Fichas";
       ficAbrir();
       return;
     }
@@ -1387,7 +1389,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v92";
+    $("papel").textContent = "v93";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -3246,6 +3248,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       const nome = $("ieN").value.trim(); if (!nome) return toast("Dê um nome ao item.");
       const qv = $("ieQ").value.trim();
       const c = { nome, categoria: $("ieC").value.trim() || null, uso: $("ieU").value.trim() || "un", qtd: qv === "" ? null : numBR(qv) };
+      if (c.qtd != null && c.qtd !== (i.qtd == null ? null : Number(i.qtd))) { if (EST.ok == null) await estProbe(); Object.assign(c, estMov(i.qtd == null ? "contagem" : "ajuste", "pela edição do item")); }
       const k = numBR($("ieK").value);
       if (!id || k !== Number(i.custo)) { c.custo = k; c.custo_estimado = true; }
       const r = id ? await db.from("itens").update(c).eq("id", id) : await db.from("itens").insert(c);
@@ -3281,7 +3284,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     let cm = cu;
     try { const h = await db.from("compras").select("qtd,total").eq("item_id", c.item.id).order("criado_em", { ascending: false }).limit(5); if (h.data && h.data.length) { const sq = h.data.reduce((a, x) => a + Number(x.qtd), 0), st = h.data.reduce((a, x) => a + Number(x.total), 0); if (sq > 0) cm = st / sq; } } catch (e) { /* usa o custo da compra */ }
     const novaQtd = (c.item.qtd == null ? 0 : Number(c.item.qtd)) + q;
-    const r2 = await db.from("itens").update({ custo: cm, custo_estimado: false, qtd: novaQtd }).eq("id", c.item.id);
+    if (EST.ok == null) await estProbe();
+    const r2 = await db.from("itens").update(Object.assign({ custo: cm, custo_estimado: false, qtd: novaQtd }, estMov("compra", c.forn || null))).eq("id", c.item.id);
     if (r2.error) return "A compra foi gravada, mas não atualizei o item: " + (r2.error.message || "erro");
     c.item.custo = cm; c.item.custo_estimado = false; c.item.qtd = novaQtd;
     return "";
@@ -3716,13 +3720,145 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     if (!ANL.ped) { $("monDet").innerHTML = "<h2>Análise de produtos</h2><p class=\"pnote\">Não consegui carregar os pedidos.</p>" + itFechar(); itLigarSair(); return; }
     anlCalcular(); if (detId) return anlDetalhe(detId); anlLista();
   }
+
+  // ===== v93: Estoque e contagem (livro de movimentos) =====
+  const EST = { ok: null, filtro: "ctrl", cat: "", busca: "", seq: null };
+  const ESTQ_SQL = [
+    "create table if not exists public.movimentos (id uuid primary key default gen_random_uuid(), item_id uuid references public.itens(id) on delete cascade, tipo text not null, delta numeric(14,3), qtd_antes numeric(14,3), qtd_apos numeric(14,3), obs text, criado_em timestamptz not null default now(), criado_por uuid default auth.uid()); alter table public.movimentos enable row level security; create policy mov_dono on public.movimentos for all to authenticated using (public.eh_dono()) with check (public.eh_dono()); grant select,insert,update,delete on public.movimentos to authenticated;",
+    "alter table public.itens add column if not exists minimo numeric(12,3), add column if not exists mov_tipo text, add column if not exists mov_obs text, add column if not exists contado_em timestamptz;",
+    "create or replace function public.itens_log_qtd() returns trigger language plpgsql security definer set search_path=public as $$ begin if new.qtd is not null and new.qtd is distinct from old.qtd then insert into public.movimentos(item_id,tipo,delta,qtd_antes,qtd_apos,obs) values (new.id, coalesce(new.mov_tipo,'producao'), new.qtd-coalesce(old.qtd,0), old.qtd, new.qtd, new.mov_obs); end if; new.mov_tipo:=null; new.mov_obs:=null; return new; end $$;",
+    "drop trigger if exists itens_log on public.itens; create trigger itens_log before update on public.itens for each row execute function public.itens_log_qtd();",
+    "notify pgrst, 'reload schema';"
+  ];
+  async function estProbe() {
+    try { const a = await db.from("itens").select("minimo,mov_tipo,contado_em").limit(1), b = await db.from("movimentos").select("id").limit(1); EST.ok = !a.error && !b.error; } catch (e) { EST.ok = false; }
+    return EST.ok;
+  }
+  const estMov = (tipo, obs) => (EST.ok === true ? { mov_tipo: tipo, mov_obs: obs || null } : {});
+  const EST_NOMES = { compra: "Compra", contagem: "Contagem", perda: "Perda", entrada: "Entrada manual", ajuste: "Ajuste", producao: "Produção" };
+  const estNum = (v) => String(Math.round(Number(v) * 1000) / 1000).replace(".", ",");
+  const estDias = (d) => { if (!d) return null; return Math.floor((Date.now() - new Date(d).getTime()) / 86400000); };
+  const estItem1 = (id) => ITM.lista.find((x) => x.id === id);
+  async function abrirEstoqueCont(aviso) {
+    $("monDet").innerHTML = "<h2>Estoque e contagem</h2><p class=\"loading\">Carregando…</p>";
+    if (!$("dlgMon").open) $("dlgMon").showModal();
+    const ok = await itCarregar(); if (ok) await estProbe();
+    if (!ok || !EST.ok) {
+      $("monDet").innerHTML = "<h2>Estoque e contagem</h2><p class=\"pnote\">Falta rodar o SQL da v93 no Supabase. Copie o texto abaixo (ou peça no chat), cole no SQL Editor e aperte Run, um bloco por vez.</p><pre style=\"white-space:pre-wrap;font-size:.7rem;max-height:240px;overflow:auto;background:rgba(0,0,0,.3);color:#fff;padding:8px;border-radius:8px\">" + esc(ESTQ_SQL.join("\n\n")) + "</pre><button class=\"btn full\" type=\"button\" id=\"esCop\">Copiar o SQL</button>" + itFechar();
+      $("esCop").onclick = () => { try { navigator.clipboard.writeText(ESTQ_SQL.join("\n")); toast("SQL copiado."); } catch (e) { toast("Segure o texto para copiar."); } };
+      itLigarSair(); return;
+    }
+    estVer(aviso);
+  }
+  function estLista() {
+    const q = normTxt(EST.busca || "");
+    return ITM.lista.filter((i) => i.ativo !== false).filter((i) => {
+      if (EST.cat && (i.categoria || "Sem categoria") !== EST.cat) return false;
+      if (q && normTxt(i.nome).indexOf(q) < 0) return false;
+      if (EST.filtro === "ctrl") return i.qtd != null;
+      if (EST.filtro === "sem") return i.qtd == null;
+      if (EST.filtro === "min") return i.qtd != null && i.minimo != null && Number(i.qtd) < Number(i.minimo);
+      return true;
+    });
+  }
+  function estVer(aviso) {
+    const todos = ITM.lista.filter((i) => i.ativo !== false), ctrl = todos.filter((i) => i.qtd != null);
+    const valor = ctrl.reduce((a, i) => a + Number(i.qtd) * Number(i.custo || 0), 0), baixo = ctrl.filter((i) => i.minimo != null && Number(i.qtd) < Number(i.minimo)).length;
+    const cats = Array.from(new Set(todos.map((i) => i.categoria || "Sem categoria"))).sort();
+    const L = estLista();
+    $("monDet").innerHTML = "<h2>Estoque e contagem</h2>" + (aviso ? '<div style="background:rgba(46,125,79,.25);border-radius:10px;padding:8px;margin-bottom:8px">' + aviso + "</div>" : "") +
+      '<div class="an-kpis"><div class="an-kpi"><span class="an-mu">Itens controlados</span><b>' + ctrl.length + " de " + todos.length + '</b></div><div class="an-kpi"><span class="an-mu">Valor em estoque</span><b>' + brl(valor) + '</b></div><div class="an-kpi' + (baixo ? " w" : "") + '"><span class="an-mu">Abaixo do mínimo</span><b>' + baixo + "</b></div></div>" +
+      '<div class="es-btns"><button class="btn" type="button" id="esSeq">▶ Contar estes itens</button><button class="btn ghost" type="button" id="esHist">Histórico de movimentos</button></div>' +
+      '<div class="an-chips">' + [["ctrl", "Controlados"], ["todos", "Todos"], ["min", "Abaixo do mínimo"], ["sem", "Sem controle"]].map((x) => '<button type="button" class="an-chip' + (EST.filtro === x[0] ? " on" : "") + '" data-esf="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>" +
+      '<div class="an-chips"><button type="button" class="an-chip' + (!EST.cat ? " on" : "") + '" data-esc="">Todas as categorias</button>' + cats.map((c) => '<button type="button" class="an-chip' + (EST.cat === c ? " on" : "") + '" data-esc="' + esc(c) + '">' + esc(c) + "</button>").join("") + "</div>" +
+      '<input id="esBus" type="text" autocomplete="off" placeholder="🔍 Buscar item" value="' + esc(EST.busca) + '" style="width:100%;margin-bottom:8px">' +
+      (L.length ? L.map((i) => {
+        const d = estDias(i.contado_em), ab = i.qtd != null && i.minimo != null && Number(i.qtd) < Number(i.minimo);
+        return '<div class="an-row" data-esi="' + i.id + '"><div class="l"><b>' + esc(i.nome) + (ab ? '<span class="es-tag">ABAIXO DO MÍNIMO</span>' : "") + '</b><span class="an-mu">' + esc(i.categoria || "Sem categoria") + " · " + (d == null ? "nunca contado" : d === 0 ? "contado hoje" : "contado há " + d + " dia(s)") + '</span></div><div style="text-align:right"><b>' + (i.qtd == null ? "—" : estNum(i.qtd) + " " + esc(i.uso)) + '</b><div class="an-mu">' + (i.qtd == null ? "sem controle" : brl(Number(i.qtd) * Number(i.custo || 0))) + "</div></div></div>";
+      }).join("") : '<div class="an-card an-mu">Nenhum item aqui. ' + (EST.filtro === "ctrl" ? 'Toque em "Todos" e escolha um item para contar pela primeira vez.' : "") + "</div>") + itFechar();
+    itLigarSair();
+    document.querySelectorAll("[data-esf]").forEach((b) => { b.onclick = () => { EST.filtro = b.dataset.esf; estVer(); }; });
+    document.querySelectorAll("[data-esc]").forEach((b) => { b.onclick = () => { EST.cat = b.dataset.esc; estVer(); }; });
+    document.querySelectorAll("[data-esi]").forEach((b) => { b.onclick = () => estItem(b.dataset.esi); });
+    $("esSeq").onclick = () => { const ids = estLista().map((i) => i.id); if (!ids.length) return toast("Nenhum item na lista para contar."); EST.seq = { ids, i: 0, n: 0 }; estSeqTela(); };
+    $("esHist").onclick = () => estHistGeral();
+    const bu = $("esBus"); if (bu) bu.oninput = () => { EST.busca = bu.value; const p = bu.selectionStart; estVer(); const n = $("esBus"); n.focus(); n.setSelectionRange(p, p); };
+  }
+  async function estGravar(i, novaQtd, tipo, obs, extra) {
+    const c = Object.assign({ qtd: novaQtd }, estMov(tipo, obs), extra || {});
+    const r = await db.from("itens").update(c).eq("id", i.id);
+    if (r.error) { toast("Não consegui salvar: " + (r.error.message || "erro")); return false; }
+    i.qtd = novaQtd; if (c.contado_em) i.contado_em = c.contado_em; if (c.minimo !== undefined) i.minimo = c.minimo; return true;
+  }
+  function estItem(id) {
+    const i = estItem1(id); if (!i) return estVer();
+    const ctrl = i.qtd != null;
+    $("monDet").innerHTML = "<h2>" + esc(i.nome) + "</h2><div class=\"an-card\"><div class=\"an-mu\">Em estoque</div><div class=\"an-big\">" + (ctrl ? estNum(i.qtd) + " " + esc(i.uso) : "sem controle") + "</div>" + (ctrl ? '<div class="an-mu">Valor: ' + brl(Number(i.qtd) * Number(i.custo || 0)) + " · custo " + brl(i.custo || 0) + " por " + esc(i.uso) + (i.minimo != null ? " · mínimo " + estNum(i.minimo) : "") + "</div>" : '<div class="an-mu">Faça a primeira contagem para começar a controlar este item.</div>') + "</div>" +
+      '<div class="es-btns"><button class="btn" type="button" id="eiC">Contar</button><button class="btn ghost" type="button" id="eiP"' + (ctrl ? "" : " disabled") + '>Registrar perda</button><button class="btn ghost" type="button" id="eiE"' + (ctrl ? "" : " disabled") + '>Entrada manual</button><button class="btn ghost" type="button" id="eiM">Definir mínimo</button></div>' +
+      '<button class="btn ghost" type="button" id="eiH" style="width:100%;margin-bottom:8px">Histórico deste item</button><button class="btn ghost" type="button" id="eiV" style="width:100%">← Voltar à lista</button>';
+    $("eiV").onclick = () => estVer(); $("eiC").onclick = () => estContarTela(i, false); $("eiP").onclick = () => estPerdaTela(i); $("eiE").onclick = () => estEntradaTela(i); $("eiM").onclick = () => estMinTela(i); $("eiH").onclick = () => estHistItem(i);
+  }
+  function estContarTela(i, seq) {
+    $("monDet").innerHTML = "<h2>Contar: " + esc(i.nome) + "</h2>" + (seq ? '<p class="an-mu">Item ' + (EST.seq.i + 1) + " de " + EST.seq.ids.length + "</p>" : "") +
+      '<div class="an-card"><div class="an-mu">O sistema acha que tem</div><div class="an-big">' + (i.qtd == null ? "— (sem controle)" : estNum(i.qtd) + " " + esc(i.uso)) + '</div></div>' +
+      '<label for="ecQ">Quanto você contou? (em ' + esc(i.uso) + ")</label><input id=\"ecQ\" class=\"es-in\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"0\"><div id=\"ecD\" class=\"an-mu\" style=\"min-height:1.4em;margin:6px 0\"></div>" +
+      '<button class="btn full" type="button" id="ecS">' + (seq ? "Salvar e próximo" : "Salvar contagem") + "</button>" +
+      (seq ? '<button class="btn ghost" type="button" id="ecP" style="width:100%;margin-top:8px">Pular</button><button class="btn ghost" type="button" id="ecX" style="width:100%;margin-top:8px">Parar por aqui</button>' : '<button class="btn ghost" type="button" id="ecV" style="width:100%;margin-top:8px">Voltar</button>');
+    const q = $("ecQ"); q.focus();
+    q.oninput = () => { const v = q.value.trim(); if (v === "") { $("ecD").textContent = ""; return; } const n = numBR(v); $("ecD").textContent = i.qtd == null ? "Primeira contagem: o item passa a ser controlado." : "Diferença: " + (n - Number(i.qtd) > 0 ? "+" : "") + estNum(n - Number(i.qtd)) + " " + i.uso; };
+    $("ecS").onclick = async () => {
+      const v = q.value.trim(); if (v === "") return toast("Digite a quantidade contada (pode ser 0).");
+      const n = numBR(v); if (!(n >= 0)) return toast("Quantidade inválida.");
+      const ok = await estGravar(i, n, "contagem", i.qtd == null ? "primeira contagem" : null, { contado_em: new Date().toISOString() }); if (!ok) return;
+      if (seq) { EST.seq.n++; estSeqProx(); } else estVer(esc(i.nome) + ": " + estNum(n) + " " + esc(i.uso) + " registrado.");
+    };
+    if (seq) { $("ecP").onclick = () => estSeqProx(); $("ecX").onclick = () => { const n = EST.seq.n; EST.seq = null; estVer(n + " item(ns) contado(s)."); }; } else $("ecV").onclick = () => estItem(i.id);
+  }
+  function estSeqTela() { const i = estItem1(EST.seq.ids[EST.seq.i]); if (!i) return estSeqProx(); estContarTela(i, true); }
+  function estSeqProx() { EST.seq.i++; if (EST.seq.i >= EST.seq.ids.length) { const n = EST.seq.n; EST.seq = null; estVer("Contagem terminada: " + n + " item(ns) registrado(s)."); } else estSeqTela(); }
+  function estPerdaTela(i) {
+    const mot = ["Murchou", "Quebrou", "Venceu", "Uso interno", "Outro"];
+    $("monDet").innerHTML = "<h2>Perda: " + esc(i.nome) + "</h2><div class=\"an-card\"><div class=\"an-mu\">Em estoque</div><div class=\"an-big\">" + estNum(i.qtd) + " " + esc(i.uso) + "</div></div>" +
+      '<label for="epQ">Quanto saiu? (em ' + esc(i.uso) + ')</label><input id="epQ" class="es-in" type="text" inputmode="decimal" autocomplete="off" placeholder="0"><label for="epM">Motivo</label><select id="epM">' + mot.map((m) => "<option>" + m + "</option>").join("") + '</select>' +
+      '<button class="btn full" type="button" id="epS" style="margin-top:12px">Registrar perda</button><button class="btn ghost" type="button" id="epV" style="width:100%;margin-top:8px">Voltar</button>';
+    $("epQ").focus(); $("epV").onclick = () => estItem(i.id);
+    $("epS").onclick = async () => { const n = numBR($("epQ").value); if (!(n > 0)) return toast("Digite a quantidade."); const novo = Math.max(0, Number(i.qtd) - n); if (await estGravar(i, novo, "perda", $("epM").value)) estVer(esc(i.nome) + ": perda de " + estNum(n) + " " + esc(i.uso) + " (" + esc($("epM").value) + ")."); };
+  }
+  function estEntradaTela(i) {
+    $("monDet").innerHTML = "<h2>Entrada manual: " + esc(i.nome) + "</h2><p class=\"an-mu\">Para algo que chegou sem nota (presente, doação, troca). Compras com nota entram por Colar compras.</p>" +
+      '<label for="eeQ">Quanto entrou? (em ' + esc(i.uso) + ')</label><input id="eeQ" class="es-in" type="text" inputmode="decimal" autocomplete="off" placeholder="0"><label for="eeO">Observação (opcional)</label><input id="eeO" type="text" autocomplete="off">' +
+      '<button class="btn full" type="button" id="eeS" style="margin-top:12px">Registrar entrada</button><button class="btn ghost" type="button" id="eeV" style="width:100%;margin-top:8px">Voltar</button>';
+    $("eeQ").focus(); $("eeV").onclick = () => estItem(i.id);
+    $("eeS").onclick = async () => { const n = numBR($("eeQ").value); if (!(n > 0)) return toast("Digite a quantidade."); if (await estGravar(i, Number(i.qtd) + n, "entrada", $("eeO").value.trim())) estVer(esc(i.nome) + ": entrada de " + estNum(n) + " " + esc(i.uso) + "."); };
+  }
+  function estMinTela(i) {
+    $("monDet").innerHTML = "<h2>Mínimo: " + esc(i.nome) + "</h2><p class=\"an-mu\">Quando o estoque ficar abaixo disso, o item aparece destacado. Deixe vazio para não ter mínimo.</p>" +
+      '<label for="emQ">Mínimo (em ' + esc(i.uso) + ')</label><input id="emQ" class="es-in" type="text" inputmode="decimal" autocomplete="off" value="' + (i.minimo == null ? "" : estNum(i.minimo)) + '"><button class="btn full" type="button" id="emS" style="margin-top:12px">Salvar</button><button class="btn ghost" type="button" id="emV" style="width:100%;margin-top:8px">Voltar</button>';
+    $("emV").onclick = () => estItem(i.id);
+    $("emS").onclick = async () => { const v = $("emQ").value.trim(); const r = await db.from("itens").update({ minimo: v === "" ? null : numBR(v) }).eq("id", i.id); if (r.error) return toast("Não consegui salvar."); i.minimo = v === "" ? null : numBR(v); estItem(i.id); };
+  }
+  function estLinhaMov(m, nome) {
+    const d = new Date(m.criado_em), dt = String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"), dl = Number(m.delta), cor = dl < 0 ? "#e0675a" : "#6fbf73";
+    return '<div class="an-row" style="cursor:default"><div class="l"><b>' + (nome ? esc(nome) : esc(EST_NOMES[m.tipo] || m.tipo)) + '</b><span class="an-mu">' + dt + (nome ? " · " + esc(EST_NOMES[m.tipo] || m.tipo) : "") + (m.obs ? " · " + esc(m.obs) : "") + '</span></div><div style="text-align:right"><b style="color:' + cor + '">' + (dl > 0 ? "+" : "") + estNum(dl) + '</b><div class="an-mu">ficou ' + estNum(m.qtd_apos) + "</div></div></div>";
+  }
+  async function estHistItem(i) {
+    const r = await db.from("movimentos").select("*").eq("item_id", i.id).order("criado_em", { ascending: false }).limit(40);
+    $("monDet").innerHTML = "<h2>Histórico: " + esc(i.nome) + "</h2>" + ((r.data || []).length ? r.data.map((m) => estLinhaMov(m)).join("") : '<div class="an-card an-mu">Nada registrado ainda.</div>') + '<button class="btn ghost" type="button" id="ehV" style="width:100%;margin-top:8px">Voltar</button>';
+    $("ehV").onclick = () => estItem(i.id);
+  }
+  async function estHistGeral() {
+    const r = await db.from("movimentos").select("*").order("criado_em", { ascending: false }).limit(100);
+    $("monDet").innerHTML = "<h2>Histórico de movimentos</h2><p class=\"an-mu\">Os últimos 100: contagens, compras, perdas, entradas e produção.</p>" + ((r.data || []).length ? r.data.map((m) => { const it = estItem1(m.item_id); return estLinhaMov(m, it ? it.nome : "item"); }).join("") : '<div class="an-card an-mu">Nada registrado ainda.</div>') + '<button class="btn ghost" type="button" id="ehV" style="width:100%;margin-top:8px">Voltar</button>';
+    $("ehV").onclick = () => estVer();
+  }
+  $("btnEst").addEventListener("click", () => abrirEstoqueCont());
   $("btnAnl").addEventListener("click", () => { ANL.ped = null; abrirAnalise(); });
 
   $("btnColar").addEventListener("click", () => abrirItens("colar"));
   $("btnHistC").addEventListener("click", () => abrirItens("hist"));
   async function resumoEstoque() {
     const el = $("estResumoTxt"); if (!el) return;
-    await cusCarregar(); cusMostrar();
+    await cusCarregar(); cusMostrar(); estProbe();
     try {
       await carregarCatalogo();
       const okI = await itCarregar(), okF = await ficCarregar();
