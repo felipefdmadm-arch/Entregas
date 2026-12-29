@@ -818,6 +818,19 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   #dlgFic .fqtd{width:70px}
   #dlgFic .ftag{font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.15)}
   #dlgFic .ftag.al{background:#c77700;color:#fff}#dlgFic .ftag.er{background:#b3261e;color:#fff}#dlgFic .ftag.ok{background:#2e7d4f;color:#fff}
+
+.an-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 10px}.an-kpi{background:rgba(128,128,128,.16);border-radius:14px;padding:10px;min-width:0}.an-kpi b{display:block;font-size:1.15rem;overflow-wrap:anywhere}.an-kpi.w b{color:#e0b84a}
+.an-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.an-tile{background:rgba(128,128,128,.16);border:0;border-radius:14px;padding:14px;color:inherit;text-align:left;font:inherit;cursor:pointer}.an-tile .ic{font-size:1.5rem;display:block}.an-tile b{display:block;margin-top:4px}.an-tile.hi{background:rgba(212,169,79,.22);border:1px solid #d4a94f}
+.an-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}.an-chip{flex:none;background:rgba(128,128,128,.16);border:0;color:inherit;opacity:.75;border-radius:999px;padding:7px 13px;font:inherit;font-size:.85rem}.an-chip.on{background:#d4a94f;color:#1a1409;font-weight:700;opacity:1}
+.an-seg{display:flex;background:rgba(128,128,128,.16);border-radius:10px;padding:3px;margin-bottom:10px}.an-seg button{flex:1;border:0;background:none;color:inherit;opacity:.7;padding:8px;border-radius:8px;font:inherit}.an-seg button.on{background:#d4a94f;color:#1a1409;font-weight:700;opacity:1}
+.an-card{background:rgba(128,128,128,.16);border-radius:14px;padding:12px;margin-bottom:10px}.an-h{font-size:1rem;margin:14px 0 8px;font-weight:700}
+.an-bar{display:flex;align-items:center;gap:8px;margin:7px 0;cursor:pointer}.an-bar .n{width:34%;font-size:.8rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.an-bar .t{flex:1;background:rgba(128,128,128,.16);border-radius:6px;height:18px}.an-bar .f{height:18px;border-radius:6px;background:#d4a94f}.an-bar .v{width:70px;text-align:right;font-size:.8rem}
+.an-stack{display:flex;height:22px;border-radius:8px;overflow:hidden;margin:6px 0}.an-stack div{height:100%}.an-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.75rem;opacity:.8}.an-leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px}
+.an-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(128,128,128,.16);border-radius:12px;padding:10px;margin-bottom:6px;cursor:pointer}.an-row .l{flex:1;min-width:0}.an-row .l b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.an-m{height:6px;background:rgba(128,128,128,.16);border-radius:4px;margin-top:5px}.an-m i{display:block;height:6px;border-radius:4px}
+.an-map{position:relative;background:rgba(128,128,128,.16);border-radius:14px;height:260px;overflow:hidden}.an-map .q{position:absolute;font-size:.68rem;opacity:.7;padding:6px}.an-dot{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #0006;cursor:pointer}
+.an-col{display:flex;gap:4px;align-items:flex-end;height:96px}.an-col div{flex:1;text-align:center;font-size:.65rem;opacity:.8}.an-col i{display:block;background:#d4a94f;border-radius:4px 4px 0 0;margin-bottom:3px}
+.an-tabs{display:flex;border-bottom:1px solid rgba(128,128,128,.16);margin-bottom:10px}.an-tabs button{flex:1;background:none;border:0;color:inherit;opacity:.65;padding:10px;font:inherit;border-bottom:3px solid transparent}.an-tabs button.on{color:#d4a94f;border-color:#d4a94f;font-weight:700;opacity:1}
+.an-ln{display:flex;justify-content:space-between;padding:3px 0;font-size:.9rem;gap:8px}.an-big{font-size:1.6rem;font-weight:800}.an-mu{opacity:.7;font-size:.8rem}.an-aj summary{cursor:pointer;padding:12px;background:rgba(128,128,128,.16);border-radius:14px;font-weight:700}.an-aj[open] summary{margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -963,25 +976,25 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     </section>
 
     <section id="viewEstoque" hidden>
-      <div class="mhead"><h3>Estoque e produtos</h3></div>
-      <p class="pnote" style="margin:0 0 12px">Tudo sobre o que a loja vende e do que cada coisa é feita: produtos, fichas técnicas, itens, custos e compras. Só a Matriz vê esta aba.</p>
-      <div class="ped" id="estResumo"><div class="cli">Resumo</div><p class="sub2" id="estResumoTxt">Carregando…</p></div>
-      <div class="ped"><div class="cli">Produtos cadastrados</div><p class="sub2">Lista de produtos e preços usada no botão "Escolher da lista" ao registrar pedidos. Aqui você cria, edita e apaga.</p>
-        <button class="btn full" type="button" id="btnProdutos">Abrir produtos cadastrados</button></div>
-      <div class="ped"><div class="cli">Fichas técnicas e produção</div><p class="sub2">Composição de buquês, arranjos e cestas, código de barras, etiquetas e produção com validade. A Susan usa esta mesma tela no login dela.</p>
-        <button class="btn full" type="button" id="btnFic">Abrir fichas técnicas</button></div>
-      <div class="ped"><div class="cli">Itens e custos</div><p class="sub2">Quanto você pagou em cada item (flores, chocolates, bebidas, embalagens), compras por nota ou manual e estoque do que chegar novo.</p>
-        <button class="btn full" type="button" id="btnItens">Abrir itens e custos</button></div>
-      <div class="ped"><div class="cli">Análise de produtos</div><p class="sub2">Lucratividade e vendas de cada produto: unidades, receita, participação no faturamento, custo dos insumos e lucro estimado. Frete não entra.</p>
-        <button class="btn full" type="button" id="btnAnl">Abrir análise de produtos</button></div>
-      <div class="ped"><div class="cli">Taxas de cartão e mão de obra (estimativas)</div><p class="sub2">Valores médios usados na análise. Pix e dinheiro não têm taxa. Sem impostos por enquanto.</p>
-        <div style="display:flex;gap:8px"><div style="flex:1"><label for="cusDeb">Débito (%)</label><input id="cusDeb" type="text" inputmode="decimal" autocomplete="off"></div><div style="flex:1"><label for="cusCred">Crédito (%)</label><input id="cusCred" type="text" inputmode="decimal" autocomplete="off"></div></div>
-        <label for="cusHora">Valor da hora de mão de obra (R$, opcional)</label><input id="cusHora" type="text" inputmode="decimal" autocomplete="off" placeholder="0 = não contar">
-        <button class="btn full" type="button" id="cusSalvar" style="margin-top:10px">Salvar</button></div>
-      <div class="ped"><div class="cli">Colar compras (notas dos fornecedores)</div><p class="sub2">Cole aqui o bloco que o Claude devolve depois de ler as fotos das notas.</p>
-        <button class="btn full" type="button" id="btnColar">Colar compras</button></div>
-      <div class="ped"><div class="cli">Histórico de compras</div><p class="sub2">As últimas compras registradas, com fornecedor, quantidade e custo por unidade.</p>
-        <button class="btn full" type="button" id="btnHistC">Ver histórico</button></div>
+      <div class="mhead"><h3>Estoque</h3></div>
+      <div class="an-kpis" id="estKpis"><div class="an-kpi"><span class="an-mu">Lucro est. (30 dias)</span><b id="kLuc">…</b></div><div class="an-kpi w"><span class="an-mu">Produtos sem ficha</span><b id="kSf">…</b></div><div class="an-kpi w"><span class="an-mu">Itens sem custo</span><b id="kSc">…</b></div></div>
+      <div class="an-tiles">
+        <button class="an-tile hi" type="button" id="btnAnl"><span class="ic">📊</span><b>Análise de produtos</b><span class="an-mu">Lucro e vendas</span></button>
+        <button class="an-tile" type="button" id="btnProdutos"><span class="ic">💐</span><b>Produtos</b><span class="an-mu">Cadastro e preços</span></button>
+        <button class="an-tile" type="button" id="btnFic"><span class="ic">📋</span><b>Fichas técnicas</b><span class="an-mu">Composição e produção</span></button>
+        <button class="an-tile" type="button" id="btnItens"><span class="ic">🧾</span><b>Itens e custos</b><span class="an-mu">Compras e estoque</span></button>
+      </div>
+      <p class="sub2" id="estResumoTxt" style="margin:0 0 12px">Carregando…</p>
+      <details class="an-aj"><summary>⚙️ Ajustes e compras</summary>
+        <div class="ped"><div class="cli">Taxas de cartão e mão de obra (estimativas)</div><p class="sub2">Valores médios usados na análise. Pix e dinheiro não têm taxa. Sem impostos por enquanto.</p>
+          <div style="display:flex;gap:8px"><div style="flex:1"><label for="cusDeb">Débito (%)</label><input id="cusDeb" type="text" inputmode="decimal" autocomplete="off"></div><div style="flex:1"><label for="cusCred">Crédito (%)</label><input id="cusCred" type="text" inputmode="decimal" autocomplete="off"></div></div>
+          <label for="cusHora">Valor da hora de mão de obra (R$, opcional)</label><input id="cusHora" type="text" inputmode="decimal" autocomplete="off" placeholder="0 = não contar">
+          <button class="btn full" type="button" id="cusSalvar" style="margin-top:10px">Salvar</button></div>
+        <div class="ped"><div class="cli">Colar compras (notas dos fornecedores)</div><p class="sub2">Cole aqui o bloco que o Claude devolve depois de ler as fotos das notas.</p>
+          <button class="btn full" type="button" id="btnColar">Colar compras</button></div>
+        <div class="ped"><div class="cli">Histórico de compras</div><p class="sub2">As últimas compras registradas, com fornecedor, quantidade e custo por unidade.</p>
+          <button class="btn full" type="button" id="btnHistC">Ver histórico</button></div>
+      </details>
     </section>
 
     <section id="viewFerram" hidden>
@@ -1361,7 +1374,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     }
     if (state.isFichas) {
       document.body.classList.add("fichas");
-      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v91"; document.title = "Ecossis Fichas";
+      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v92"; document.title = "Ecossis Fichas";
       ficAbrir();
       return;
     }
@@ -1374,7 +1387,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v91";
+    $("papel").textContent = "v92";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -3624,54 +3637,84 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     });
     ANL.dados = { prod, fatTotal, nPed, ini };
   }
-  const anlPct = (v) => (v == null ? "—" : v.toFixed(0) + "%");
+  const ANC = ["#d4a94f", "#6aa7d9", "#6fbf73", "#c47fd0", "#e0675a", "#8fd3c9"];
+  const anlCorM = (m) => (m == null ? "#a99d92" : m >= 45 ? "#6fbf73" : m >= 25 ? "#e0b84a" : "#e0675a");
+  const anlM = (o) => (o.lucro == null || !(o.rec > 0) ? null : o.lucro / o.rec * 100);
+  const anlBrl = (v) => brl(v);
+  Object.assign(ANL, { met: "rec", ab: "lucro", filtro: "todos", busca: "" });
+  function anlChips() {
+    return '<div class="an-chips">' + [["30", "30 dias"], ["mes", "Este mês"], ["90", "90 dias"], ["ano", "Este ano"], ["tudo", "Tudo"]].map((x) => '<button type="button" class="an-chip' + (ANL.periodo === x[0] ? " on" : "") + '" data-anp="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>";
+  }
+  function anlLigarChips(volta) { document.querySelectorAll("[data-anp]").forEach((b) => { b.onclick = () => { ANL.periodo = b.dataset.anp; anlCalcular(); volta(); }; }); }
+  function anlLista() {
+    const D = ANL.dados, L = Object.values(D.prod), semFicha = L.filter((o) => o.lucro == null).length;
+    const comF = L.filter((o) => o.lucro != null), lucroTot = comF.reduce((a, o) => a + o.lucro, 0), recF = comF.reduce((a, o) => a + o.rec, 0);
+    const val = (o) => (ANL.met === "rec" ? o.rec : (o.lucro || 0));
+    const ord = L.slice().sort((a, b) => val(b) - val(a)), top = ord.slice(0, 6), mx = Math.max(1, ...top.map(val));
+    const t5 = L.slice().sort((a, b) => b.rec - a.rec).slice(0, 5), resto = D.fatTotal - t5.reduce((a, o) => a + o.rec, 0);
+    let lt = L.filter((o) => ANL.filtro === "todos" || (ANL.filtro === "semficha" && o.lucro == null) || (ANL.filtro === "baixa" && o.lucro != null && anlM(o) < 30) || (ANL.filtro === "alta" && o.lucro != null && anlM(o) >= 45));
+    if (ANL.busca) lt = lt.filter((o) => normTxt(o.nome).indexOf(normTxt(ANL.busca)) >= 0);
+    lt.sort((a, b) => val(b) - val(a));
+    const mxU = Math.max(1, ...L.map((o) => o.un)), mxR = Math.max(1, ...L.map((o) => o.rec));
+    const dots = comF.map((o) => { const m = anlM(o), x = 6 + o.un / mxU * 84, y = Math.max(6, 94 - Math.min(100, Math.max(0, m)) / 70 * 86), t = 12 + o.rec / mxR * 26; return '<div class="an-dot" data-and="' + esc(o.id) + '" title="' + esc(o.nome) + '" style="left:' + x + "%;top:" + y + "%;width:" + t + "px;height:" + t + "px;background:" + anlCorM(m) + '"></div>'; }).join("");
+    $("monDet").innerHTML = '<h2>Análise de produtos</h2>' + anlChips() +
+      '<div class="an-kpis"><div class="an-kpi"><span class="an-mu">Faturamento</span><b>' + anlBrl(D.fatTotal) + '</b></div><div class="an-kpi"><span class="an-mu">Lucro est.*</span><b>' + anlBrl(lucroTot) + '</b></div><div class="an-kpi"><span class="an-mu">Margem*</span><b>' + (recF > 0 ? Math.round(lucroTot / recF * 100) + "%" : "—") + "</b></div></div>" +
+      '<div class="an-h">Quem mais rende</div><div class="an-seg"><button type="button" class="' + (ANL.met === "rec" ? "on" : "") + '" data-anm="rec">Receita</button><button type="button" class="' + (ANL.met === "luc" ? "on" : "") + '" data-anm="luc">Lucro</button></div>' +
+      '<div class="an-card">' + (top.length ? top.map((o) => '<div class="an-bar" data-and="' + esc(o.id) + '"><div class="n">' + esc(o.nome) + '</div><div class="t"><div class="f" style="width:' + Math.max(3, val(o) / mx * 100) + '%"></div></div><div class="v">' + anlBrl(val(o)).replace("R$ ", "") + "</div></div>").join("") : '<span class="an-mu">Nenhuma venda neste período.</span>') + "</div>" +
+      '<div class="an-h">Peso no faturamento</div><div class="an-card"><div class="an-stack">' + t5.map((o, i) => '<div style="width:' + (D.fatTotal ? o.rec / D.fatTotal * 100 : 0) + "%;background:" + ANC[i] + '"></div>').join("") + '<div style="flex:1;background:#9a8f86"></div></div><div class="an-leg">' + t5.map((o, i) => '<span><i style="background:' + ANC[i] + '"></i>' + esc(o.nome) + " " + (D.fatTotal ? Math.round(o.rec / D.fatTotal * 100) : 0) + "%</span>").join("") + '<span><i style="background:#9a8f86"></i>Outros ' + (D.fatTotal ? Math.round(resto / D.fatTotal * 100) : 0) + "%</span></div></div>" +
+      '<div class="an-h">Mapa: vende muito × lucra bem</div><div class="an-map"><div class="q" style="left:0;top:0">⬆ margem alta</div><div class="q" style="right:0;bottom:0">vende mais ➡</div><div class="q" style="left:0;bottom:0">⬇ margem baixa</div><div style="position:absolute;left:0;right:0;top:50%;border-top:1px dashed rgba(128,128,128,.5)"></div><div style="position:absolute;top:0;bottom:0;left:50%;border-left:1px dashed rgba(128,128,128,.5)"></div>' + dots + "</div>" +
+      '<div class="an-mu" style="margin:4px 2px 0">' + (comF.length ? "Tamanho = receita · verde ≥45% · amarelo 25–45% · vermelho &lt;25%. Toque numa bolha." : "O mapa aparece quando houver produtos com ficha e custos completos.") + "</div>" +
+      '<div class="an-h">Todos os produtos</div><div class="an-chips">' + [["todos", "Todos"], ["alta", "Margem alta"], ["baixa", "Margem baixa"], ["semficha", "Sem ficha"]].map((x) => '<button type="button" class="an-chip' + (ANL.filtro === x[0] ? " on" : "") + '" data-anf="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>" +
+      '<input id="anBus" type="text" autocomplete="off" placeholder="🔍 Buscar produto" value="' + esc(ANL.busca) + '" style="width:100%;margin-bottom:8px">' +
+      (lt.length ? lt.map((o) => { const m = anlM(o); return '<div class="an-row" data-and="' + esc(o.id) + '"><div class="l"><b>' + esc(o.nome) + '</b><span class="an-mu">' + o.un + " un · " + anlBrl(o.rec) + '</span><div class="an-m"><i style="width:' + (m == null ? 0 : Math.min(100, Math.max(0, m))) + "%;background:" + anlCorM(m) + '"></i></div></div><div style="text-align:right"><b style="color:' + anlCorM(m) + '">' + (m == null ? "—" : Math.round(m) + "%") + '</b><div class="an-mu">' + (m == null ? (o.cat ? "sem ficha" : "fora catálogo") : "margem") + "</div></div></div>"; }).join("") : '<div class="an-card an-mu">Nenhum produto.</div>') +
+      '<p class="sub2" style="margin-top:8px">*Só produtos com ficha e custos completos' + (semFicha ? " (" + semFicha + " sem)" : "") + ". Insumos pelo custo atual. Taxa de cartão pela média. Sem frete e sem impostos.</p>" + itFechar();
+    itLigarSair(); anlLigarChips(anlLista);
+    document.querySelectorAll("[data-anm]").forEach((b) => { b.onclick = () => { ANL.met = b.dataset.anm; anlLista(); }; });
+    document.querySelectorAll("[data-anf]").forEach((b) => { b.onclick = () => { ANL.filtro = b.dataset.anf; anlLista(); }; });
+    document.querySelectorAll("[data-and]").forEach((b) => { b.onclick = () => { ANL.ab = "lucro"; anlDetalhe(b.dataset.and); }; });
+    const bu = $("anBus"); if (bu) bu.oninput = () => { ANL.busca = bu.value; const p = bu.selectionStart; anlLista(); const n = $("anBus"); n.focus(); n.setSelectionRange(p, p); };
+  }
+  function anlDetalhe(id) {
+    const D = ANL.dados, o = D.prod[id];
+    if (!o) { anlLista(); return; }
+    const L = Object.values(D.prod), posRec = L.slice().sort((a, b) => b.rec - a.rec).findIndex((x) => x.id === id) + 1;
+    const comL = L.filter((x) => x.lucro != null), posLuc = o.lucro == null ? 0 : comL.slice().sort((a, b) => b.lucro - a.lucro).findIndex((x) => x.id === id) + 1;
+    const preco = o.cat ? Number(o.cat.preco) : (o.un ? o.rec / o.un : 0), c = o.custo, tx = o.un ? o.taxa / o.un : 0;
+    const completo = c && !c.falta, ins = c ? c.ins : 0, mo = c ? c.mo : 0, m = anlM(o);
+    const kp = (t, v) => '<div class="an-kpi"><span class="an-mu">' + t + "</span><b>" + v + "</b></div>";
+    let corpo = "";
+    if (ANL.ab === "lucro") {
+      if (completo) {
+        const lu = preco - ins - mo - tx, mu = preco ? lu / preco * 100 : 0;
+        corpo = '<div class="an-card"><div class="an-mu">Cada unidade vendida por ' + anlBrl(preco) + '</div><div class="an-big" style="color:' + anlCorM(mu) + '">' + anlBrl(lu) + ' <span class="an-mu" style="font-size:.9rem">de lucro (' + Math.round(mu) + '%)</span></div>' +
+          '<div class="an-stack"><div style="width:' + Math.max(0, ins / preco * 100) + '%;background:#6aa7d9"></div><div style="width:' + Math.max(0, mo / preco * 100) + '%;background:#c47fd0"></div><div style="width:' + Math.max(0, tx / preco * 100) + '%;background:#e0675a"></div><div style="flex:1;background:' + anlCorM(mu) + '"></div></div>' +
+          '<div class="an-leg"><span><i style="background:#6aa7d9"></i>Insumos ' + anlBrl(ins) + '</span><span><i style="background:#c47fd0"></i>Mão de obra ' + anlBrl(mo) + '</span><span><i style="background:#e0675a"></i>Taxa cartão ' + anlBrl(tx) + '</span><span><i style="background:' + anlCorM(mu) + '"></i>Lucro</span></div></div>' +
+          '<div class="an-h">O que entra nos insumos</div><div class="an-card">' + c.linhas.map((l) => '<div class="an-ln"><span>' + l.qtd + "x " + esc(l.nome) + "</span><b>" + anlBrl(l.total) + " (" + (ins ? Math.round(l.total / ins * 100) : 0) + "%)</b></div>").join("") + "</div>" +
+          '<p class="sub2">Taxa de cartão: ' + Math.round(o.un ? o.cartao / o.un * 100 : 0) + "% das vendas foram no cartão." + (c.ficha.minutos && CUS.hora > 0 ? " Mão de obra: " + Number(c.ficha.minutos) + " min." : "") + "</p>";
+      } else if (c && c.falta) corpo = '<div class="an-card">Faltam <b>' + c.falta + "</b> item(ns) sem custo na ficha.<br><span class=\"an-mu\">Cadastre o custo em Itens e custos para ver o lucro.</span></div>";
+      else corpo = '<div class="an-card">Este produto ainda não tem ficha técnica ligada.<br><span class="an-mu">' + (o.cat ? "Ligue em Produtos para ver o lucro." : "O nome não está no catálogo (provavelmente digitado à mão).") + "</span></div>";
+    } else if (ANL.ab === "vendas") {
+      const ms = Object.keys(o.meses).sort().slice(-6), mx = Math.max(1, ...ms.map((k) => o.meses[k]));
+      corpo = '<div class="an-kpis">' + kp("Unidades", o.un) + kp("Receita", anlBrl(o.rec).replace("R$ ", "")) + kp("% do total", o.partic.toFixed(1).replace(".", ",") + "%") + "</div>" +
+        '<div class="an-card"><div class="an-ln"><span>Ranking por receita</span><b>' + posRec + "º de " + L.length + "</b></div><div class=\"an-ln\"><span>Ranking por lucro</span><b>" + (posLuc ? posLuc + "º de " + comL.length : "—") + "</b></div><div class=\"an-ln\"><span>Lucro estimado</span><b>" + (o.lucro == null ? "—" : anlBrl(o.lucro)) + "</b></div></div>" +
+        '<div class="an-h">Receita por mês</div><div class="an-card"><div class="an-col">' + ms.map((k) => '<div><i style="height:' + Math.max(4, o.meses[k] / mx * 70) + 'px"></i>' + k.slice(5) + "/" + k.slice(2, 4) + "</div>").join("") + "</div></div>";
+    } else {
+      const dn = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], mx = Math.max(1, ...o.dow), top = (obj, n) => Object.keys(obj).sort((a, b) => obj[b] - obj[a]).slice(0, n);
+      corpo = '<div class="an-h" style="margin-top:0">Dias da semana (unidades)</div><div class="an-card"><div class="an-col">' + o.dow.map((v, k) => '<div><i style="height:' + (v / mx * 70 + 4) + 'px"></i>' + dn[k] + "<br>" + v + "</div>").join("") + "</div></div>" +
+        '<div class="an-h">Cores mais pedidas</div><div class="an-card">' + (top(o.cores, 5).length ? top(o.cores, 5).map((k) => '<div class="an-ln"><span>' + esc(k) + "</span><b>" + o.cores[k] + "</b></div>").join("") : '<span class="an-mu">Nenhuma cor registrada.</span>') + "</div>" +
+        '<div class="an-h">Pedido junto com</div><div class="an-card an-mu">' + (top(o.junto, 4).length ? top(o.junto, 4).map((k) => esc(k) + " (" + o.junto[k] + "x)").join(" · ") : "Nenhum.") + "</div>";
+    }
+    $("monDet").innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><button class="btn ghost" type="button" id="anV" style="width:auto;padding:8px 14px">←</button><div><h2 style="margin:0">' + esc(o.nome) + '</h2><span class="an-mu">' + esc(o.cat && o.cat.categoria ? o.cat.categoria : "Fora do catálogo") + "</span></div></div>" + anlChips() +
+      '<div class="an-tabs">' + [["lucro", "Lucro"], ["vendas", "Vendas"], ["padroes", "Padrões"]].map((x) => '<button type="button" class="' + (ANL.ab === x[0] ? "on" : "") + '" data-anb="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>" + corpo + itFechar();
+    itLigarSair(); $("anV").onclick = anlLista; anlLigarChips(() => anlDetalhe(id));
+    document.querySelectorAll("[data-anb]").forEach((b) => { b.onclick = () => { ANL.ab = b.dataset.anb; anlDetalhe(id); }; });
+  }
   async function abrirAnalise(detId) {
     $("monDet").innerHTML = "<h2>Análise de produtos</h2><p class=\"loading\">Calculando…</p>";
     if (!$("dlgMon").open) $("dlgMon").showModal();
     try { await carregarCatalogo(); await itCarregar(); await ficCarregar(); await cusCarregar(); if (!ANL.ped || !detId) await anlCarregarPedidos(); } catch (e) { /* segue com o que houver */ }
     if (!ANL.ped) { $("monDet").innerHTML = "<h2>Análise de produtos</h2><p class=\"pnote\">Não consegui carregar os pedidos.</p>" + itFechar(); itLigarSair(); return; }
     anlCalcular(); if (detId) return anlDetalhe(detId); anlLista();
-  }
-  function anlChips() {
-    return '<div class="stbtns" style="margin:6px 0 10px">' + [["30", "30 dias"], ["mes", "Este mês"], ["90", "90 dias"], ["ano", "Este ano"], ["tudo", "Tudo"]].map((x) => '<button type="button" class="chip" style="border-radius:12px" data-anp="' + x[0] + '" aria-pressed="' + (ANL.periodo === x[0]) + '">' + x[1] + "</button>").join("") + "</div>";
-  }
-  function anlLigarChips(volta) { document.querySelectorAll("[data-anp]").forEach((b) => { b.onclick = () => { ANL.periodo = b.dataset.anp; anlCalcular(); volta(); }; }); }
-  function anlLista() {
-    const D = ANL.dados, L = Object.values(D.prod).sort((a, b) => b.rec - a.rec);
-    const lucroTot = L.reduce((a, o) => a + (o.lucro || 0), 0), semFicha = L.filter((o) => o.lucro == null).length;
-    $("monDet").innerHTML = "<h2>Análise de produtos</h2>" + anlChips() +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' + [["Faturamento (produtos)", brl(D.fatTotal)], ["Pedidos", D.nPed], ["Lucro estimado*", brl(lucroTot)]].map((x) => '<div style="flex:1;min-width:110px;background:rgba(255,255,255,.07);border-radius:12px;padding:10px"><div class="sub2">' + x[0] + '</div><div style="font-size:1.15rem;font-weight:700">' + x[1] + "</div></div>").join("") + "</div>" +
-      (L.length ? L.map((o, i) => '<button type="button" data-and="' + esc(o.id) + '" style="display:block;width:100%;text-align:left;background:rgba(255,255,255,.07);border:0;border-radius:12px;padding:10px;margin-bottom:6px;color:inherit;font:inherit"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + (i + 1) + "º " + esc(o.nome) + '</b><b>' + brl(o.rec) + '</b></div><div class="sub2">' + o.un + " un · " + o.partic.toFixed(1).replace(".", ",") + "% do faturamento · " + (o.lucro == null ? (o.cat ? "sem ficha/custo" : "fora do catálogo") : "lucro " + brl(o.lucro) + " (" + anlPct(o.margem) + ")") + "</div></button>").join("") : '<p class="pnote">Nenhuma venda neste período.</p>') +
-      '<p class="sub2" style="margin-top:8px">*Só dos produtos com ficha e custos completos' + (semFicha ? " (" + semFicha + " sem)" : "") + ". Insumos pelo custo atual. Taxa de cartão estimada pela média. Sem frete e sem impostos.</p>" + itFechar();
-    itLigarSair(); anlLigarChips(anlLista);
-    document.querySelectorAll("[data-and]").forEach((b) => { b.onclick = () => anlDetalhe(b.dataset.and); });
-  }
-  function anlDetalhe(id) {
-    const D = ANL.dados, o = D.prod[id];
-    if (!o) { anlLista(); return; }
-    const L = Object.values(D.prod), posRec = L.slice().sort((a, b) => b.rec - a.rec).findIndex((x) => x.id === id) + 1, comLucro = L.filter((x) => x.lucro != null), posLuc = o.lucro == null ? 0 : comLucro.slice().sort((a, b) => b.lucro - a.lucro).findIndex((x) => x.id === id) + 1;
-    const preco = o.cat ? Number(o.cat.preco) : (o.un ? o.rec / o.un : 0), c = o.custo;
-    const taxaUn = o.un ? o.taxa / o.un : 0, insUn = c ? c.ins : null, moUn = c ? c.mo : 0;
-    const lucUn = insUn != null && !c.falta ? preco - insUn - moUn - taxaUn : null;
-    const caixa = (t, v) => '<div style="flex:1;min-width:105px;background:rgba(255,255,255,.07);border-radius:12px;padding:10px"><div class="sub2">' + t + '</div><div style="font-size:1.1rem;font-weight:700">' + v + "</div></div>";
-    const meses = Object.keys(o.meses).sort().slice(-6), mx = Math.max.apply(null, meses.map((m) => o.meses[m]).concat([1]));
-    const dn = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], dmx = Math.max.apply(null, o.dow.concat([1]));
-    const top = (obj, n) => Object.keys(obj).sort((a, b) => obj[b] - obj[a]).slice(0, n);
-    $("monDet").innerHTML = "<h2>" + esc(o.nome) + "</h2>" + (o.cat ? "" : '<p class="sub2">Este nome não está no catálogo (provavelmente digitado à mão).</p>') +
-      "<h3 style=\"margin:8px 0 6px\">Lucro por unidade</h3>" +
-      '<div style="background:rgba(255,255,255,.07);border-radius:12px;padding:10px">' +
-      '<div style="display:flex;justify-content:space-between"><span>Preço de venda</span><b>' + brl(preco) + "</b></div>" +
-      (c ? c.linhas.map((l) => '<div style="display:flex;justify-content:space-between" class="sub2"><span>' + l.qtd + "x " + esc(l.nome) + '</span><span>' + (l.custo > 0 ? brl(l.total) + " (" + (c.ins ? Math.round(l.total / c.ins * 100) : 0) + "%)" : "sem custo") + "</span></div>").join("") + '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Insumos</span><b>− ' + brl(c.ins) + "</b></div>" + (moUn ? '<div style="display:flex;justify-content:space-between"><span>Mão de obra (' + Number(c.ficha.minutos) + " min)</span><b>− " + brl(moUn) + "</b></div>" : "") : '<div class="sub2" style="margin:4px 0">Sem ficha técnica ligada: ligue o produto a uma ficha em Produtos cadastrados para ver o custo.</div>') +
-      '<div style="display:flex;justify-content:space-between"><span>Taxa de cartão média (' + Math.round(o.un ? o.cartao / o.un * 100 : 0) + '% das vendas no cartão)</span><b>− ' + brl(taxaUn) + "</b></div>" +
-      '<div style="display:flex;justify-content:space-between;border-top:1px solid rgba(255,255,255,.2);margin-top:6px;padding-top:6px"><b>Lucro por unidade</b><b>' + (lucUn == null ? "—" : brl(lucUn) + " (" + (preco ? Math.round(lucUn / preco * 100) : 0) + "%)") + "</b></div>" + (c && c.falta ? '<div class="sub2">Faltam ' + c.falta + " item(ns) sem custo na ficha.</div>" : "") + "</div>" +
-      '<h3 style="margin:14px 0 6px">Vendas ' + ({ "30": "(30 dias)", mes: "(este mês)", "90": "(90 dias)", ano: "(este ano)", tudo: "(tudo)" })[ANL.periodo] + "</h3>" + anlChips() +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap">' + caixa("Unidades", o.un) + caixa("Receita", brl(o.rec)) + caixa("% do faturamento", o.partic.toFixed(1).replace(".", ",") + "%") + caixa("Lucro estimado", o.lucro == null ? "—" : brl(o.lucro)) + caixa("Ranking receita", posRec + "º de " + L.length) + caixa("Ranking lucro", posLuc ? posLuc + "º de " + comLucro.length : "—") + "</div>" +
-      (meses.length ? '<h3 style="margin:14px 0 6px">Receita por mês</h3>' + meses.map((m) => '<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px"><span class="sub2" style="width:58px">' + m.slice(5) + "/" + m.slice(2, 4) + '</span><div style="flex:1;background:rgba(255,255,255,.08);border-radius:6px"><div style="width:' + Math.max(2, Math.round(o.meses[m] / mx * 100)) + '%;background:#c9a24b;border-radius:6px;height:12px"></div></div><span class="sub2" style="width:80px;text-align:right">' + brl(o.meses[m]) + "</span></div>").join("") : "") +
-      '<h3 style="margin:14px 0 6px">Dias da semana (unidades)</h3><div style="display:flex;gap:4px;align-items:flex-end;height:70px">' + o.dow.map((v, k) => '<div style="flex:1;text-align:center"><div style="background:#c9a24b;border-radius:4px;height:' + Math.round(v / dmx * 48) + 'px"></div><div class="sub2">' + dn[k] + "<br>" + v + "</div></div>").join("") + "</div>" +
-      (top(o.cores, 4).length ? '<h3 style="margin:14px 0 6px">Cores mais pedidas</h3><div class="sub2">' + top(o.cores, 4).map((k) => esc(k) + " (" + o.cores[k] + ")").join(" · ") + "</div>" : "") +
-      (top(o.junto, 3).length ? '<h3 style="margin:14px 0 6px">Pedido junto com</h3><div class="sub2">' + top(o.junto, 3).map((k) => esc(k) + " (" + o.junto[k] + "x)").join(" · ") + "</div>" : "") +
-      '<button class="btn ghost" type="button" id="anV" style="width:100%;margin-top:12px">Voltar à lista</button>' + itFechar();
-    itLigarSair(); $("anV").onclick = anlLista; anlLigarChips(() => anlDetalhe(id));
   }
   $("btnAnl").addEventListener("click", () => { ANL.ped = null; abrirAnalise(); });
 
@@ -3689,6 +3732,9 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       const cat = state.catalogo || [];
       if (cat.length) { const temCol = "ficha_id" in cat[0]; L.push("Produtos cadastrados: <b>" + cat.length + "</b>" + (temCol ? " · sem ficha: <b>" + cat.filter((x) => !x.ficha_id).length + "</b>" : " · ligar produto à ficha: falta rodar o SQL da v90")); }
       el.innerHTML = L.join("<br>");
+      if (okI && $("kSc")) $("kSc").textContent = String(ITM.lista.filter((x) => x.ativo !== false && !(Number(x.custo) > 0)).length);
+      if ($("kSf")) $("kSf").textContent = cat.length && "ficha_id" in cat[0] ? String(cat.filter((x) => !x.ficha_id).length) : "—";
+      try { if (!ANL.ped) await anlCarregarPedidos(); const pa = ANL.periodo; ANL.periodo = "30"; anlCalcular(); ANL.periodo = pa; const ls = Object.values(ANL.dados.prod).reduce((a, o) => a + (o.lucro || 0), 0); if ($("kLuc")) $("kLuc").textContent = brl(ls); } catch (e2) { if ($("kLuc")) $("kLuc").textContent = "—"; }
     } catch (e) { el.textContent = "Não consegui carregar o resumo agora."; }
   }
 
