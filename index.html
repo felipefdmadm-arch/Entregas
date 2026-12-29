@@ -1376,7 +1376,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     }
     if (state.isFichas) {
       document.body.classList.add("fichas");
-      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v93"; document.title = "Ecossis Fichas";
+      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v94"; document.title = "Ecossis Fichas";
       ficAbrir();
       return;
     }
@@ -1389,7 +1389,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v93";
+    $("papel").textContent = "v94";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -3769,16 +3769,15 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     $("monDet").innerHTML = "<h2>Estoque e contagem</h2>" + (aviso ? '<div style="background:rgba(46,125,79,.25);border-radius:10px;padding:8px;margin-bottom:8px">' + aviso + "</div>" : "") +
       '<div class="an-kpis"><div class="an-kpi"><span class="an-mu">Itens controlados</span><b>' + ctrl.length + " de " + todos.length + '</b></div><div class="an-kpi"><span class="an-mu">Valor em estoque</span><b>' + brl(valor) + '</b></div><div class="an-kpi' + (baixo ? " w" : "") + '"><span class="an-mu">Abaixo do mínimo</span><b>' + baixo + "</b></div></div>" +
       '<div class="es-btns"><button class="btn" type="button" id="esSeq">▶ Contar estes itens</button><button class="btn ghost" type="button" id="esHist">Histórico de movimentos</button></div>' +
-      '<div class="an-chips">' + [["ctrl", "Controlados"], ["todos", "Todos"], ["min", "Abaixo do mínimo"], ["sem", "Sem controle"]].map((x) => '<button type="button" class="an-chip' + (EST.filtro === x[0] ? " on" : "") + '" data-esf="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>" +
-      '<div class="an-chips"><button type="button" class="an-chip' + (!EST.cat ? " on" : "") + '" data-esc="">Todas as categorias</button>' + cats.map((c) => '<button type="button" class="an-chip' + (EST.cat === c ? " on" : "") + '" data-esc="' + esc(c) + '">' + esc(c) + "</button>").join("") + "</div>" +
+      '<div style="display:flex;gap:8px;margin-bottom:8px"><div style="flex:1;min-width:0"><label for="esFil">Mostrar</label><select id="esFil" style="width:100%">' + [["ctrl", "Controlados"], ["todos", "Todos"], ["min", "Abaixo do mínimo"], ["sem", "Sem controle"]].map((x) => '<option value="' + x[0] + '"' + (EST.filtro === x[0] ? " selected" : "") + ">" + x[1] + "</option>").join("") + '</select></div><div style="flex:1;min-width:0"><label for="esCat">Categoria</label><select id="esCat" style="width:100%"><option value="">Todas</option>' + cats.map((c) => '<option value="' + esc(c) + '"' + (EST.cat === c ? " selected" : "") + ">" + esc(c) + "</option>").join("") + "</select></div></div>" +
       '<input id="esBus" type="text" autocomplete="off" placeholder="🔍 Buscar item" value="' + esc(EST.busca) + '" style="width:100%;margin-bottom:8px">' +
       (L.length ? L.map((i) => {
         const d = estDias(i.contado_em), ab = i.qtd != null && i.minimo != null && Number(i.qtd) < Number(i.minimo);
         return '<div class="an-row" data-esi="' + i.id + '"><div class="l"><b>' + esc(i.nome) + (ab ? '<span class="es-tag">ABAIXO DO MÍNIMO</span>' : "") + '</b><span class="an-mu">' + esc(i.categoria || "Sem categoria") + " · " + (d == null ? "nunca contado" : d === 0 ? "contado hoje" : "contado há " + d + " dia(s)") + '</span></div><div style="text-align:right"><b>' + (i.qtd == null ? "—" : estNum(i.qtd) + " " + esc(i.uso)) + '</b><div class="an-mu">' + (i.qtd == null ? "sem controle" : brl(Number(i.qtd) * Number(i.custo || 0))) + "</div></div></div>";
       }).join("") : '<div class="an-card an-mu">Nenhum item aqui. ' + (EST.filtro === "ctrl" ? 'Toque em "Todos" e escolha um item para contar pela primeira vez.' : "") + "</div>") + itFechar();
     itLigarSair();
-    document.querySelectorAll("[data-esf]").forEach((b) => { b.onclick = () => { EST.filtro = b.dataset.esf; estVer(); }; });
-    document.querySelectorAll("[data-esc]").forEach((b) => { b.onclick = () => { EST.cat = b.dataset.esc; estVer(); }; });
+    $("esFil").onchange = () => { EST.filtro = $("esFil").value; estVer(); };
+    $("esCat").onchange = () => { EST.cat = $("esCat").value; estVer(); };
     document.querySelectorAll("[data-esi]").forEach((b) => { b.onclick = () => estItem(b.dataset.esi); });
     $("esSeq").onclick = () => { const ids = estLista().map((i) => i.id); if (!ids.length) return toast("Nenhum item na lista para contar."); EST.seq = { ids, i: 0, n: 0 }; estSeqTela(); };
     $("esHist").onclick = () => estHistGeral();
