@@ -1376,7 +1376,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     }
     if (state.isFichas) {
       document.body.classList.add("fichas");
-      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v94"; document.title = "Ecossis Fichas";
+      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v95"; document.title = "Ecossis Fichas";
       ficAbrir();
       return;
     }
@@ -1389,7 +1389,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v94";
+    $("papel").textContent = "v95";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -3189,6 +3189,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const r = await db.from("itens").select("*").order("nome", { ascending: true });
     if (r.error) { ITM.erro = r.error; return false; }
     ITM.erro = null; ITM.lista = r.data || [];
+    try { await catCarregar(); } catch (e) { /* usa padrão */ }
     try { const v = await db.from("vinculos").select("*"); ITM.vinc = {}; (v.data || []).forEach((x) => { ITM.vinc[normTxt(x.fornecedor) + "|" + normTxt(x.texto)] = x.item_id; }); } catch (e) { /* sem vínculos */ }
     return true;
   }
@@ -3220,11 +3221,12 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   function itVerItens() {
     const q = normTxt(ITM.busca || "");
     const L = ITM.lista.filter((i) => i.ativo !== false && (!q || normTxt(i.nome).indexOf(q) >= 0));
-    return '<div style="display:flex;gap:8px;margin-bottom:8px"><input id="itBusca" type="text" autocomplete="off" placeholder="Buscar item" value="' + esc(ITM.busca || "") + '" style="flex:1"><button class="btn" type="button" id="itNovo" style="white-space:nowrap">+ Novo</button></div>' +
+    return '<div style="display:flex;gap:8px;margin-bottom:8px"><input id="itBusca" type="text" autocomplete="off" placeholder="Buscar item" value="' + esc(ITM.busca || "") + '" style="flex:1"><button class="btn" type="button" id="itNovo" style="white-space:nowrap">+ Novo</button></div><button class="btn ghost" type="button" id="itCats" style="width:100%;margin-bottom:8px">Categorias</button>' +
       '<p class="sub2" style="margin:0 0 8px">Sem quantidade = "sem controle": a Susan usa o item normalmente. A quantidade passa a contar quando entra uma compra. O custo é a média das últimas 5 compras.</p>' +
       (L.length ? L.map((i) => itCard('<div style="display:flex;justify-content:space-between;gap:8px"><div><b>' + esc(i.nome) + '</b><div class="sub2">' + esc(i.categoria || "") + " · custo por " + esc(i.uso) + '</div></div><div style="text-align:right"><div style="font-weight:700">' + (Number(i.custo) > 0 ? brl(i.custo) : "sem custo") + (i.custo_estimado && Number(i.custo) > 0 ? ' <span class="sub2">estimado</span>' : "") + '</div><div class="sub2">' + (i.qtd == null ? "sem controle" : "em estoque: " + Number(i.qtd) + " " + esc(i.uso)) + (Number(i.consumo_sem_nota) > 0 ? " · " + Number(i.consumo_sem_nota) + " usados sem nota" : "") + '</div></div></div><div style="display:flex;gap:6px;margin-top:6px"><button class="btn ghost" type="button" data-itc="' + i.id + '" style="flex:1">Registrar compra</button><button class="btn ghost" type="button" data-ite="' + i.id + '" style="flex:1">Editar</button></div>')).join("") : '<p class="pnote">Nenhum item ainda. Toque em "+ Novo" ou cole uma compra em "Colar compras".</p>');
   }
   function itLigarItens() {
+    if ($("itCats")) $("itCats").onclick = () => { EST.vindoEst = false; abrirCategorias(); };
     $("itBusca").oninput = (e) => { ITM.busca = e.target.value; const p = e.target.selectionStart; itDesenhar(); const b = $("itBusca"); b.focus(); try { b.setSelectionRange(p, p); } catch (x) { /* ok */ } };
     $("itNovo").onclick = () => itEditar(null);
     document.querySelectorAll("[data-itc]").forEach((b) => { b.onclick = () => itManual(b.dataset.itc); });
@@ -3234,7 +3236,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const i = id ? ITM.lista.find((x) => x.id === id) : { nome: "", categoria: "", uso: "un", custo: 0, qtd: null, custo_estimado: true };
     $("monDet").innerHTML = "<h2>" + (id ? esc(i.nome) : "Novo item") + "</h2>" +
       '<label for="ieN">Nome</label><input id="ieN" type="text" autocomplete="off" value="' + esc(i.nome) + '" placeholder="Ex.: Rosa vermelha">' +
-      '<label for="ieC">Categoria</label><input id="ieC" type="text" autocomplete="off" value="' + esc(i.categoria || "") + '" placeholder="Flores, Chocolates, Bebidas, Embalagens…">' +
+      '<label for="ieC">Categoria</label><select id="ieC" style="width:100%">' + catOpcoes(i.categoria) + '</select><input id="ieCN" type="text" autocomplete="off" placeholder="Nome da nova categoria" style="display:none;margin-top:6px">' +
       '<label for="ieU">Unidade de uso (como entra na ficha)</label><input id="ieU" type="text" autocomplete="off" value="' + esc(i.uso) + '" placeholder="haste, caixa, un…">' +
       '<label for="ieK">Custo por unidade de uso (R$)</label><input id="ieK" type="text" inputmode="decimal" autocomplete="off" value="' + (Number(i.custo) > 0 ? String(Number(i.custo)).replace(".", ",") : "") + '" placeholder="0,00">' +
       '<p class="sub2" style="margin:2px 0 0">Para o que já estava na loja, digite um custo aproximado. Quando chegar uma nota, o custo passa a ser o dela.</p>' +
@@ -3242,12 +3244,13 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       '<button class="btn full" type="button" id="ieS" style="margin-top:12px">Salvar</button>' +
       (id ? '<button class="btn ghost" type="button" id="ieX" style="width:100%;margin-top:8px">Tirar da lista (arquivar)</button>' : "") +
       '<button class="btn ghost" type="button" id="ieV" style="width:100%;margin-top:8px">Voltar</button>';
+    $("ieC").onchange = () => { $("ieCN").style.display = $("ieC").value === "__novo" ? "block" : "none"; if ($("ieC").value === "__novo") $("ieCN").focus(); };
     $("ieV").onclick = () => itDesenhar();
     if ($("ieX")) $("ieX").onclick = async () => { if (!confirm("Tirar este item da lista? O histórico de compras continua guardado.")) return; await db.from("itens").update({ ativo: false }).eq("id", id); await itCarregar(); itDesenhar("Item arquivado."); };
     $("ieS").onclick = async () => {
       const nome = $("ieN").value.trim(); if (!nome) return toast("Dê um nome ao item.");
       const qv = $("ieQ").value.trim();
-      const c = { nome, categoria: $("ieC").value.trim() || null, uso: $("ieU").value.trim() || "un", qtd: qv === "" ? null : numBR(qv) };
+      const c = { nome, categoria: await catEscolhida(), uso: $("ieU").value.trim() || "un", qtd: qv === "" ? null : numBR(qv) };
       if (c.qtd != null && c.qtd !== (i.qtd == null ? null : Number(i.qtd))) { if (EST.ok == null) await estProbe(); Object.assign(c, estMov(i.qtd == null ? "contagem" : "ajuste", "pela edição do item")); }
       const k = numBR($("ieK").value);
       if (!id || k !== Number(i.custo)) { c.custo = k; c.custo_estimado = true; }
@@ -3764,11 +3767,11 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   function estVer(aviso) {
     const todos = ITM.lista.filter((i) => i.ativo !== false), ctrl = todos.filter((i) => i.qtd != null);
     const valor = ctrl.reduce((a, i) => a + Number(i.qtd) * Number(i.custo || 0), 0), baixo = ctrl.filter((i) => i.minimo != null && Number(i.qtd) < Number(i.minimo)).length;
-    const cats = Array.from(new Set(todos.map((i) => i.categoria || "Sem categoria"))).sort();
+    const cats = catTodas().concat(todos.some((i) => !i.categoria) ? ["Sem categoria"] : []);
     const L = estLista();
     $("monDet").innerHTML = "<h2>Estoque e contagem</h2>" + (aviso ? '<div style="background:rgba(46,125,79,.25);border-radius:10px;padding:8px;margin-bottom:8px">' + aviso + "</div>" : "") +
       '<div class="an-kpis"><div class="an-kpi"><span class="an-mu">Itens controlados</span><b>' + ctrl.length + " de " + todos.length + '</b></div><div class="an-kpi"><span class="an-mu">Valor em estoque</span><b>' + brl(valor) + '</b></div><div class="an-kpi' + (baixo ? " w" : "") + '"><span class="an-mu">Abaixo do mínimo</span><b>' + baixo + "</b></div></div>" +
-      '<div class="es-btns"><button class="btn" type="button" id="esSeq">▶ Contar estes itens</button><button class="btn ghost" type="button" id="esHist">Histórico de movimentos</button></div>' +
+      '<div class="es-btns"><button class="btn" type="button" id="esSeq">▶ Contar estes itens</button><button class="btn ghost" type="button" id="esHist">Histórico de movimentos</button></div><button class="btn ghost" type="button" id="esCats" style="width:100%;margin-bottom:8px">Gerenciar categorias</button>' +
       '<div style="display:flex;gap:8px;margin-bottom:8px"><div style="flex:1;min-width:0"><label for="esFil">Mostrar</label><select id="esFil" style="width:100%">' + [["ctrl", "Controlados"], ["todos", "Todos"], ["min", "Abaixo do mínimo"], ["sem", "Sem controle"]].map((x) => '<option value="' + x[0] + '"' + (EST.filtro === x[0] ? " selected" : "") + ">" + x[1] + "</option>").join("") + '</select></div><div style="flex:1;min-width:0"><label for="esCat">Categoria</label><select id="esCat" style="width:100%"><option value="">Todas</option>' + cats.map((c) => '<option value="' + esc(c) + '"' + (EST.cat === c ? " selected" : "") + ">" + esc(c) + "</option>").join("") + "</select></div></div>" +
       '<input id="esBus" type="text" autocomplete="off" placeholder="🔍 Buscar item" value="' + esc(EST.busca) + '" style="width:100%;margin-bottom:8px">' +
       (L.length ? L.map((i) => {
@@ -3780,7 +3783,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     $("esCat").onchange = () => { EST.cat = $("esCat").value; estVer(); };
     document.querySelectorAll("[data-esi]").forEach((b) => { b.onclick = () => estItem(b.dataset.esi); });
     $("esSeq").onclick = () => { const ids = estLista().map((i) => i.id); if (!ids.length) return toast("Nenhum item na lista para contar."); EST.seq = { ids, i: 0, n: 0 }; estSeqTela(); };
-    $("esHist").onclick = () => estHistGeral();
+    $("esHist").onclick = () => estHistGeral(); $("esCats").onclick = () => { EST.vindoEst = true; abrirCategorias(); };
     const bu = $("esBus"); if (bu) bu.oninput = () => { EST.busca = bu.value; const p = bu.selectionStart; estVer(); const n = $("esBus"); n.focus(); n.setSelectionRange(p, p); };
   }
   async function estGravar(i, novaQtd, tipo, obs, extra) {
@@ -3849,6 +3852,55 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const r = await db.from("movimentos").select("*").order("criado_em", { ascending: false }).limit(100);
     $("monDet").innerHTML = "<h2>Histórico de movimentos</h2><p class=\"an-mu\">Os últimos 100: contagens, compras, perdas, entradas e produção.</p>" + ((r.data || []).length ? r.data.map((m) => { const it = estItem1(m.item_id); return estLinhaMov(m, it ? it.nome : "item"); }).join("") : '<div class="an-card an-mu">Nada registrado ainda.</div>') + '<button class="btn ghost" type="button" id="ehV" style="width:100%;margin-top:8px">Voltar</button>';
     $("ehV").onclick = () => estVer();
+  }
+
+  // ===== v95: categorias padronizadas =====
+  const CAT = { lista: ["Flores de corte", "Folhagem", "Complementos florais", "Embalagens", "Chocolates", "Bebidas", "Pelúcias"] };
+  async function catCarregar() {
+    try {
+      const r = await db.from("config").select("valor").eq("chave", "categorias").limit(1);
+      const v = r.data && r.data[0] && r.data[0].valor; if (Array.isArray(v) && v.length) { CAT.lista = v.map(String); return; }
+    } catch (e) { /* padrão */ }
+    try { const l = JSON.parse(localStorage.getItem("fdmCats") || "null"); if (Array.isArray(l) && l.length) CAT.lista = l; } catch (e) { /* ok */ }
+  }
+  async function catSalvar() {
+    try { localStorage.setItem("fdmCats", JSON.stringify(CAT.lista)); } catch (e) { /* ok */ }
+    const r = await db.from("config").upsert({ chave: "categorias", valor: CAT.lista, atualizado_em: new Date().toISOString() });
+    return !r.error;
+  }
+  const catChave = (t) => normTxt(t).replace(/\s+/g, " ").replace(/ns$/, "m").replace(/s$/, "");
+  const catUsadas = () => { const m = {}; (ITM.lista || []).filter((i) => i.ativo !== false).forEach((i) => { const c = i.categoria || ""; m[c] = (m[c] || 0) + 1; }); return m; };
+  function catTodas() { const u = Object.keys(catUsadas()).filter((c) => c && CAT.lista.indexOf(c) < 0).sort(); return CAT.lista.concat(u); }
+  function catOpcoes(atual) {
+    const todas = catTodas(); if (atual && todas.indexOf(atual) < 0) todas.push(atual);
+    return '<option value="">(sem categoria)</option>' + todas.map((c) => '<option value="' + esc(c) + '"' + (c === atual ? " selected" : "") + ">" + esc(c) + (CAT.lista.indexOf(c) < 0 ? " (fora da lista)" : "") + "</option>").join("") + '<option value="__novo">➕ Nova categoria…</option>';
+  }
+  async function catEscolhida() {
+    const v = $("ieC").value;
+    if (v === "__novo") {
+      const n = $("ieCN").value.trim().replace(/\s+/g, " "); if (!n) return null;
+      const ex = CAT.lista.find((c) => catChave(c) === catChave(n)); if (ex) return ex;
+      CAT.lista.push(n); await catSalvar(); return n;
+    }
+    return v || null;
+  }
+  function abrirCategorias(aviso) {
+    const us = catUsadas(), fora = Object.keys(us).filter((c) => c && CAT.lista.indexOf(c) < 0).sort(), sem = us[""] || 0;
+    $("monDet").innerHTML = "<h2>Categorias</h2>" + (aviso ? '<div style="background:rgba(46,125,79,.25);border-radius:10px;padding:8px;margin-bottom:8px">' + aviso + "</div>" : "") +
+      '<p class="an-mu">Estas são as categorias oficiais. Os itens escolhem uma delas, assim não surgem repetidas (maiúscula, plural etc.).</p>' +
+      '<div class="an-card">' + CAT.lista.map((c, k) => '<div class="an-ln"><span>' + esc(c) + ' <span class="an-mu">· ' + (us[c] || 0) + ' item(ns)</span></span>' + ((us[c] || 0) === 0 ? '<button type="button" class="btn ghost" data-cdel="' + k + '" style="padding:4px 10px">Remover</button>' : "") + "</div>").join("") + "</div>" +
+      '<div style="display:flex;gap:8px;margin-bottom:10px"><input id="catNova" type="text" autocomplete="off" placeholder="Nova categoria" style="flex:1"><button class="btn" type="button" id="catAdd">Adicionar</button></div>' +
+      (fora.length || sem ? '<div class="an-h">Itens fora da lista</div><div class="an-card">' + fora.map((c) => '<div class="an-ln"><span>' + esc(c) + ' <span class="an-mu">· ' + us[c] + '</span></span></div><div style="display:flex;gap:6px;margin-bottom:8px"><select data-cmv="' + esc(c) + '" style="flex:1">' + CAT.lista.map((x) => "<option>" + esc(x) + "</option>").join("") + '</select><button type="button" class="btn ghost" data-cgo="' + esc(c) + '">Mover</button></div>').join("") + (sem ? '<div class="an-mu">' + sem + " item(ns) sem categoria: escolha a categoria em cada item.</div>" : "") + '</div><button class="btn full" type="button" id="catUni">Unificar parecidas automaticamente</button><p class="an-mu">Ex.: "flores de corte" e "Flores de Corte", "Embalagem" e "Embalagens" viram a categoria oficial.</p>' : '<div class="an-card an-mu">Todos os itens já estão em categorias oficiais. ✅</div>') +
+      '<button class="btn ghost" type="button" id="catV" style="width:100%;margin-top:8px">Voltar</button>';
+    $("catV").onclick = () => { if (ITM.aba === "itens" && !EST.vindoEst) itDesenhar(); else estVer(); };
+    $("catAdd").onclick = async () => { const n = $("catNova").value.trim().replace(/\s+/g, " "); if (!n) return toast("Digite o nome."); if (CAT.lista.some((c) => catChave(c) === catChave(n))) return toast("Essa categoria já existe."); CAT.lista.push(n); await catSalvar(); abrirCategorias('"' + esc(n) + '" adicionada.'); };
+    document.querySelectorAll("[data-cdel]").forEach((b) => { b.onclick = async () => { CAT.lista.splice(Number(b.dataset.cdel), 1); await catSalvar(); abrirCategorias("Categoria removida."); }; });
+    document.querySelectorAll("[data-cgo]").forEach((b) => { b.onclick = async () => { const de = b.dataset.cgo, para = document.querySelector('[data-cmv="' + de.replace(/"/g, '\\"') + '"]').value; const r = await db.from("itens").update({ categoria: para }).eq("categoria", de); if (r.error) return toast("Não consegui mover."); (ITM.lista || []).forEach((i) => { if (i.categoria === de) i.categoria = para; }); abrirCategorias("Itens movidos para " + esc(para) + "."); }; });
+    if ($("catUni")) $("catUni").onclick = async () => {
+      let n = 0;
+      for (const c of fora) { const alvo = CAT.lista.find((x) => catChave(x) === catChave(c)); if (!alvo) continue; const r = await db.from("itens").update({ categoria: alvo }).eq("categoria", c); if (!r.error) { (ITM.lista || []).forEach((i) => { if (i.categoria === c) i.categoria = alvo; }); n++; } }
+      abrirCategorias(n ? n + " categoria(s) unificada(s)." : "Nenhuma parecida encontrada. Use o botão Mover nos restantes.");
+    };
   }
   $("btnEst").addEventListener("click", () => abrirEstoqueCont());
   $("btnAnl").addEventListener("click", () => { ANL.ped = null; abrirAnalise(); });
