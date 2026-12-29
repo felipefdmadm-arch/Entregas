@@ -807,6 +807,17 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   .bTile.cat b{font-size:30px;color:#E3C27A}.bTile.cat small{opacity:.8;font-size:15px}
   .bcImg{position:absolute;top:0;right:0;bottom:0;width:48%;background-size:cover;background-position:center 30%;opacity:.95;transition:background-image .6s;-webkit-mask-image:linear-gradient(90deg,transparent,#000 40%);mask-image:linear-gradient(90deg,transparent,#000 40%)}
   @media (max-width:560px){.bTile{min-height:130px;padding:14px}.bTile.novo b,.bTile.cat b{font-size:20px}.bTile .bic{width:44px;height:44px}.bTile .bic svg{width:24px;height:24px}.bTile.cat small{display:none}}
+
+  /* v89 fichas */
+  body.fichas #dlgFic{width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
+  @media (min-width:600px){#dlgFic{width:620px}body.fichas #dlgFic{width:100%;max-width:760px;margin:0 auto}}
+  #dlgFic .fcard{background:rgba(255,255,255,.07);border-radius:12px;padding:10px;margin-bottom:8px}
+  #dlgFic .fcard .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  #dlgFic .frow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  #dlgFic .frow .btn{flex:1;min-width:110px}
+  #dlgFic .fqtd{width:70px}
+  #dlgFic .ftag{font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.15)}
+  #dlgFic .ftag.al{background:#c77700;color:#fff}#dlgFic .ftag.er{background:#b3261e;color:#fff}#dlgFic .ftag.ok{background:#2e7d4f;color:#fff}
 </style>
 </head>
 <body>
@@ -970,6 +981,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         <button class="btn full" type="button" id="btnConf">Conferir agora</button></div>
       <div class="ped"><div class="cli">Clientes</div><p class="sub2">Quem mais compra, de quanto em quanto tempo volta e quantos clientes novos chegam por mês. Calculado a partir dos pedidos.</p>
         <button class="btn full" type="button" id="btnCli">Ver estatísticas de clientes</button></div>
+      <div class="ped"><div class="cli">Fichas técnicas e produção</div><p class="sub2">Composição de buquês, arranjos e cestas, código de barras, etiquetas e produção com validade. A Susan usa esta mesma tela no login dela.</p>
+        <button class="btn full" type="button" id="btnFic">Abrir fichas técnicas</button></div>
       <div class="ped"><div class="cli">Itens e custos</div><p class="sub2">Quanto você pagou em cada item (flores, chocolates, bebidas, embalagens), compras por nota ou manual e estoque do que chegar novo.</p>
         <button class="btn full" type="button" id="btnItens">Abrir itens e custos</button></div>
       <div class="ped"><div class="cli">Backup e Excel</div><p class="sub2">Baixa uma planilha do Excel com pedidos, entregas, produtos e equipe, e uma cópia completa de segurança.</p>
@@ -1072,6 +1085,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   <p style="margin:0;opacity:.6;max-width:520px;font-size:13px">Deixe esta tela aberta no computador da loja. Cada pedido novo é impresso sozinho, uma única vez.</p>
   <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button type="button" class="btn ghost" id="prTeste">Imprimir teste</button><button type="button" class="btn ghost" id="prSair">Sair do modo impressão</button></div>
 </div>
+<dialog id="dlgFic"><div class="sheet" id="ficDet"></div></dialog>
 <dialog id="dlgMon">
   <div class="sheet" id="monDet"></div>
 </dialog>
@@ -1301,6 +1315,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   }
   function mostrarLogin() {
     state.logged = false;
+    try { if ($("dlgFic").open) $("dlgFic").close(); document.body.classList.remove("fichas"); } catch (e) { /* ok */ }
     $("app").hidden = true;
     $("login").hidden = false;
   }
@@ -1320,6 +1335,18 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       const rq = await db.rpc("sou_producao");
       state.isProducao = !rq.error && rq.data === true;
     }
+    state.isFichas = false;
+    if (!state.isOwner && !state.isBalcao && !state.isProducao) {
+      const rf = await db.rpc("sou_fichas");
+      state.isFichas = !rf.error && rf.data === true;
+    }
+    if (state.isFichas) {
+      document.body.classList.add("fichas");
+      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v89"; document.title = "Ecossis Fichas";
+      ficAbrir();
+      return;
+    }
+    document.body.classList.remove("fichas");
     document.body.classList.toggle("balcao", state.isBalcao);
     document.body.classList.toggle("producao", state.isProducao);
     document.body.classList.toggle("entregador", !state.isOwner && !state.isBalcao && !state.isProducao);
@@ -1328,7 +1355,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v88";
+    $("papel").textContent = "v89";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -2896,6 +2923,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       const r = await db.from(tb).select(col).limit(1);
       add(!r.error, nome, r.error ? "falta configurar no banco" : "ok", r.error ? sql : "");
     }
+    { const r = await db.from("producoes").select("id").limit(1); add(!r.error, "Fichas técnicas e produção", r.error ? "falta rodar o SQL da v89" : "ok"); }
     { const r = await db.from("itens").select("nome").limit(1); add(!r.error, "Itens e custos (compras)", r.error ? "falta configurar no banco" : "ok", r.error ? ITENS_SQL : ""); }
     for (const [tb, col, nome, sql] of [["rotas", "data", "Rota dos entregadores (salva no banco)", "create table if not exists public.rotas (data date not null, usuario uuid not null default auth.uid(), nome text, ids jsonb not null default '[]', prio jsonb not null default '[]', atualizado_em timestamptz not null default now(), primary key (data, usuario));\nalter table public.rotas enable row level security;\ncreate policy rotas_ler on public.rotas for select to authenticated using (usuario = auth.uid() or public.eh_dono());\ncreate policy rotas_inserir on public.rotas for insert to authenticated with check (usuario = auth.uid());\ncreate policy rotas_alterar on public.rotas for update to authenticated using (usuario = auth.uid()) with check (usuario = auth.uid());\nnotify pgrst, 'reload schema';"], ["config", "chave", "Regras da roteirização", "create table if not exists public.config (chave text primary key, valor jsonb not null, atualizado_em timestamptz default now());\nalter table public.config enable row level security;\ncreate policy config_ler on public.config for select to authenticated using (true);\ncreate policy config_dono on public.config for all to authenticated using (public.eh_dono()) with check (public.eh_dono());\nnotify pgrst, 'reload schema';"]]) {
       const r = await db.from(tb).select(col).limit(1);
@@ -3289,6 +3317,204 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     itLigarSair();
   }
   $("btnItens").addEventListener("click", () => abrirItens("itens"));
+
+  // ===== Fichas técnicas + produção (Matriz e perfil "fichas") =====
+  const C128 = ["212222","222122","222221","121223","121322","131222","122213","122312","132212","221213","221312","231212","112232","122132","122231","113222","123122","123221","223211","221132","221231","213212","223112","312131","311222","321122","321221","312212","322112","322211","212123","212321","232121","111323","131123","131321","112313","132113","132311","211313","231113","231311","112133","112331","132131","113123","113321","133121","313121","211331","231131","213113","213311","213131","311123","311321","331121","312113","312311","332111","314111","221411","431111","111224","111422","121124","121421","141122","141221","112214","112412","122114","122411","142112","142211","241211","221114","413111","241112","134111","111242","121142","121241","114212","124112","124211","411212","421112","421211","212141","214121","412121","111143","111341","131141","114113","114311","411113","411311","113141","114131","311141","411131","211412","211214","211232","2331112"];
+  function ficBarras(txt, h, larg) {
+    h = h || 46; const cod = [104];
+    for (const ch of txt) cod.push(ch.charCodeAt(0) - 32);
+    let soma = cod[0]; for (let i = 1; i < cod.length; i++) soma += cod[i] * i;
+    cod.push(soma % 103); cod.push(106);
+    let x = 10, bar = "";
+    cod.forEach((c) => { const p = C128[c]; for (let i = 0; i < p.length; i++) { const w = +p[i]; if (i % 2 === 0) bar += '<rect x="' + x + '" y="0" width="' + w + '" height="' + h + '" fill="#000"/>'; x += w; } });
+    return '<svg viewBox="0 0 ' + (x + 10) + " " + (h + 16) + '" style="width:' + (larg || "100%") + ';max-width:300px;background:#fff"><rect width="100%" height="100%" fill="#fff"/>' + bar + '<text x="' + ((x + 10) / 2) + '" y="' + (h + 13) + '" text-anchor="middle" font-size="12" font-family="monospace">' + esc(txt) + "</text></svg>";
+  }
+  const FIC = { fichas: [], comp: {}, itens: [], pronto: [], aba: "fichas", w: null, erro: null, msg: "", busca: "", ultimaProd: null };
+  const ficItem = (id) => FIC.itens.find((x) => x.id === id);
+  async function ficCarregar() {
+    const r1 = await db.from("fichas").select("*").order("nome", { ascending: true });
+    if (r1.error) { FIC.erro = r1.error; return false; }
+    FIC.erro = null; FIC.todas = r1.data || []; FIC.fichas = FIC.todas.filter((f) => f.ativo !== false);
+    const r2 = await db.from("ficha_itens").select("*"); FIC.comp = {};
+    (r2.data || []).forEach((c) => { (FIC.comp[c.ficha_id] = FIC.comp[c.ficha_id] || []).push(c); });
+    const r3 = await db.rpc("itens_lista"); FIC.itens = r3.data || [];
+    const r4 = await db.from("producoes").select("*").gt("restante", 0).order("validade", { ascending: true, nullsFirst: false });
+    FIC.pronto = r4.data || [];
+    if (state.isOwner) { try { await itCarregar(); } catch (e) { /* sem custos */ } }
+    return true;
+  }
+  function ficCusto(f) {
+    if (!state.isOwner) return null;
+    let t = 0, falta = 0;
+    (FIC.comp[f.id] || []).forEach((c) => { const it = (ITM.lista || []).find((x) => x.id === c.item_id); const k = it ? Number(it.custo) : 0; if (!(k > 0)) falta++; t += k * Number(c.qtd); });
+    return { total: t, falta };
+  }
+  const ficSair = () => state.isFichas ? '<button class="btn ghost" type="button" id="ficSair" style="width:100%;margin-top:10px">Sair do sistema</button>' : '<button class="btn ghost" type="button" id="ficFechar" style="width:100%;margin-top:10px">Fechar</button>';
+  function ficLigarSair() {
+    if ($("ficSair")) $("ficSair").onclick = () => db.auth.signOut();
+    if ($("ficFechar")) $("ficFechar").onclick = () => $("dlgFic").close();
+  }
+  async function ficAbrir() {
+    $("ficDet").innerHTML = "<h2>Fichas técnicas</h2><p class=\"loading\">Carregando…</p>";
+    if (!$("dlgFic").open) $("dlgFic").showModal();
+    $("dlgFic").oncancel = (e) => { if (state.isFichas) e.preventDefault(); };
+    const ok = await ficCarregar();
+    if (!ok) { $("ficDet").innerHTML = "<h2>Fichas técnicas</h2><p class=\"pnote\">Falta criar as tabelas das fichas no banco (SQL da v89). Avise o Felipe.</p>" + ficSair(); ficLigarSair(); return; }
+    ficDesenhar();
+  }
+  function ficTabs() {
+    return '<div class="stbtns" style="margin:6px 0 10px">' + [["fichas", "Fichas"], ["produzir", "Produzir"], ["pronto", "Prontas"]].map((x) => '<button type="button" class="chip" style="border-radius:12px" data-fta="' + x[0] + '" aria-pressed="' + (FIC.aba === x[0]) + '">' + x[1] + "</button>").join("") + "</div>";
+  }
+  function ficDesenhar(aviso) {
+    const corpo = FIC.aba === "fichas" ? ficVerFichas() : FIC.aba === "produzir" ? ficVerProduzir() : ficVerPronto();
+    $("ficDet").innerHTML = "<h2>" + (state.isFichas ? "Ateliê · Fichas técnicas" : "Fichas técnicas") + "</h2>" + (aviso ? '<div style="background:rgba(46,125,79,.3);border-radius:10px;padding:8px;margin-bottom:8px">' + aviso + "</div>" : "") + ficTabs() + corpo + ficSair();
+    document.querySelectorAll("[data-fta]").forEach((b) => { b.onclick = () => { FIC.aba = b.dataset.fta; ficDesenhar(); }; });
+    ficLigarSair();
+    if (FIC.aba === "fichas") ficLigarFichas(); else if (FIC.aba === "produzir") ficLigarProduzir(); else ficLigarPronto();
+  }
+  const ficPronta = (id) => FIC.pronto.filter((p) => p.ficha_id === id).reduce((a, p) => a + Number(p.restante), 0);
+  function ficTagVal(v) {
+    if (!v) return ""; const d = Math.round((new Date(v + "T12:00:00") - new Date(hojeISO() + "T12:00:00")) / 86400000);
+    return '<span class="ftag ' + (d < 0 ? "er" : d <= 7 ? "al" : "ok") + '">' + (d < 0 ? "VENCIDA" : d === 0 ? "vence hoje" : d <= 7 ? "vence em " + d + " d" : "val. " + dataBR(v).slice(0, 5)) + "</span>";
+  }
+  // ---- lista ----
+  function ficVerFichas() {
+    const q = normTxt(FIC.busca || "");
+    const L = FIC.fichas.filter((f) => !q || normTxt(f.nome + " " + f.cod).indexOf(q) >= 0);
+    return '<div style="display:flex;gap:8px;margin-bottom:8px"><input id="ficBusca" type="text" autocomplete="off" placeholder="Buscar ficha" value="' + esc(FIC.busca || "") + '" style="flex:1"><button class="btn" type="button" id="ficNova" style="white-space:nowrap">+ Nova ficha</button></div>' +
+      (L.length ? L.map((f) => {
+        const cu = ficCusto(f), pr = f.preco != null ? Number(f.preco) : 0;
+        return '<div class="fcard"><div class="t"><div><b>' + esc(f.nome) + '</b><div class="sub2">' + esc(f.tipo || "") + " · código <b>" + esc(f.cod) + "</b> · " + (FIC.comp[f.id] || []).length + ' itens</div></div><div style="text-align:right">' +
+          (cu ? '<div class="sub2">custo ' + brl(cu.total) + (cu.falta ? " (faltam " + cu.falta + " sem custo)" : "") + "</div>" + (pr > 0 && cu.total > 0 && !cu.falta ? '<div class="sub2">margem ' + Math.round((1 - cu.total / pr) * 100) + "%</div>" : "") : "") +
+          '<div class="sub2">prontas: <b>' + ficPronta(f.id) + "</b></div></div></div>" +
+          '<div class="frow"><button class="btn ghost" type="button" data-fe="' + f.id + '">Abrir ficha</button><button class="btn ghost" type="button" data-fc="' + f.id + '">Cartão</button><button class="btn ghost" type="button" data-fl="' + f.id + '">Etiqueta</button></div></div>';
+      }).join("") : '<p class="pnote">Nenhuma ficha ainda. Toque em "+ Nova ficha".</p>');
+  }
+  function ficLigarFichas() {
+    $("ficBusca").oninput = (e) => { FIC.busca = e.target.value; const p = e.target.selectionStart; ficDesenhar(); const b = $("ficBusca"); b.focus(); try { b.setSelectionRange(p, p); } catch (x) { /* ok */ } };
+    $("ficNova").onclick = () => ficEditar(null);
+    document.querySelectorAll("[data-fe]").forEach((b) => { b.onclick = () => ficEditar(b.dataset.fe); });
+    document.querySelectorAll("[data-fc]").forEach((b) => { b.onclick = () => ficCartao(b.dataset.fc); });
+    document.querySelectorAll("[data-fl]").forEach((b) => { b.onclick = () => ficEtiquetaTela(b.dataset.fl); });
+  }
+  // ---- editor ----
+  function ficProxCodigo() {
+    let max = 0; (FIC.todas || []).forEach((f) => { const m = /^FM(\d+)$/.exec(f.cod || ""); if (m) max = Math.max(max, +m[1]); });
+    return "FM" + String(max + 1).padStart(4, "0");
+  }
+  function ficEditar(id) {
+    const f = id ? FIC.fichas.find((x) => x.id === id) : null;
+    FIC.w = f ? { id: f.id, cod: f.cod, nome: f.nome, tipo: f.tipo || "Cesta", preco: f.preco, modo: f.modo || "", comp: (FIC.comp[f.id] || []).map((c) => ({ item_id: c.item_id, qtd: Number(c.qtd) })) } : { id: null, cod: ficProxCodigo(), nome: "", tipo: "Cesta", preco: null, modo: "", comp: [] };
+    ficDesenharEd();
+  }
+  function ficDesenharEd(manter) {
+    const w = FIC.w, q = normTxt(FIC.itemBusca || "");
+    const res = q.length >= 2 ? FIC.itens.filter((x) => normTxt(x.nome).indexOf(q) >= 0 && !w.comp.some((c) => c.item_id === x.id)).slice(0, 8) : [];
+    const exato = FIC.itens.some((x) => normTxt(x.nome) === q);
+    $("ficDet").innerHTML = "<h2>" + (w.id ? "Ficha" : "Nova ficha") + " · " + esc(w.cod) + "</h2>" +
+      '<label for="fcN">Nome da criação</label><input id="fcN" type="text" autocomplete="off" value="' + esc(w.nome) + '" placeholder="Ex.: Cesta Café da Manhã Premium">' +
+      '<label for="fcT">Tipo</label><select id="fcT">' + ["Cesta", "Buquê", "Arranjo", "Box", "Outro"].map((t) => "<option" + (t === w.tipo ? " selected" : "") + ">" + t + "</option>").join("") + "</select>" +
+      (state.isOwner ? '<label for="fcP">Preço de venda (R$)</label><input id="fcP" type="text" inputmode="decimal" autocomplete="off" value="' + (w.preco ? String(w.preco).replace(".", ",") : "") + '">' : "") +
+      '<h3 style="margin:12px 0 4px">Composição</h3>' +
+      (w.comp.length ? w.comp.map((c, k) => { const it = ficItem(c.item_id); return '<div class="fcard" style="display:flex;gap:8px;align-items:center"><div style="flex:1">' + esc(it ? it.nome : "(item removido)") + '<div class="sub2">' + esc(it ? it.uso : "") + '</div></div><input class="fqtd" type="text" inputmode="decimal" data-fq="' + k + '" value="' + String(c.qtd).replace(".", ",") + '"><button class="btn ghost" type="button" data-fx="' + k + '">✕</button></div>'; }).join("") : '<p class="sub2">Nenhum item ainda. Procure abaixo.</p>') +
+      '<label for="fcB">Adicionar item (digite o nome)</label><input id="fcB" type="text" autocomplete="off" value="' + esc(FIC.itemBusca || "") + '" placeholder="Ex.: rosa, ferrero, cachepô…">' +
+      res.map((x) => '<button class="btn ghost" type="button" data-fa="' + x.id + '" style="width:100%;margin-top:4px;text-align:left">+ ' + esc(x.nome) + ' <span class="sub2">(' + esc(x.uso) + ")</span></button>").join("") +
+      (q.length >= 2 && !exato ? '<div class="fcard" style="margin-top:6px"><div class="sub2">Não achou? Crie o item agora (o Felipe ajusta custo depois).</div><div style="display:flex;gap:6px;margin-top:4px"><input id="fcU" type="text" autocomplete="off" value="un" style="max-width:90px" placeholder="unidade"><button class="btn" type="button" id="fcCriar" style="flex:1">Criar «' + esc((FIC.itemBusca || "").trim()) + '»</button></div></div>' : "") +
+      '<label for="fcM">Modo de montar / observações</label><textarea id="fcM" style="width:100%;min-height:70px">' + esc(w.modo) + "</textarea>" +
+      '<div style="text-align:center;margin-top:10px">' + ficBarras(w.cod) + '<div class="sub2">Código de barras interno (gerado sozinho)</div></div>' +
+      '<button class="btn full" type="button" id="fcS" style="margin-top:12px">Salvar ficha</button>' +
+      (w.id ? '<button class="btn ghost" type="button" id="fcA" style="width:100%;margin-top:8px">Arquivar esta ficha</button>' : "") +
+      '<button class="btn ghost" type="button" id="fcV" style="width:100%;margin-top:8px">Voltar</button>';
+    const ler = () => { w.nome = $("fcN").value; w.tipo = $("fcT").value; w.modo = $("fcM").value; if ($("fcP")) w.preco = numBR($("fcP").value) || null; };
+    $("fcB").oninput = (e) => { ler(); FIC.itemBusca = e.target.value; const p = e.target.selectionStart; ficDesenharEd(); const b = $("fcB"); b.focus(); try { b.setSelectionRange(p, p); } catch (x) { /* ok */ } };
+    document.querySelectorAll("[data-fa]").forEach((b) => { b.onclick = () => { ler(); w.comp.push({ item_id: b.dataset.fa, qtd: 1 }); FIC.itemBusca = ""; ficDesenharEd(); }; });
+    document.querySelectorAll("[data-fx]").forEach((b) => { b.onclick = () => { ler(); w.comp.splice(+b.dataset.fx, 1); ficDesenharEd(); }; });
+    document.querySelectorAll("[data-fq]").forEach((e) => { e.oninput = () => { w.comp[+e.dataset.fq].qtd = numBR(e.value); }; });
+    if ($("fcCriar")) $("fcCriar").onclick = async () => {
+      ler(); const nome = (FIC.itemBusca || "").trim(), uso = ($("fcU").value || "un").trim();
+      const r = await db.rpc("criar_item_basico", { p_nome: nome, p_uso: uso });
+      if (r.error || !r.data) return toast("Não consegui criar o item: " + ((r.error && r.error.message) || "erro"));
+      FIC.itens.push({ id: r.data, nome, uso, categoria: null }); w.comp.push({ item_id: r.data, qtd: 1 }); FIC.itemBusca = ""; ficDesenharEd();
+    };
+    $("fcV").onclick = () => ficDesenhar();
+    if ($("fcA")) $("fcA").onclick = async () => { if (!confirm("Arquivar esta ficha? Ela sai da lista, mas as produções continuam guardadas.")) return; await db.from("fichas").update({ ativo: false }).eq("id", w.id); await ficCarregar(); ficDesenhar("Ficha arquivada."); };
+    $("fcS").onclick = async () => {
+      ler();
+      if (!w.nome.trim()) return toast("Dê um nome para a ficha.");
+      const comp = w.comp.filter((c) => c.qtd > 0);
+      if (!comp.length) return toast("Adicione ao menos um item com quantidade.");
+      const campos = { nome: w.nome.trim(), tipo: w.tipo, modo: w.modo.trim() || null };
+      if (state.isOwner) campos.preco = w.preco || null;
+      let id = w.id;
+      if (id) { const r = await db.from("fichas").update(campos).eq("id", id); if (r.error) return toast("Não consegui salvar: " + (r.error.message || "erro")); }
+      else {
+        campos.cod = w.cod;
+        let r = await db.from("fichas").insert(campos).select("id").limit(1);
+        if (r.error) { campos.cod = ficProxCodigo(); r = await db.from("fichas").insert(campos).select("id").limit(1); }
+        if (r.error || !r.data || !r.data[0]) return toast("Não consegui salvar: " + ((r.error && r.error.message) || "erro"));
+        id = r.data[0].id;
+      }
+      await db.from("ficha_itens").delete().eq("ficha_id", id);
+      const r2 = await db.from("ficha_itens").insert(comp.map((c) => ({ ficha_id: id, item_id: c.item_id, qtd: c.qtd })));
+      if (r2.error) return toast("A ficha foi salva, mas a composição não: " + (r2.error.message || "erro"));
+      await ficCarregar(); ficDesenhar("Ficha salva.");
+    };
+  }
+  // ---- cartão e etiqueta ----
+  function ficCartaoHtml(f) {
+    const it = (FIC.comp[f.id] || []).map((c) => { const x = ficItem(c.item_id); return "<li>" + Number(c.qtd) + "x " + esc(x ? x.nome : "item") + "</li>"; }).join("");
+    return '<div style="text-align:center;font-size:13px;letter-spacing:3px">FLOR DE MARIA</div><h1 style="font-size:22px;margin:4px 0">' + esc(f.nome) + '</h1><div style="font-size:15px">Esta criação contém:</div><ul style="font-size:16px;margin:4px 0 8px;padding-left:20px">' + it + "</ul>" + (f.modo ? '<div style="font-size:14px;margin-bottom:6px">' + esc(f.modo) + "</div>" : "") + '<div style="text-align:center">' + ficBarras(f.cod, 40, "90%") + "</div>";
+  }
+  function ficCartao(id) {
+    const f = FIC.fichas.find((x) => x.id === id);
+    $("ficDet").innerHTML = "<h2>Cartão de composição</h2><div style=\"background:#fff;color:#000;border-radius:10px;padding:12px;max-width:340px;margin:0 auto\">" + ficCartaoHtml(f) + '</div><button class="btn full" type="button" id="fkI" style="margin-top:10px">Imprimir cartão</button><button class="btn ghost" type="button" id="fkV" style="width:100%;margin-top:8px">Voltar</button>';
+    $("fkV").onclick = () => ficDesenhar();
+    $("fkI").onclick = () => { imprimirHtml(ficCartaoHtml(f)); toast("Enviado para impressão."); };
+  }
+  function ficEtiquetaHtml(f, val) {
+    return '<div style="text-align:center;font-size:17px;font-weight:800;margin-bottom:4px">' + esc(f.nome) + '</div><div style="text-align:center">' + ficBarras(f.cod, 38, "92%") + "</div>" + (val ? '<div style="text-align:center;font-size:18px;font-weight:800;margin-top:4px">Val. ' + dataBR(val) + "</div>" : "");
+  }
+  function ficEtiquetaTela(id, val, n) {
+    const f = FIC.fichas.find((x) => x.id === id);
+    $("ficDet").innerHTML = "<h2>Etiqueta</h2><div style=\"background:#fff;color:#000;border-radius:10px;padding:12px;max-width:300px;margin:0 auto\">" + ficEtiquetaHtml(f, val || "") + '</div><label for="feN">Quantas etiquetas?</label><input id="feN" type="text" inputmode="numeric" value="' + (n || 1) + '"><label for="feV">Validade (opcional)</label><input id="feV" type="date" value="' + (val || "") + '"><button class="btn full" type="button" id="feI" style="margin-top:10px">Imprimir</button><button class="btn ghost" type="button" id="feB" style="width:100%;margin-top:8px">Voltar</button>';
+    $("feB").onclick = () => ficDesenhar();
+    $("feI").onclick = () => { const q = Math.max(1, Math.min(60, parseInt($("feN").value, 10) || 1)), v = $("feV").value; let h = ""; for (let i = 0; i < q; i++) h += '<div style="' + (i < q - 1 ? "page-break-after:always;" : "") + '">' + ficEtiquetaHtml(f, v) + "</div>"; imprimirHtml(h); toast(q + " etiqueta(s) enviada(s) para impressão."); };
+  }
+  // ---- produzir ----
+  function ficVerProduzir() {
+    if (!FIC.fichas.length) return '<p class="pnote">Cadastre uma ficha primeiro.</p>';
+    const sel = FIC.prodFicha && FIC.fichas.some((f) => f.id === FIC.prodFicha) ? FIC.prodFicha : FIC.fichas[0].id; FIC.prodFicha = sel;
+    const f = FIC.fichas.find((x) => x.id === sel);
+    return '<label for="fpF">Qual criação?</label><select id="fpF">' + FIC.fichas.map((x) => '<option value="' + x.id + '"' + (x.id === sel ? " selected" : "") + ">" + esc(x.nome) + "</option>").join("") + "</select>" +
+      '<div class="sub2" style="margin-top:4px">Leva: ' + (FIC.comp[f.id] || []).map((c) => { const it = ficItem(c.item_id); return Number(c.qtd) + "x " + esc(it ? it.nome : "item"); }).join(", ") + "</div>" +
+      '<label for="fpQ">Quantas unidades você montou?</label><input id="fpQ" type="text" inputmode="numeric" autocomplete="off" value="1">' +
+      '<label for="fpV">Validade da criação pronta' + (f.tipo === "Buquê" || f.tipo === "Arranjo" ? " (opcional)" : "") + '</label><input id="fpV" type="date">' +
+      '<button class="btn full" type="button" id="fpOk" style="margin-top:12px">Registrar produção</button><div id="fpMsg"></div>';
+  }
+  function ficLigarProduzir() {
+    if (!$("fpF")) return;
+    $("fpF").onchange = () => { FIC.prodFicha = $("fpF").value; ficDesenhar(); };
+    $("fpOk").onclick = async () => {
+      const f = FIC.fichas.find((x) => x.id === FIC.prodFicha), q = parseInt($("fpQ").value, 10), v = $("fpV").value;
+      if (!(q > 0)) return toast("Informe quantas unidades.");
+      if (!v && f.tipo !== "Buquê" && f.tipo !== "Arranjo") return toast("Informe a validade da criação pronta.");
+      $("fpOk").disabled = true;
+      const r = await db.rpc("registrar_producao", { p_ficha: f.id, p_qtd: q, p_validade: v || null });
+      if (r.error) { $("fpOk").disabled = false; return toast("Não consegui registrar: " + (r.error.message || "erro")); }
+      await ficCarregar(); FIC.ultimaProd = { ficha: f.id, q, v };
+      ficDesenhar(q + " unidade(s) de «" + esc(f.nome) + "» registradas" + (v ? ", validade " + dataBR(v) : "") + '. <button class="btn" type="button" id="fpEt" style="margin-top:6px">Imprimir ' + q + " etiqueta(s)</button>");
+      const b = $("fpEt"); if (b) b.onclick = () => ficEtiquetaTela(f.id, v, q);
+    };
+  }
+  // ---- prontas ----
+  function ficVerPronto() {
+    return FIC.pronto.length ? FIC.pronto.map((p) => { const f = (FIC.todas || []).find((x) => x.id === p.ficha_id); return '<div class="fcard"><div class="t"><div><b>' + esc(f ? f.nome : "Ficha") + '</b><div class="sub2">' + Number(p.restante) + " pronta(s) · feita em " + dataBR(String(p.criado_em).slice(0, 10)).slice(0, 5) + "</div></div>" + ficTagVal(p.validade) + '</div><div class="frow"><input class="fqtd" type="text" inputmode="numeric" id="fb' + p.id + '" value="1"><button class="btn ghost" type="button" data-fbx="' + p.id + '">Dar baixa (vendida/descartada)</button></div></div>'; }).join("") : '<p class="pnote">Nenhuma criação pronta em estoque.</p>';
+  }
+  function ficLigarPronto() {
+    document.querySelectorAll("[data-fbx]").forEach((b) => { b.onclick = async () => { const q = parseInt($("fb" + b.dataset.fbx).value, 10); if (!(q > 0)) return toast("Informe a quantidade."); const r = await db.rpc("baixar_pronto", { p_lote: b.dataset.fbx, p_qtd: q }); if (r.error) return toast("Não consegui: " + (r.error.message || "erro")); await ficCarregar(); ficDesenhar("Baixa registrada."); }; });
+  }
+  $("btnFic").addEventListener("click", ficAbrir);
+
 
 
   $("btnFech").addEventListener("click", async () => { if (!state.mon.pedidos || !state.mon.pedidos.length) { try { await carregarMonitor(true); } catch (e) { /* segue */ } } abrirFechamento(); });
