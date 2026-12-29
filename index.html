@@ -1147,12 +1147,18 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       <div><label for="pmPreco">Preço (R$)</label><input id="pmPreco" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
       <div><label for="pmCat">Categoria</label><input id="pmCat" type="text" autocomplete="off" placeholder="Ex.: Buquês"></div>
     </div>
-    <label for="pmFicha">Ficha técnica (composição deste produto)</label>
-    <select id="pmFicha"><option value="">— sem ficha —</option></select>
+    <div id="pmBoxTipo"><label for="pmTipo">Tipo do produto</label>
+    <select id="pmTipo"><option value="montado">Montado (tem ficha técnica)</option><option value="revenda">Revenda (item pronto, sem ficha)</option></select></div>
+    <div id="pmBoxFicha"><label for="pmFicha">Ficha técnica (composição deste produto)</label>
+    <select id="pmFicha"><option value="">— sem ficha —</option></select></div>
+    <div id="pmBoxItem" hidden><label for="pmItem">Item do estoque que este produto vende</label>
+    <select id="pmItem"><option value="">— escolha o item —</option></select>
+    <p class="pnote" style="margin:4px 0 0">O custo e o estoque vêm desse item (cadastre em Itens e custos).</p></div>
     <label class="check"><input type="checkbox" id="pmCor"><span>Perguntar a cor da rosa ao escolher</span></label>
     <p id="pmErr" class="err" hidden></p>
     <div class="actions"><button class="btn ghost" type="button" id="pmLimpar">Limpar</button><button class="btn" type="button" id="pmSalvar">Salvar produto</button></div>
-    <input id="pmBusca" type="text" autocomplete="off" placeholder="🔍 Buscar produto pelo nome" style="width:100%;margin-top:14px">
+    <button class="btn ghost" type="button" id="pmClass" style="width:100%;margin-top:14px">Classificar produtos (Montado × Revenda)</button>
+    <input id="pmBusca" type="text" autocomplete="off" placeholder="🔍 Buscar produto pelo nome" style="width:100%;margin-top:10px">
     <p id="pmResumo" class="pnote" style="margin:8px 0 0"></p>
     <div id="pmLista" style="margin-top:8px"></div>
     <div class="actions" style="margin-top:12px"><button class="btn ghost" type="button" id="pmFechar">Fechar</button></div>
@@ -1378,7 +1384,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     }
     if (state.isFichas) {
       document.body.classList.add("fichas");
-      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v97"; document.title = "Ecossis Fichas";
+      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v98"; document.title = "Ecossis Fichas";
       ficAbrir();
       return;
     }
@@ -1391,7 +1397,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v97";
+    $("papel").textContent = "v98";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -3668,7 +3674,9 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     });
     Object.values(prod).forEach((o) => {
       o.partic = fatTotal > 0 ? o.rec / fatTotal * 100 : 0;
-      const c = o.cat && o.cat.ficha_id ? anlCustoFicha(o.cat.ficha_id) : null; o.custo = c;
+      let c = o.cat && o.cat.ficha_id ? anlCustoFicha(o.cat.ficha_id) : null;
+      if (!c && o.cat && o.cat.tipo_prod === "revenda" && o.cat.item_id) { const it = (ITM.lista || []).find((y) => y.id === o.cat.item_id), k = it ? Number(it.custo) || 0 : 0; if (it) c = { ficha: { minutos: 0 }, linhas: [{ nome: it.nome, qtd: 1, custo: k, total: k }], ins: k, falta: k > 0 ? 0 : 1, mo: 0 }; }
+      o.custo = c;
       if (c && !c.falta) { o.insumos = c.ins * o.un; o.mo = c.mo * o.un; o.lucro = o.rec - o.insumos - o.mo - o.taxa; o.margem = o.rec > 0 ? o.lucro / o.rec * 100 : 0; } else { o.lucro = null; o.margem = null; }
     });
     ANL.dados = { prod, fatTotal, nPed, ini };
@@ -3949,7 +3957,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       if (cat.length) { const temCol = "ficha_id" in cat[0]; L.push("Produtos cadastrados: <b>" + cat.length + "</b>" + (temCol ? " · sem ficha: <b>" + cat.filter((x) => !x.ficha_id).length + "</b>" : " · ligar produto à ficha: falta rodar o SQL da v90")); }
       el.innerHTML = L.join("<br>");
       if (okI && $("kSc")) $("kSc").textContent = String(ITM.lista.filter((x) => x.ativo !== false && !(Number(x.custo) > 0)).length);
-      if ($("kSf")) $("kSf").textContent = cat.length && "ficha_id" in cat[0] ? String(cat.filter((x) => !x.ficha_id).length) : "—";
+      if ($("kSf")) $("kSf").textContent = cat.length && "ficha_id" in cat[0] ? String(cat.filter((x) => x.tipo_prod !== "revenda" && !x.ficha_id).length) : "—";
       try { if (!ANL.ped) await anlCarregarPedidos(); const pa = ANL.periodo; ANL.periodo = "30"; anlCalcular(); ANL.periodo = pa; const ls = Object.values(ANL.dados.prod).reduce((a, o) => a + (o.lucro || 0), 0); if ($("kLuc")) $("kLuc").textContent = brl(ls); } catch (e2) { if ($("kLuc")) $("kLuc").textContent = "—"; }
     } catch (e) { el.textContent = "Não consegui carregar o resumo agora."; }
   }
@@ -4744,8 +4752,25 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
 
   // gestão do cadastro (só o dono)
   let pmEdit = null;
-  function pmLimpar() { pmEdit = null; $("pmNome").value = ""; $("pmPreco").value = ""; $("pmCat").value = ""; $("pmCor").checked = false; $("pmErr").hidden = true; $("pmSalvar").textContent = "Salvar produto"; if ($("pmFicha")) $("pmFicha").value = ""; }
+  function pmLimpar() { pmEdit = null; $("pmNome").value = ""; $("pmPreco").value = ""; $("pmCat").value = ""; $("pmCor").checked = false; $("pmErr").hidden = true; $("pmSalvar").textContent = "Salvar produto"; if ($("pmFicha")) $("pmFicha").value = ""; if ($("pmTipo")) { $("pmTipo").value = "montado"; $("pmItem").value = ""; pmTipoUI(); } }
+  const pmTemTipo = () => !!(state.catalogo[0] && "tipo_prod" in state.catalogo[0]);
+  const pmPend = (x) => (x.tipo_prod === "revenda" ? !x.item_id : !x.ficha_id);
+  function pmTipoUI() {
+    const rev = $("pmTipo").value === "revenda";
+    $("pmBoxFicha").hidden = rev; $("pmBoxItem").hidden = !rev; $("pmBoxTipo").hidden = !pmTemTipo();
+  }
+  function pmItensSelect() {
+    const sel = $("pmItem"), v = sel.value;
+    sel.innerHTML = '<option value="">— escolha o item —</option>' + (ITM.lista || []).filter((i) => i.ativo !== false).map((i) => '<option value="' + i.id + '">' + esc(i.nome) + "</option>").join("");
+    sel.value = v;
+  }
+  $("pmTipo").addEventListener("change", pmTipoUI);
   function pmInfoFicha(x) {
+    if (x.tipo_prod === "revenda") {
+      const it = (ITM.lista || []).find((y) => y.id === x.item_id); if (!it) return " · revenda · falta ligar o item";
+      const k = Number(it.custo) || 0, pr = Number(x.preco) || 0;
+      return " · revenda · item " + it.nome + (k > 0 ? " · custo " + brl(k) + (pr > 0 ? " · margem " + Math.round((1 - k / pr) * 100) + "%" : "") : " · sem custo");
+    }
     if (!x.ficha_id) return "";
     const f = (FIC.todas || []).find((y) => y.id === x.ficha_id); if (!f) return " · com ficha";
     const cu = ficCusto(f), pr = Number(x.preco) || 0;
@@ -4760,14 +4785,47 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   function desenharPm() {
     if (!state.catOk) { $("pmLista").innerHTML = '<p class="pnote">A lista ainda não existe no banco: rode o SQL dos produtos.</p>'; return; }
     const temCol = !!(state.catalogo[0] && "ficha_id" in state.catalogo[0]), bq = normTxt($("pmBusca").value || "");
-    const comF = temCol ? state.catalogo.filter((x) => x.ficha_id).length : 0;
-    const vis = state.catalogo.filter((x) => (bq ? normTxt(x.nome).indexOf(bq) >= 0 : (!temCol || !x.ficha_id)));
-    $("pmResumo").textContent = !temCol ? "" : bq ? vis.length + " produto(s) encontrado(s)." : (vis.length ? vis.length + " produto(s) esperando ficha técnica. " : "Todos os produtos já têm ficha técnica. ✅ ") + comF + " com ficha ficam ocultos: digite o nome na busca para achar.";
+    const comF = temCol ? state.catalogo.filter((x) => !pmPend(x)).length : 0;
+    const vis = state.catalogo.filter((x) => (bq ? normTxt(x.nome).indexOf(bq) >= 0 : (!temCol || pmPend(x))));
+    $("pmResumo").textContent = !temCol ? "" : bq ? vis.length + " produto(s) encontrado(s)." : (vis.length ? vis.length + " produto(s) pendente(s): montado sem ficha ou revenda sem item. " : "Nada pendente. ✅ ") + comF + " resolvidos ficam ocultos: digite o nome na busca para achar.";
     $("pmLista").innerHTML = vis.length ? vis.map((x) => '<div class="sug" style="margin:0 0 6px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 14px"><span><strong>' + esc(x.nome) + "</strong><br><small>" + esc(x.categoria || "Outros") + " · " + brlP(x.preco) + (x.pede_cor ? " · pergunta a cor" : "") + pmInfoFicha(x) + '</small></span><span style="display:flex;gap:6px"><button type="button" class="chip" data-ed="' + x.id + '">Editar</button><button type="button" class="chip" data-ex="' + x.id + '">Excluir</button></span></div></div>').join("") : '<p class="pnote">' + (state.catalogo.length ? (bq ? "Nenhum produto com esse nome." : "Nada pendente.") : "Nenhum produto cadastrado ainda.") + "</p>";
   }
   $("pmBusca").addEventListener("input", desenharPm);
-  $("btnProdutos").addEventListener("click", async () => { $("pmBusca").value = ""; pmLimpar(); desenharPm(); $("dlgProdMgr").showModal(); await carregarCatalogo(); try { await ficCarregar(); } catch (e) { /* sem fichas */ } pmFichasSelect(); desenharPm(); });
+  $("btnProdutos").addEventListener("click", async () => { $("pmBusca").value = ""; pmLimpar(); desenharPm(); $("dlgProdMgr").showModal(); await carregarCatalogo(); try { await ficCarregar(); } catch (e) { /* sem fichas */ } try { await itCarregar(); } catch (e) { /* sem itens */ } pmFichasSelect(); pmItensSelect(); pmTipoUI(); desenharPm(); });
   $("pmFechar").addEventListener("click", () => $("dlgProdMgr").close());
+  // ---- v98: classificar produtos (Montado × Revenda) ----
+  const PM_MONT = /cesta|box|buqu[eê]|arranjo|orqu[ií]dea|girassol|rosa|flor|combo|caf[eé] da manh|kit presente/;
+  const PM_REV = /chocolate|bombom|kit ?kat|ferrero|ferreiro|rocher|raffa?ello|raffaelo|lindt|trufa|bebida|vinho|espumante|champagne|cerveja|whisky|licor|suco|refrigerante|pel[uú]cia|urso|ursinho|vaso|cart[aã]o|bal[aã]o|vela|caneca|garrafa|biscoito|cookie/;
+  function pmSugestao(x) {
+    if (x.tipo_prod === "revenda") return "revenda";
+    if (x.ficha_id) return "montado";
+    const t = normTxt((x.nome || "") + " " + (x.categoria || ""));
+    if (PM_MONT.test(t)) return "montado";
+    return PM_REV.test(t) ? "revenda" : "montado";
+  }
+  function pmClassificar() {
+    if (!pmTemTipo()) { $("monDet").innerHTML = "<h2>Classificar produtos</h2><p class=\"pnote\">Falta rodar o SQL da v98 no Supabase (peça no chat). Depois volte aqui.</p>" + itFechar(); itLigarSair(); $("dlgMon").showModal(); return; }
+    const L = state.catalogo.slice().sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+    $("monDet").innerHTML = "<h2>Classificar produtos</h2><p class=\"an-mu\">Montado = tem ficha técnica (buquê, cesta, arranjo). Revenda = item pronto (pelúcia, chocolate, bebida). Já deixei o que acho mais provável; corrija o que estiver errado e salve.</p>" +
+      '<button class="btn full" type="button" id="pcS1">Salvar classificação</button><div style="margin-top:8px">' +
+      L.map((x) => { const sg = pmSugestao(x); return '<div class="an-row" style="cursor:default"><div class="l"><b>' + esc(x.nome) + '</b><span class="an-mu">' + esc(x.categoria || "Outros") + (x.ficha_id ? " · já tem ficha" : "") + '</span></div><select data-pc="' + x.id + '" style="flex:0 0 130px"><option value="montado"' + (sg === "montado" ? " selected" : "") + '>Montado</option><option value="revenda"' + (sg === "revenda" ? " selected" : "") + ">Revenda</option></select></div>"; }).join("") +
+      '</div><button class="btn full" type="button" id="pcS2" style="margin-top:8px">Salvar classificação</button><button class="btn ghost" type="button" id="pcV" style="width:100%;margin-top:8px">Voltar</button>';
+    if (!$("dlgMon").open) $("dlgMon").showModal();
+    const salvar = async () => {
+      let n = 0, err = 0;
+      for (const sel of document.querySelectorAll("[data-pc]")) {
+        const x = state.catalogo.find((y) => String(y.id) === sel.dataset.pc); if (!x) continue;
+        if (sel.value === (x.tipo_prod === "revenda" ? "revenda" : "montado")) continue;
+        const c = { tipo_prod: sel.value }; if (sel.value === "revenda" && "ficha_id" in x) c.ficha_id = null;
+        const r = await db.from("produtos").update(c).eq("id", x.id); if (r.error) err++; else n++;
+      }
+      await carregarCatalogo(); desenharPm(); $("dlgMon").close();
+      toast(err ? n + " salvo(s), " + err + " com erro." : n ? n + " produto(s) reclassificado(s)." : "Nada mudou.");
+    };
+    $("pcS1").onclick = salvar; $("pcS2").onclick = salvar; $("pcV").onclick = () => $("dlgMon").close();
+  }
+  $("pmClass").addEventListener("click", pmClassificar);
+
   $("pmLimpar").addEventListener("click", pmLimpar);
   $("pmSalvar").addEventListener("click", async () => {
     const nome = $("pmNome").value.trim(), preco = lerFrete($("pmPreco").value), cat = $("pmCat").value.trim();
@@ -4775,6 +4833,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     if (!(preco >= 0)) { $("pmErr").textContent = "Preço inválido."; $("pmErr").hidden = false; return; }
     const row = { nome, preco: preco || 0, categoria: (/flores do campo/i.test(nome) && /^Buqu/i.test(cat || "")) ? "Buquês de rosas com flores do campo" : (cat || null), pede_cor: $("pmCor").checked };
     const fv = $("pmFicha").value; if (fv || (state.catalogo[0] && "ficha_id" in state.catalogo[0])) row.ficha_id = fv || null;
+    if (pmTemTipo()) { const rev = $("pmTipo").value === "revenda"; row.tipo_prod = rev ? "revenda" : "montado"; row.item_id = rev ? ($("pmItem").value || null) : null; if (rev && "ficha_id" in state.catalogo[0]) row.ficha_id = null; }
     const r = pmEdit ? await db.from("produtos").update(row).eq("id", pmEdit) : await db.from("produtos").insert(row);
     if (r.error) { $("pmErr").textContent = "Não consegui salvar. Confira se o SQL dos produtos foi rodado."; $("pmErr").hidden = false; return; }
     toast(pmEdit ? "Produto atualizado." : "Produto cadastrado.");
@@ -4784,7 +4843,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const ed = e.target.closest("[data-ed]"), ex = e.target.closest("[data-ex]");
     if (ed) {
       const x = state.catalogo.find((y) => String(y.id) === ed.dataset.ed); if (!x) return;
-      pmEdit = x.id; $("pmNome").value = x.nome; $("pmPreco").value = Number(x.preco || 0).toFixed(2).replace(".", ","); $("pmCat").value = x.categoria || ""; $("pmCor").checked = !!x.pede_cor; $("pmFicha").value = x.ficha_id || ""; $("pmSalvar").textContent = "Salvar alterações"; $("pmErr").hidden = true;
+      pmEdit = x.id; $("pmNome").value = x.nome; $("pmPreco").value = Number(x.preco || 0).toFixed(2).replace(".", ","); $("pmCat").value = x.categoria || ""; $("pmCor").checked = !!x.pede_cor; $("pmFicha").value = x.ficha_id || ""; if (pmTemTipo()) { $("pmTipo").value = x.tipo_prod === "revenda" ? "revenda" : "montado"; $("pmItem").value = x.item_id || ""; pmTipoUI(); } $("pmSalvar").textContent = "Salvar alterações"; $("pmErr").hidden = true;
       $("pmNome").focus();
     } else if (ex) {
       const x = state.catalogo.find((y) => String(y.id) === ex.dataset.ex); if (!x) return;
