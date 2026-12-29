@@ -1378,7 +1378,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     }
     if (state.isFichas) {
       document.body.classList.add("fichas");
-      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v96"; document.title = "Ecossis Fichas";
+      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v97"; document.title = "Ecossis Fichas";
       ficAbrir();
       return;
     }
@@ -1391,7 +1391,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v96";
+    $("papel").textContent = "v97";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -3390,6 +3390,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const r3 = await db.rpc("itens_lista"); FIC.itens = r3.data || [];
     const r4 = await db.from("producoes").select("*").gt("restante", 0).order("validade", { ascending: true, nullsFirst: false });
     FIC.pronto = r4.data || [];
+    try { const r5 = await db.rpc("produtos_para_fichas"); FIC.prods = r5.error ? null : (r5.data || []); } catch (e) { FIC.prods = null; }
     if (state.isOwner) { try { await itCarregar(); } catch (e) { /* sem custos */ } }
     return true;
   }
@@ -3408,24 +3409,48 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     $("ficDet").innerHTML = "<h2>Fichas técnicas</h2><p class=\"loading\">Carregando…</p>";
     if (!$("dlgFic").open) $("dlgFic").showModal();
     $("dlgFic").oncancel = (e) => { if (state.isFichas) e.preventDefault(); };
+    if (state.isFichas && !FIC.abaIni) { FIC.abaIni = true; FIC.aba = "produtos"; }
     const ok = await ficCarregar();
     if (!ok) { $("ficDet").innerHTML = "<h2>Fichas técnicas</h2><p class=\"pnote\">Falta criar as tabelas das fichas no banco (SQL da v89). Avise o Felipe.</p>" + ficSair(); ficLigarSair(); return; }
     ficDesenhar();
   }
   function ficTabs() {
-    return '<div class="stbtns" style="margin:6px 0 10px">' + [["fichas", "Fichas"], ["produzir", "Produzir"], ["pronto", "Prontas"]].map((x) => '<button type="button" class="chip" style="border-radius:12px" data-fta="' + x[0] + '" aria-pressed="' + (FIC.aba === x[0]) + '">' + x[1] + "</button>").join("") + "</div>";
+    return '<div class="stbtns" style="margin:6px 0 10px">' + [["produtos", "Produtos"], ["fichas", "Fichas"], ["produzir", "Produzir"], ["pronto", "Prontas"]].map((x) => '<button type="button" class="chip" style="border-radius:12px" data-fta="' + x[0] + '" aria-pressed="' + (FIC.aba === x[0]) + '">' + x[1] + "</button>").join("") + "</div>";
   }
   function ficDesenhar(aviso) {
-    const corpo = FIC.aba === "fichas" ? ficVerFichas() : FIC.aba === "produzir" ? ficVerProduzir() : ficVerPronto();
+    const corpo = FIC.aba === "produtos" ? ficVerProdutos() : FIC.aba === "fichas" ? ficVerFichas() : FIC.aba === "produzir" ? ficVerProduzir() : ficVerPronto();
     $("ficDet").innerHTML = "<h2>" + (state.isFichas ? "Ateliê · Fichas técnicas" : "Fichas técnicas") + "</h2>" + (aviso ? '<div style="background:rgba(46,125,79,.3);border-radius:10px;padding:8px;margin-bottom:8px">' + aviso + "</div>" : "") + ficTabs() + corpo + ficSair();
     document.querySelectorAll("[data-fta]").forEach((b) => { b.onclick = () => { FIC.aba = b.dataset.fta; ficDesenhar(); }; });
     ficLigarSair();
-    if (FIC.aba === "fichas") ficLigarFichas(); else if (FIC.aba === "produzir") ficLigarProduzir(); else ficLigarPronto();
+    if (FIC.aba === "produtos") ficLigarProdutos(); else if (FIC.aba === "fichas") ficLigarFichas(); else if (FIC.aba === "produzir") ficLigarProduzir(); else ficLigarPronto();
   }
   const ficPronta = (id) => FIC.pronto.filter((p) => p.ficha_id === id).reduce((a, p) => a + Number(p.restante), 0);
   function ficTagVal(v) {
     if (!v) return ""; const d = Math.round((new Date(v + "T12:00:00") - new Date(hojeISO() + "T12:00:00")) / 86400000);
     return '<span class="ftag ' + (d < 0 ? "er" : d <= 7 ? "al" : "ok") + '">' + (d < 0 ? "VENCIDA" : d === 0 ? "vence hoje" : d <= 7 ? "vence em " + d + " d" : "val. " + dataBR(v).slice(0, 5)) + "</span>";
+  }
+
+  // ---- aba Produtos (prioridade das fichas) ----
+  function ficVerProdutos() {
+    if (!FIC.prods) return '<p class="pnote">Falta rodar o SQL da v97 no Supabase (lista de produtos para as fichas). Avise o Felipe.</p>';
+    const q = normTxt(FIC.pbusca || ""), fl = FIC.pfil || "sem";
+    const todos = FIC.prods, sem = todos.filter((p) => !p.ficha_id), com = todos.filter((p) => p.ficha_id);
+    let L = todos.filter((p) => (fl === "todos" || (fl === "sem" ? !p.ficha_id : !!p.ficha_id)) && (!q || normTxt(p.nome).indexOf(q) >= 0));
+    L = L.slice().sort((a, b) => (!!a.ficha_id - !!b.ficha_id) || (Number(b.pedidos_90d) - Number(a.pedidos_90d)) || String(a.nome).localeCompare(String(b.nome)));
+    const pct = todos.length ? Math.round(com.length / todos.length * 100) : 0;
+    return '<div class="fcard"><div class="sub2">Fichas prontas</div><div style="font-size:1.3rem;font-weight:800">' + com.length + " de " + todos.length + ' <span class="sub2">(' + pct + '%)</span></div><div style="height:8px;background:rgba(128,128,128,.25);border-radius:6px;margin-top:6px"><div style="height:8px;width:' + pct + '%;background:#6fbf73;border-radius:6px"></div></div><div class="sub2" style="margin-top:6px">Faltam <b>' + sem.length + '</b> produtos do sistema sem ficha. Os primeiros da lista são os mais pedidos nos últimos 90 dias.</div></div>' +
+      '<div style="display:flex;gap:8px;margin:8px 0"><select id="ficPf" style="flex:0 0 42%"><option value="sem"' + (fl === "sem" ? " selected" : "") + '>Sem ficha</option><option value="com"' + (fl === "com" ? " selected" : "") + '>Com ficha</option><option value="todos"' + (fl === "todos" ? " selected" : "") + '>Todos</option></select><input id="ficPb" type="text" autocomplete="off" placeholder="🔍 Buscar produto" value="' + esc(FIC.pbusca || "") + '" style="flex:1;min-width:0"></div>' +
+      (L.length ? L.map((p) => {
+        const f = p.ficha_id ? FIC.todas.find((x) => x.id === p.ficha_id) : null;
+        return '<div class="fcard"><div class="t"><div><b>' + esc(p.nome) + '</b><div class="sub2">' + esc(p.categoria || "Outros") + " · " + Number(p.pedidos_90d) + ' pedido(s) em 90 dias</div></div><div style="text-align:right">' + (p.ficha_id ? '<span class="ftag ok">✔ ficha' + (f ? " " + esc(f.cod) : "") + '</span>' : '<span class="ftag er">SEM FICHA</span>') + '</div></div><div class="frow">' + (p.ficha_id ? (f ? '<button class="btn ghost" type="button" data-pfe="' + f.id + '">Abrir ficha</button>' : "") : '<button class="btn" type="button" data-pfn="' + p.id + '">Criar ficha</button>') + "</div></div>";
+      }).join("") : '<p class="pnote">' + (fl === "sem" && !q ? "Todos os produtos já têm ficha. ✅" : "Nenhum produto aqui.") + "</p>") +
+      '<p class="sub2">Os pedidos contam o nome do produto nas vendas (aproximado).</p>';
+  }
+  function ficLigarProdutos() {
+    const pf = $("ficPf"); if (pf) pf.onchange = () => { FIC.pfil = pf.value; ficDesenhar(); };
+    const pb = $("ficPb"); if (pb) pb.oninput = (e) => { FIC.pbusca = e.target.value; const p = e.target.selectionStart; ficDesenhar(); const b = $("ficPb"); b.focus(); try { b.setSelectionRange(p, p); } catch (x) { /* ok */ } };
+    document.querySelectorAll("[data-pfe]").forEach((b) => { b.onclick = () => ficEditar(b.dataset.pfe); });
+    document.querySelectorAll("[data-pfn]").forEach((b) => { b.onclick = () => { const p = FIC.prods.find((x) => x.id === b.dataset.pfn); if (p) ficEditar(null, p); }; });
   }
   // ---- lista ----
   function ficVerFichas() {
@@ -3452,9 +3477,10 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     let max = 0; (FIC.todas || []).forEach((f) => { const m = /^FM(\d+)$/.exec(f.cod || ""); if (m) max = Math.max(max, +m[1]); });
     return "FM" + String(max + 1).padStart(4, "0");
   }
-  function ficEditar(id) {
+  function ficEditar(id, prod) {
     const f = id ? FIC.fichas.find((x) => x.id === id) : null;
     FIC.w = f ? { id: f.id, cod: f.cod, nome: f.nome, tipo: f.tipo || "Cesta", preco: f.preco, modo: f.modo || "", modo_prod: f.modo_prod || "encomenda", dias: f.dias_validade || "", meta: f.meta_pronta || "", minutos: f.minutos || "", comp: (FIC.comp[f.id] || []).map((c) => ({ item_id: c.item_id, qtd: Number(c.qtd) })) } : { id: null, cod: ficProxCodigo(), nome: "", tipo: "Cesta", preco: null, modo: "", modo_prod: "encomenda", dias: "", meta: "", minutos: "", comp: [] };
+    if (!f && prod) { FIC.w.nome = prod.nome; FIC.w.produto_id = prod.id; FIC.w.tipo = /buqu/i.test(prod.nome) ? "Buquê" : /cesta/i.test(prod.nome) ? "Cesta" : /box/i.test(prod.nome) ? "Box" : /arranjo/i.test(prod.nome) ? "Arranjo" : "Outro"; }
     ficDesenharEd();
   }
   function ficDesenharEd(manter) {
@@ -3512,6 +3538,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       await db.from("ficha_itens").delete().eq("ficha_id", id);
       const r2 = await db.from("ficha_itens").insert(comp.map((c) => ({ ficha_id: id, item_id: c.item_id, qtd: c.qtd })));
       if (r2.error) return toast("A ficha foi salva, mas a composição não: " + (r2.error.message || "erro"));
+      if (w.produto_id) { const rl = await db.rpc("ligar_produto_ficha", { p_produto: w.produto_id, p_ficha: id }); if (rl.error) toast("Ficha salva, mas não consegui ligar ao produto: " + (rl.error.message || "erro")); }
       await ficCarregar(); ficDesenhar("Ficha salva.");
     };
   }
