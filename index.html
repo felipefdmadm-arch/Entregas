@@ -970,6 +970,8 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
         <button class="btn full" type="button" id="btnConf">Conferir agora</button></div>
       <div class="ped"><div class="cli">Clientes</div><p class="sub2">Quem mais compra, de quanto em quanto tempo volta e quantos clientes novos chegam por mês. Calculado a partir dos pedidos.</p>
         <button class="btn full" type="button" id="btnCli">Ver estatísticas de clientes</button></div>
+      <div class="ped"><div class="cli">Itens e custos</div><p class="sub2">Quanto você pagou em cada item (flores, chocolates, bebidas, embalagens), compras por nota ou manual e estoque do que chegar novo.</p>
+        <button class="btn full" type="button" id="btnItens">Abrir itens e custos</button></div>
       <div class="ped"><div class="cli">Backup e Excel</div><p class="sub2">Baixa uma planilha do Excel com pedidos, entregas, produtos e equipe, e uma cópia completa de segurança.</p>
         <button class="btn full" type="button" id="btnBkp">Abrir backup</button></div>
       <div class="ped"><div class="cli">Fechamento do dia</div><p class="sub2">Resumo do dia e limpeza das fotos de pedidos concluídos.</p>
@@ -1326,7 +1328,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v87";
+    $("papel").textContent = "v88";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -2894,6 +2896,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
       const r = await db.from(tb).select(col).limit(1);
       add(!r.error, nome, r.error ? "falta configurar no banco" : "ok", r.error ? sql : "");
     }
+    { const r = await db.from("itens").select("nome").limit(1); add(!r.error, "Itens e custos (compras)", r.error ? "falta configurar no banco" : "ok", r.error ? ITENS_SQL : ""); }
     for (const [tb, col, nome, sql] of [["rotas", "data", "Rota dos entregadores (salva no banco)", "create table if not exists public.rotas (data date not null, usuario uuid not null default auth.uid(), nome text, ids jsonb not null default '[]', prio jsonb not null default '[]', atualizado_em timestamptz not null default now(), primary key (data, usuario));\nalter table public.rotas enable row level security;\ncreate policy rotas_ler on public.rotas for select to authenticated using (usuario = auth.uid() or public.eh_dono());\ncreate policy rotas_inserir on public.rotas for insert to authenticated with check (usuario = auth.uid());\ncreate policy rotas_alterar on public.rotas for update to authenticated using (usuario = auth.uid()) with check (usuario = auth.uid());\nnotify pgrst, 'reload schema';"], ["config", "chave", "Regras da roteirização", "create table if not exists public.config (chave text primary key, valor jsonb not null, atualizado_em timestamptz default now());\nalter table public.config enable row level security;\ncreate policy config_ler on public.config for select to authenticated using (true);\ncreate policy config_dono on public.config for all to authenticated using (public.eh_dono()) with check (public.eh_dono());\nnotify pgrst, 'reload schema';"]]) {
       const r = await db.from(tb).select(col).limit(1);
       add(!r.error, nome, r.error ? "falta configurar no banco" : "ok", r.error ? sql : "");
@@ -3109,6 +3112,184 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     $("monFechar").onclick = () => $("dlgMon").close();
   }
   $("btnCli").addEventListener("click", abrirClientes);
+
+  // ===== Itens e custos / compras (só Matriz) =====
+  const ITENS_SQL = "create table if not exists public.itens (\n  id uuid primary key default gen_random_uuid(),\n  nome text not null,\n  categoria text,\n  uso text not null default 'un',\n  custo numeric(12,4) not null default 0,\n  custo_estimado boolean not null default true,\n  qtd numeric(12,2),\n  consumo_sem_nota numeric(12,2) not null default 0,\n  ativo boolean not null default true,\n  criado_em timestamptz not null default now()\n);\ncreate table if not exists public.compras (\n  id uuid primary key default gen_random_uuid(),\n  data date not null default current_date,\n  fornecedor text,\n  item_id uuid references public.itens(id) on delete set null,\n  item_nome text,\n  emb numeric(12,2),\n  un text,\n  usos numeric(12,2),\n  qtd numeric(12,2) not null,\n  total numeric(12,2) not null,\n  custo_unit numeric(12,4) not null,\n  origem text not null default 'manual',\n  criado_em timestamptz not null default now()\n);\ncreate table if not exists public.vinculos (\n  fornecedor text not null,\n  texto text not null,\n  item_id uuid not null references public.itens(id) on delete cascade,\n  primary key (fornecedor, texto)\n);\nalter table public.itens enable row level security;\nalter table public.compras enable row level security;\nalter table public.vinculos enable row level security;\ndrop policy if exists itens_dono on public.itens;\ndrop policy if exists compras_dono on public.compras;\ndrop policy if exists vinculos_dono on public.vinculos;\ncreate policy itens_dono on public.itens for all to authenticated using (public.eh_dono()) with check (public.eh_dono());\ncreate policy compras_dono on public.compras for all to authenticated using (public.eh_dono()) with check (public.eh_dono());\ncreate policy vinculos_dono on public.vinculos for all to authenticated using (public.eh_dono()) with check (public.eh_dono());\nnotify pgrst, 'reload schema';";
+  const ITM = { lista: [], vinc: {}, aba: "itens", linhas: [], busca: "" };
+  const numBR = (t) => { t = String(t == null ? "" : t).replace(/[^\d.,-]/g, ""); if (t.indexOf(",") >= 0) t = t.replace(/\./g, "").replace(",", "."); const n = parseFloat(t); return isNaN(n) ? 0 : n; };
+  const itCard = (h) => '<div style="background:rgba(255,255,255,.07);border-radius:12px;padding:10px;margin-bottom:8px">' + h + "</div>";
+  async function itCarregar() {
+    const r = await db.from("itens").select("*").order("nome", { ascending: true });
+    if (r.error) { ITM.erro = r.error; return false; }
+    ITM.erro = null; ITM.lista = r.data || [];
+    try { const v = await db.from("vinculos").select("*"); ITM.vinc = {}; (v.data || []).forEach((x) => { ITM.vinc[normTxt(x.fornecedor) + "|" + normTxt(x.texto)] = x.item_id; }); } catch (e) { /* sem vínculos */ }
+    return true;
+  }
+  function itFechar() { return '<button class="btn ghost" type="button" id="itSair" style="width:100%;margin-top:10px">Fechar</button>'; }
+  function itLigarSair() { const b = $("itSair"); if (b) b.onclick = () => $("dlgMon").close(); }
+  async function abrirItens(aba) {
+    ITM.aba = aba || ITM.aba || "itens";
+    $("monDet").innerHTML = "<h2>Itens e custos</h2><p class=\"loading\">Carregando…</p>";
+    if (!$("dlgMon").open) $("dlgMon").showModal();
+    const ok = await itCarregar();
+    if (!ok) {
+      $("monDet").innerHTML = "<h2>Itens e custos</h2><p class=\"pnote\">Falta criar as tabelas no banco. Copie o texto abaixo, cole no Supabase (SQL Editor) e aperte Run. Depois volte aqui.</p><pre id=\"itSql\" style=\"white-space:pre-wrap;font-size:.72rem;max-height:240px;overflow:auto;background:rgba(0,0,0,.3);padding:8px;border-radius:8px\">" + esc(ITENS_SQL) + "</pre><button class=\"btn full\" type=\"button\" id=\"itCopia\">Copiar o SQL</button>" + itFechar();
+      $("itCopia").onclick = () => { try { navigator.clipboard.writeText(ITENS_SQL); toast("SQL copiado."); } catch (e) { toast("Segure o texto para copiar."); } };
+      itLigarSair(); return;
+    }
+    itDesenhar();
+  }
+  function itTabs() {
+    return '<div class="stbtns" style="margin:6px 0 10px">' + [["itens", "Itens"], ["colar", "Colar compras"], ["hist", "Histórico"]].map((x) => '<button type="button" class="chip" style="border-radius:12px" data-ita="' + x[0] + '" aria-pressed="' + (ITM.aba === x[0]) + '">' + x[1] + "</button>").join("") + "</div>";
+  }
+  function itDesenhar(aviso) {
+    const corpo = ITM.aba === "itens" ? itVerItens() : ITM.aba === "colar" ? itVerColar() : "<p class=\"loading\">Carregando…</p>";
+    $("monDet").innerHTML = "<h2>Itens e custos</h2>" + (aviso ? '<div style="background:rgba(46,125,79,.25);border-radius:10px;padding:8px;margin-bottom:8px">' + aviso + "</div>" : "") + itTabs() + corpo + itFechar();
+    document.querySelectorAll("[data-ita]").forEach((b) => { b.onclick = () => { ITM.aba = b.dataset.ita; if (ITM.aba === "hist") itHist(); else itDesenhar(); }; });
+    itLigarSair();
+    if (ITM.aba === "itens") itLigarItens(); else if (ITM.aba === "colar") itLigarColar();
+    if (ITM.aba === "hist") itHist();
+  }
+  function itVerItens() {
+    const q = normTxt(ITM.busca || "");
+    const L = ITM.lista.filter((i) => i.ativo !== false && (!q || normTxt(i.nome).indexOf(q) >= 0));
+    return '<div style="display:flex;gap:8px;margin-bottom:8px"><input id="itBusca" type="text" autocomplete="off" placeholder="Buscar item" value="' + esc(ITM.busca || "") + '" style="flex:1"><button class="btn" type="button" id="itNovo" style="white-space:nowrap">+ Novo</button></div>' +
+      '<p class="sub2" style="margin:0 0 8px">Sem quantidade = "sem controle": a Susan usa o item normalmente. A quantidade passa a contar quando entra uma compra.</p>' +
+      (L.length ? L.map((i) => itCard('<div style="display:flex;justify-content:space-between;gap:8px"><div><b>' + esc(i.nome) + '</b><div class="sub2">' + esc(i.categoria || "") + " · custo por " + esc(i.uso) + '</div></div><div style="text-align:right"><div style="font-weight:700">' + (Number(i.custo) > 0 ? brl(i.custo) : "sem custo") + (i.custo_estimado && Number(i.custo) > 0 ? ' <span class="sub2">estimado</span>' : "") + '</div><div class="sub2">' + (i.qtd == null ? "sem controle" : "em estoque: " + Number(i.qtd) + " " + esc(i.uso)) + (Number(i.consumo_sem_nota) > 0 ? " · " + Number(i.consumo_sem_nota) + " usados sem nota" : "") + '</div></div></div><div style="display:flex;gap:6px;margin-top:6px"><button class="btn ghost" type="button" data-itc="' + i.id + '" style="flex:1">Registrar compra</button><button class="btn ghost" type="button" data-ite="' + i.id + '" style="flex:1">Editar</button></div>')).join("") : '<p class="pnote">Nenhum item ainda. Toque em "+ Novo" ou cole uma compra em "Colar compras".</p>');
+  }
+  function itLigarItens() {
+    $("itBusca").oninput = (e) => { ITM.busca = e.target.value; const p = e.target.selectionStart; itDesenhar(); const b = $("itBusca"); b.focus(); try { b.setSelectionRange(p, p); } catch (x) { /* ok */ } };
+    $("itNovo").onclick = () => itEditar(null);
+    document.querySelectorAll("[data-itc]").forEach((b) => { b.onclick = () => itManual(b.dataset.itc); });
+    document.querySelectorAll("[data-ite]").forEach((b) => { b.onclick = () => itEditar(b.dataset.ite); });
+  }
+  function itEditar(id) {
+    const i = id ? ITM.lista.find((x) => x.id === id) : { nome: "", categoria: "", uso: "un", custo: 0, qtd: null, custo_estimado: true };
+    $("monDet").innerHTML = "<h2>" + (id ? esc(i.nome) : "Novo item") + "</h2>" +
+      '<label for="ieN">Nome</label><input id="ieN" type="text" autocomplete="off" value="' + esc(i.nome) + '" placeholder="Ex.: Rosa vermelha">' +
+      '<label for="ieC">Categoria</label><input id="ieC" type="text" autocomplete="off" value="' + esc(i.categoria || "") + '" placeholder="Flores, Chocolates, Bebidas, Embalagens…">' +
+      '<label for="ieU">Unidade de uso (como entra na ficha)</label><input id="ieU" type="text" autocomplete="off" value="' + esc(i.uso) + '" placeholder="haste, caixa, un…">' +
+      '<label for="ieK">Custo por unidade de uso (R$)</label><input id="ieK" type="text" inputmode="decimal" autocomplete="off" value="' + (Number(i.custo) > 0 ? String(Number(i.custo)).replace(".", ",") : "") + '" placeholder="0,00">' +
+      '<p class="sub2" style="margin:2px 0 0">Para o que já estava na loja, digite um custo aproximado. Quando chegar uma nota, o custo passa a ser o dela.</p>' +
+      '<label for="ieQ">Quantidade em estoque (deixe vazio = sem controle)</label><input id="ieQ" type="text" inputmode="decimal" autocomplete="off" value="' + (i.qtd == null ? "" : String(Number(i.qtd)).replace(".", ",")) + '" placeholder="Sem controle">' +
+      '<button class="btn full" type="button" id="ieS" style="margin-top:12px">Salvar</button>' +
+      (id ? '<button class="btn ghost" type="button" id="ieX" style="width:100%;margin-top:8px">Tirar da lista (arquivar)</button>' : "") +
+      '<button class="btn ghost" type="button" id="ieV" style="width:100%;margin-top:8px">Voltar</button>';
+    $("ieV").onclick = () => itDesenhar();
+    if ($("ieX")) $("ieX").onclick = async () => { if (!confirm("Tirar este item da lista? O histórico de compras continua guardado.")) return; await db.from("itens").update({ ativo: false }).eq("id", id); await itCarregar(); itDesenhar("Item arquivado."); };
+    $("ieS").onclick = async () => {
+      const nome = $("ieN").value.trim(); if (!nome) return toast("Dê um nome ao item.");
+      const qv = $("ieQ").value.trim();
+      const c = { nome, categoria: $("ieC").value.trim() || null, uso: $("ieU").value.trim() || "un", qtd: qv === "" ? null : numBR(qv) };
+      const k = numBR($("ieK").value);
+      if (!id || k !== Number(i.custo)) { c.custo = k; c.custo_estimado = true; }
+      const r = id ? await db.from("itens").update(c).eq("id", id) : await db.from("itens").insert(c);
+      if (r.error) return toast("Não consegui salvar: " + (r.error.message || "erro"));
+      await itCarregar(); itDesenhar("Item salvo.");
+    };
+  }
+  function itManual(id) {
+    const i = ITM.lista.find((x) => x.id === id);
+    $("monDet").innerHTML = "<h2>Compra: " + esc(i.nome) + "</h2>" +
+      '<label for="imF">Fornecedor (opcional)</label><input id="imF" type="text" autocomplete="off" placeholder="Ex.: Banca do João">' +
+      '<label for="imD">Data</label><input id="imD" type="date" value="' + hojeISO() + '">' +
+      '<div style="display:flex;gap:8px"><div style="flex:1"><label for="imE">Quantas embalagens?</label><input id="imE" type="text" inputmode="decimal" autocomplete="off" value="1"></div><div style="flex:1"><label for="imU">' + esc(i.uso) + "s em cada</label>" + '<input id="imU" type="text" inputmode="decimal" autocomplete="off" value="1"></div></div>' +
+      '<label for="imP">Total pago (R$)</label><input id="imP" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">' +
+      '<div id="imC" style="background:rgba(255,255,255,.07);border-radius:10px;padding:8px;margin-top:10px"></div>' +
+      '<button class="btn full" type="button" id="imS" style="margin-top:12px">Salvar compra</button><button class="btn ghost" type="button" id="imV" style="width:100%;margin-top:8px">Voltar</button>';
+    const calc = () => { const e = numBR($("imE").value), u = numBR($("imU").value), p = numBR($("imP").value); $("imC").innerHTML = p > 0 && e > 0 && u > 0 ? "Entram <b>" + (e * u) + "</b> " + esc(i.uso) + "s · custo <b>" + brl(p / (e * u)) + "</b> por " + esc(i.uso) + (Number(i.custo) > 0 ? ' <span class="sub2">(antes ' + brl(i.custo) + ")</span>" : "") : '<span class="sub2">Preencha para ver o custo por unidade.</span>'; };
+    ["imE", "imU", "imP"].forEach((x) => { $(x).oninput = calc; }); calc();
+    $("imV").onclick = () => itDesenhar();
+    $("imS").onclick = async () => {
+      const e = numBR($("imE").value), u = numBR($("imU").value), p = numBR($("imP").value);
+      if (!(e > 0 && u > 0 && p > 0)) return toast("Preencha as quantidades e o valor.");
+      const msg = await itGravarCompra({ item: i, data: $("imD").value || hojeISO(), forn: $("imF").value.trim(), emb: e, un: "emb.", usos: u, total: p, origem: "manual" });
+      if (msg) return toast(msg);
+      await itCarregar(); itDesenhar("Compra salva: custo e estoque atualizados.");
+    };
+  }
+  // grava uma compra: histórico + custo do item + estoque (começa a contar na primeira compra)
+  async function itGravarCompra(c) {
+    const q = c.emb * c.usos, cu = c.total / q;
+    const r1 = await db.from("compras").insert({ data: c.data, fornecedor: c.forn || null, item_id: c.item.id, item_nome: c.item.nome, emb: c.emb, un: c.un || null, usos: c.usos, qtd: q, total: c.total, custo_unit: cu, origem: c.origem });
+    if (r1.error) return "Não consegui salvar a compra: " + (r1.error.message || "erro");
+    const novaQtd = (c.item.qtd == null ? 0 : Number(c.item.qtd)) + q;
+    const r2 = await db.from("itens").update({ custo: cu, custo_estimado: false, qtd: novaQtd }).eq("id", c.item.id);
+    if (r2.error) return "A compra foi gravada, mas não atualizei o item: " + (r2.error.message || "erro");
+    c.item.custo = cu; c.item.custo_estimado = false; c.item.qtd = novaQtd;
+    return "";
+  }
+  // ---- Colar compras ----
+  function itVerColar() {
+    return '<p class="sub2" style="margin:0 0 6px">Cole aqui o bloco que eu devolvo no chat depois de ler as fotos das notas.</p><textarea id="itCola" style="width:100%;min-height:150px;font-family:ui-monospace,Menlo,monospace;font-size:.78rem" placeholder="#COMPRA Fornecedor 28/12/2026&#10;ROSA VERM 60CM MC20 ; Rosa vermelha ; 3 ; maço ; 20 ; 390,00"></textarea>' +
+      '<button class="btn full" type="button" id="itLer" style="margin-top:8px">Conferir</button><div id="itConf"></div>';
+  }
+  function itLigarColar() { $("itLer").onclick = itLerBloco; }
+  function itLerBloco() {
+    ITM.linhas = []; let forn = "", data = hojeISO();
+    $("itCola").value.split("\n").forEach((t) => {
+      t = t.trim(); if (!t) return;
+      if (t.indexOf("#COMPRA") === 0) { const m = t.match(/#COMPRA\s+(.+?)\s+(\d\d)\/(\d\d)\/(\d{4})/); forn = m ? m[1] : t.slice(7).trim(); data = m ? m[4] + "-" + m[3] + "-" + m[2] : hojeISO(); return; }
+      const p = t.split(";").map((x) => x.trim()); if (p.length < 6) return;
+      let tot = p.slice(5).join(";"), duv = ""; const w = tot.indexOf("⚠"); if (w >= 0) { duv = tot.slice(w + 1).trim() || "conferir valor"; tot = tot.slice(0, w).trim(); }
+      let item = null, vinc = false;
+      const v = ITM.vinc[normTxt(forn) + "|" + normTxt(p[0])];
+      if (v && ITM.lista.some((x) => x.id === v)) { item = v; vinc = true; }
+      else if (p[1] && p[1] !== "?") { const f = ITM.lista.find((x) => normTxt(x.nome) === normTxt(p[1])); item = f ? f.id : null; }
+      ITM.linhas.push({ forn, data, nota: p[0], item, vinc, nome: p[1], emb: numBR(p[2]), un: p[3], usos: numBR(p[4]), total: numBR(tot), duv, ok: !duv, novo: false });
+    });
+    itConf();
+  }
+  function itConf() {
+    const L = ITM.linhas;
+    if (!L.length) { $("itConf").innerHTML = '<p class="pnote">Não encontrei linhas no formato esperado.</p>'; return; }
+    let ult = "";
+    const pend = L.filter((l) => !l.ok || (l.item == null && !l.novo) || !(l.emb > 0 && l.usos > 0 && l.total > 0)).length;
+    $("itConf").innerHTML = '<h3 style="margin:14px 0 6px">Conferência</h3>' + L.map((l, k) => {
+      const it = ITM.lista.find((x) => x.id === l.item), q = l.emb * l.usos, cu = q > 0 ? l.total / q : 0;
+      const vr = it && Number(it.custo) > 0 && !it.custo_estimado && cu > 0 ? (cu / Number(it.custo) - 1) * 100 : null;
+      const cab = l.forn !== ult ? '<div style="font-weight:700;margin:10px 0 4px">' + esc(l.forn) + ' <span class="sub2">· ' + dataBR(l.data).slice(0, 5) + "</span></div>" : ""; ult = l.forn;
+      const w = !l.ok || (l.item == null && !l.novo);
+      return cab + '<div style="border-left:4px solid ' + (w ? "#c77700" : "transparent") + ';background:rgba(255,255,255,.07);border-radius:10px;padding:8px;margin-bottom:6px"><div class="sub2">Na nota: ' + esc(l.nota) + "</div>" +
+        '<select data-ics="' + k + '" style="width:100%;margin:4px 0"><option value="">— escolher item —</option>' + ITM.lista.filter((x) => x.ativo !== false).map((x) => '<option value="' + x.id + '"' + (x.id === l.item ? " selected" : "") + ">" + esc(x.nome) + "</option>").join("") + '<option value="N"' + (l.novo ? " selected" : "") + ">+ Criar item novo: " + esc(l.nome === "?" ? "(nome)" : l.nome) + "</option></select>" +
+        (l.vinc ? '<span class="sub2">vínculo memorizado</span>' : l.item || l.novo ? '<span class="sub2">novo vínculo</span>' : "") +
+        '<div class="sub2">' + l.emb + " " + esc(l.un || "") + " × " + l.usos + " = <b>" + q + "</b> " + (it ? esc(it.uso) : "un") + " · pago <b>" + brl(l.total) + "</b> → <b>" + brl(cu) + "</b> por unidade" + (vr != null && Math.abs(vr) >= 0.5 ? " <b>" + (vr > 0 ? "▲" : "▼") + " " + Math.abs(vr).toFixed(0) + "% (antes " + brl(it.custo) + ")</b>" : "") + "</div>" +
+        (l.duv ? '<div style="margin-top:6px;color:#f3b95f">⚠ ' + esc(l.duv) + '</div><div style="display:flex;gap:6px;margin-top:4px"><input data-icv="' + k + '" type="text" inputmode="decimal" value="' + String(l.total).replace(".", ",") + '" style="max-width:130px"><button class="btn ghost" type="button" data-ico="' + k + '">Valor conferido</button></div>' : "") + "</div>";
+    }).join("") + '<button class="btn full" type="button" id="itOk"' + (pend ? ' disabled style="opacity:.5"' : "") + ">" + (pend ? pend + " linha(s) precisam da sua atenção" : "Confirmar e atualizar tudo") + "</button>";
+    document.querySelectorAll("[data-ics]").forEach((s2) => { s2.onchange = () => { const l = ITM.linhas[+s2.dataset.ics]; l.novo = s2.value === "N"; l.item = s2.value && s2.value !== "N" ? s2.value : null; itConf(); }; });
+    document.querySelectorAll("[data-icv]").forEach((e) => { e.oninput = () => { ITM.linhas[+e.dataset.icv].total = numBR(e.value); }; });
+    document.querySelectorAll("[data-ico]").forEach((b) => { b.onclick = () => { const l = ITM.linhas[+b.dataset.ico]; l.ok = true; l.duv = ""; itConf(); }; });
+    $("itOk").onclick = itConfirmar;
+  }
+  async function itConfirmar() {
+    $("itOk").disabled = true; let n = 0, erro = "";
+    for (const l of ITM.linhas) {
+      let it = ITM.lista.find((x) => x.id === l.item);
+      if (!it && l.novo) {
+        const nome = l.nome && l.nome !== "?" ? l.nome : l.nota;
+        const r = await db.from("itens").insert({ nome, uso: "un", custo: 0, custo_estimado: true }).select("*").limit(1);
+        if (r.error || !r.data || !r.data[0]) { erro = "Não consegui criar o item " + nome + "."; break; }
+        it = r.data[0]; ITM.lista.push(it);
+      }
+      if (!it) continue;
+      const m = await itGravarCompra({ item: it, data: l.data, forn: l.forn, emb: l.emb, un: l.un, usos: l.usos, total: l.total, origem: "nota" });
+      if (m) { erro = m; break; }
+      try { await db.from("vinculos").upsert({ fornecedor: l.forn, texto: l.nota, item_id: it.id }, { onConflict: "fornecedor,texto" }); } catch (e) { /* sem vínculo */ }
+      n++;
+    }
+    await itCarregar();
+    ITM.aba = "itens"; ITM.linhas = [];
+    itDesenhar(erro ? "Parei depois de " + n + " linha(s): " + erro : n + " itens atualizados: custos novos, histórico e estoque. Os vínculos ficaram memorizados.");
+  }
+  async function itHist() {
+    const r = await db.from("compras").select("*").order("criado_em", { ascending: false }).limit(100);
+    const L = r.data || [];
+    $("monDet").innerHTML = "<h2>Itens e custos</h2>" + itTabs() + (L.length ? L.map((h) => itCard('<div style="display:flex;justify-content:space-between;gap:8px"><div><b>' + esc(h.item_nome || "Item") + '</b><div class="sub2">' + dataBR(h.data).slice(0, 5) + " · " + esc(h.fornecedor || "manual") + " · " + Number(h.qtd) + " un · " + brl(h.total) + '</div></div><div style="font-weight:700">' + brl(h.custo_unit) + "</div></div>")).join("") : '<p class="pnote">Nenhuma compra registrada ainda.</p>') + itFechar();
+    document.querySelectorAll("[data-ita]").forEach((b) => { b.onclick = () => { ITM.aba = b.dataset.ita; if (ITM.aba === "hist") itHist(); else itDesenhar(); }; });
+    itLigarSair();
+  }
+  $("btnItens").addEventListener("click", () => abrirItens("itens"));
+
 
   $("btnFech").addEventListener("click", async () => { if (!state.mon.pedidos || !state.mon.pedidos.length) { try { await carregarMonitor(true); } catch (e) { /* segue */ } } abrirFechamento(); });
 
