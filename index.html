@@ -1152,7 +1152,9 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     <label class="check"><input type="checkbox" id="pmCor"><span>Perguntar a cor da rosa ao escolher</span></label>
     <p id="pmErr" class="err" hidden></p>
     <div class="actions"><button class="btn ghost" type="button" id="pmLimpar">Limpar</button><button class="btn" type="button" id="pmSalvar">Salvar produto</button></div>
-    <div id="pmLista" style="margin-top:14px"></div>
+    <input id="pmBusca" type="text" autocomplete="off" placeholder="🔍 Buscar produto pelo nome" style="width:100%;margin-top:14px">
+    <p id="pmResumo" class="pnote" style="margin:8px 0 0"></p>
+    <div id="pmLista" style="margin-top:8px"></div>
     <div class="actions" style="margin-top:12px"><button class="btn ghost" type="button" id="pmFechar">Fechar</button></div>
   </div>
 </dialog>
@@ -1376,7 +1378,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     }
     if (state.isFichas) {
       document.body.classList.add("fichas");
-      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v95"; document.title = "Ecossis Fichas";
+      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v96"; document.title = "Ecossis Fichas";
       ficAbrir();
       return;
     }
@@ -1389,7 +1391,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v95";
+    $("papel").textContent = "v96";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -4730,9 +4732,14 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   }
   function desenharPm() {
     if (!state.catOk) { $("pmLista").innerHTML = '<p class="pnote">A lista ainda não existe no banco: rode o SQL dos produtos.</p>'; return; }
-    $("pmLista").innerHTML = state.catalogo.length ? state.catalogo.map((x) => '<div class="sug" style="margin:0 0 6px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 14px"><span><strong>' + esc(x.nome) + "</strong><br><small>" + esc(x.categoria || "Outros") + " · " + brlP(x.preco) + (x.pede_cor ? " · pergunta a cor" : "") + pmInfoFicha(x) + '</small></span><span style="display:flex;gap:6px"><button type="button" class="chip" data-ed="' + x.id + '">Editar</button><button type="button" class="chip" data-ex="' + x.id + '">Excluir</button></span></div></div>').join("") : '<p class="pnote">Nenhum produto cadastrado ainda.</p>';
+    const temCol = !!(state.catalogo[0] && "ficha_id" in state.catalogo[0]), bq = normTxt($("pmBusca").value || "");
+    const comF = temCol ? state.catalogo.filter((x) => x.ficha_id).length : 0;
+    const vis = state.catalogo.filter((x) => (bq ? normTxt(x.nome).indexOf(bq) >= 0 : (!temCol || !x.ficha_id)));
+    $("pmResumo").textContent = !temCol ? "" : bq ? vis.length + " produto(s) encontrado(s)." : (vis.length ? vis.length + " produto(s) esperando ficha técnica. " : "Todos os produtos já têm ficha técnica. ✅ ") + comF + " com ficha ficam ocultos: digite o nome na busca para achar.";
+    $("pmLista").innerHTML = vis.length ? vis.map((x) => '<div class="sug" style="margin:0 0 6px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 14px"><span><strong>' + esc(x.nome) + "</strong><br><small>" + esc(x.categoria || "Outros") + " · " + brlP(x.preco) + (x.pede_cor ? " · pergunta a cor" : "") + pmInfoFicha(x) + '</small></span><span style="display:flex;gap:6px"><button type="button" class="chip" data-ed="' + x.id + '">Editar</button><button type="button" class="chip" data-ex="' + x.id + '">Excluir</button></span></div></div>').join("") : '<p class="pnote">' + (state.catalogo.length ? (bq ? "Nenhum produto com esse nome." : "Nada pendente.") : "Nenhum produto cadastrado ainda.") + "</p>";
   }
-  $("btnProdutos").addEventListener("click", async () => { pmLimpar(); desenharPm(); $("dlgProdMgr").showModal(); await carregarCatalogo(); try { await ficCarregar(); } catch (e) { /* sem fichas */ } pmFichasSelect(); desenharPm(); });
+  $("pmBusca").addEventListener("input", desenharPm);
+  $("btnProdutos").addEventListener("click", async () => { $("pmBusca").value = ""; pmLimpar(); desenharPm(); $("dlgProdMgr").showModal(); await carregarCatalogo(); try { await ficCarregar(); } catch (e) { /* sem fichas */ } pmFichasSelect(); desenharPm(); });
   $("pmFechar").addEventListener("click", () => $("dlgProdMgr").close());
   $("pmLimpar").addEventListener("click", pmLimpar);
   $("pmSalvar").addEventListener("click", async () => {
