@@ -1122,6 +1122,17 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
   <div class="sheet" id="monDet"></div>
 </dialog>
 
+<dialog id="dlgScan">
+  <div class="sheet">
+    <h2>Escanear código</h2>
+    <div id="scVideoBox" style="position:relative;background:#000;border-radius:14px;overflow:hidden;min-height:200px"><video id="scVideo" playsinline muted style="width:100%;display:block;max-height:46vh;object-fit:cover"></video><div style="position:absolute;left:10%;right:10%;top:50%;border-top:2px solid rgba(255,70,70,.9)"></div></div>
+    <p class="pnote" id="scMsg" style="margin:8px 0">Aponte a câmera para o código da etiqueta.</p>
+    <label for="scTxt">Ou digite / use o leitor USB e aperte Enter</label>
+    <input id="scTxt" type="text" autocomplete="off" placeholder="Ex.: FM0001" style="text-transform:uppercase">
+    <div class="actions" style="margin-top:10px"><button class="btn ghost" type="button" id="scFechar">Fechar</button><button class="btn" type="button" id="scOk">Usar código</button></div>
+  </div>
+</dialog>
+
 <dialog id="dlgCat">
   <div class="sheet">
     <h2 id="catTit">Escolher produto</h2>
@@ -1192,6 +1203,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     <div id="pRowDest"><label for="p_dest" id="p_destLbl">Quem vai receber</label>
     <input id="p_dest" type="text" autocomplete="off" placeholder="Só se for outra pessoa"></div>
     <div style="display:flex;gap:8px;margin:2px 0 8px"><button type="button" class="btn" id="pCatBtn" style="flex:1">Escolher da lista</button><button type="button" class="btn ghost" id="pEscBtn" style="flex:1">Escrever o pedido</button></div>
+    <button type="button" class="btn ghost" id="pScanBtn" style="width:100%;margin:0 0 8px">📷 Escanear etiqueta do produto</button>
     <label for="p_prod">Produto, quantidade e valor de cada um (R$)</label>
     <div class="prodrow" style="margin:0 0 8px"><div class="prodin"><input id="p_prod" type="text" autocomplete="off" placeholder="Ex.: buquê de rosas vermelhas" style="margin:0"></div><input id="p_prodQ" class="pq" type="text" inputmode="numeric" autocomplete="off" value="1" aria-label="Quantidade deste produto" placeholder="Qtd"><input id="p_prodV" class="pv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Valor deste produto"></div>
     <div id="pProdExtra"></div>
@@ -1384,7 +1396,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     }
     if (state.isFichas) {
       document.body.classList.add("fichas");
-      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v98"; document.title = "Ecossis Fichas";
+      $("hTitulo").textContent = "Ecossis Fichas"; $("papel").textContent = "v99"; document.title = "Ecossis Fichas";
       ficAbrir();
       return;
     }
@@ -1397,7 +1409,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarPerfis();
     carregarConfigRota();
     $("hTitulo").textContent = state.isOwner ? "Ecossis ADM" : state.isBalcao ? "Ecossis Flor de Maria" : state.isProducao ? "Ecossis Ateliê das Flores" : "Ecossis Logística";
-    $("papel").textContent = "v98";
+    $("papel").textContent = "v99";
     document.title = $("hTitulo").textContent;
     $("tabReceb").lastChild.textContent = state.isOwner ? "A pagar" : "Recebíveis";
     $("tabPainel").hidden = !state.isOwner;
@@ -3808,7 +3820,7 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     const L = estLista();
     $("monDet").innerHTML = "<h2>Estoque e contagem</h2>" + (aviso ? '<div style="background:rgba(46,125,79,.25);border-radius:10px;padding:8px;margin-bottom:8px">' + aviso + "</div>" : "") +
       '<div class="an-kpis"><div class="an-kpi"><span class="an-mu">Itens controlados</span><b>' + ctrl.length + " de " + todos.length + '</b></div><div class="an-kpi"><span class="an-mu">Valor em estoque</span><b>' + brl(valor) + '</b></div><div class="an-kpi' + (baixo ? " w" : "") + '"><span class="an-mu">Abaixo do mínimo</span><b>' + baixo + "</b></div></div>" +
-      '<div class="es-btns"><button class="btn" type="button" id="esSeq">▶ Contar estes itens</button><button class="btn ghost" type="button" id="esHist">Histórico de movimentos</button></div><button class="btn ghost" type="button" id="esCats" style="width:100%;margin-bottom:8px">Gerenciar categorias</button>' +
+      '<div class="es-btns"><button class="btn" type="button" id="esSeq">▶ Contar estes itens</button><button class="btn ghost" type="button" id="esHist">Histórico de movimentos</button></div><button class="btn ghost" type="button" id="esCats" style="width:100%;margin-bottom:8px">Gerenciar categorias</button><button class="btn ghost" type="button" id="esScan" style="width:100%;margin-bottom:8px">📷 Escanear etiqueta (consultar pronta)</button>' +
       '<div style="display:flex;gap:8px;margin-bottom:8px"><div style="flex:1;min-width:0"><label for="esFil">Mostrar</label><select id="esFil" style="width:100%">' + [["ctrl", "Controlados"], ["todos", "Todos"], ["min", "Abaixo do mínimo"], ["sem", "Sem controle"]].map((x) => '<option value="' + x[0] + '"' + (EST.filtro === x[0] ? " selected" : "") + ">" + x[1] + "</option>").join("") + '</select></div><div style="flex:1;min-width:0"><label for="esCat">Categoria</label><select id="esCat" style="width:100%"><option value="">Todas</option>' + cats.map((c) => '<option value="' + esc(c) + '"' + (EST.cat === c ? " selected" : "") + ">" + esc(c) + "</option>").join("") + "</select></div></div>" +
       '<input id="esBus" type="text" autocomplete="off" placeholder="🔍 Buscar item" value="' + esc(EST.busca) + '" style="width:100%;margin-bottom:8px">' +
       (L.length ? L.map((i) => {
@@ -3820,7 +3832,9 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     $("esCat").onchange = () => { EST.cat = $("esCat").value; estVer(); };
     document.querySelectorAll("[data-esi]").forEach((b) => { b.onclick = () => estItem(b.dataset.esi); });
     $("esSeq").onclick = () => { const ids = estLista().map((i) => i.id); if (!ids.length) return toast("Nenhum item na lista para contar."); EST.seq = { ids, i: 0, n: 0 }; estSeqTela(); };
-    $("esHist").onclick = () => estHistGeral(); $("esCats").onclick = () => { EST.vindoEst = true; abrirCategorias(); };
+    $("esHist").onclick = () => estHistGeral();
+    $("esScan").onclick = estEscanear;
+ $("esCats").onclick = () => { EST.vindoEst = true; abrirCategorias(); };
     const bu = $("esBus"); if (bu) bu.oninput = () => { EST.busca = bu.value; const p = bu.selectionStart; estVer(); const n = $("esBus"); n.focus(); n.setSelectionRange(p, p); };
   }
   async function estGravar(i, novaQtd, tipo, obs, extra) {
@@ -4729,6 +4743,89 @@ input.pv,input[type=text].pv{width:92px!important;flex:none;margin:0!important;t
     await carregarCatalogo(); desenharCatalogo();
   }
   $("pCatBtn").addEventListener("click", abrirCatalogo);
+  // ===== v99: leitor de código de barras (câmera, leitor USB ou digitado) =====
+  const SCAN = { stream: null, timer: null, cb: null, det: null, rodando: false, zx: null };
+  function scanParar() {
+    SCAN.rodando = false; if (SCAN.timer) { clearTimeout(SCAN.timer); SCAN.timer = null; }
+    try { if (SCAN.zx) { SCAN.zx.reset(); SCAN.zx = null; } } catch (e) { /* ok */ }
+    if (SCAN.stream) { SCAN.stream.getTracks().forEach((t) => t.stop()); SCAN.stream = null; }
+    const v = $("scVideo"); if (v) { try { v.pause(); } catch (e) { /* ok */ } v.srcObject = null; }
+  }
+  function scanEntregue(codigo) {
+    const c = String(codigo || "").trim().toUpperCase(); if (!c) return;
+    const cb = SCAN.cb; scanParar(); $("dlgScan").close(); if (cb) cb(c);
+  }
+  function carregarZxing() {
+    return new Promise((res, rej) => {
+      if (window.ZXing) return res(window.ZXing);
+      const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
+      sc.onload = () => res(window.ZXing); sc.onerror = () => rej(new Error("zxing")); document.head.appendChild(sc);
+    });
+  }
+  async function escanear(titulo, cb) {
+    SCAN.cb = cb; $("dlgScan").querySelector("h2").textContent = titulo || "Escanear código";
+    $("scTxt").value = ""; $("scMsg").textContent = "Abrindo a câmera…"; $("scVideoBox").hidden = false;
+    if (!$("dlgScan").open) $("dlgScan").showModal();
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { $("scVideoBox").hidden = true; $("scMsg").textContent = "Este aparelho não deixa abrir a câmera aqui. Digite o código ou use o leitor USB."; $("scTxt").focus(); return; }
+    try {
+      SCAN.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      const v = $("scVideo"); v.srcObject = SCAN.stream; await v.play();
+    } catch (e) { scanParar(); $("scVideoBox").hidden = true; $("scMsg").textContent = "Não consegui abrir a câmera (permissão negada?). Digite o código ou use o leitor USB."; $("scTxt").focus(); return; }
+    $("scMsg").textContent = "Aponte a câmera para o código da etiqueta.";
+    SCAN.rodando = true;
+    if ("BarcodeDetector" in window) {
+      try { SCAN.det = new window.BarcodeDetector({ formats: ["code_128", "ean_13", "ean_8", "qr_code", "code_39", "upc_a"] }); } catch (e) { SCAN.det = new window.BarcodeDetector(); }
+      const volta = async () => {
+        if (!SCAN.rodando) return;
+        try { const r = await SCAN.det.detect($("scVideo")); if (r && r.length && r[0].rawValue) return scanEntregue(r[0].rawValue); } catch (e) { /* tenta de novo */ }
+        SCAN.timer = setTimeout(volta, 250);
+      };
+      volta();
+    } else {
+      try {
+        const Z = await carregarZxing(); if (!SCAN.rodando) return;
+        const leitor = new Z.BrowserMultiFormatReader(); SCAN.zx = leitor;
+        leitor.decodeFromVideoElement($("scVideo"), (res) => { if (res && SCAN.rodando) scanEntregue(res.getText()); });
+      } catch (e) { $("scMsg").textContent = "A leitura pela câmera não está disponível neste navegador. Digite o código ou use o leitor USB."; $("scTxt").focus(); }
+    }
+  }
+  $("scFechar").addEventListener("click", () => { scanParar(); $("dlgScan").close(); });
+  $("dlgScan").addEventListener("close", scanParar);
+  $("scOk").addEventListener("click", () => scanEntregue($("scTxt").value));
+  $("scTxt").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); scanEntregue($("scTxt").value); } });
+  // código -> ficha/produto
+  async function scanBuscar(cod) {
+    if (!(state.catalogo || []).length) await carregarCatalogo();
+    try {
+      const r = await db.rpc("produto_por_codigo", { p_cod: cod });
+      if (!r.error) { const row = r.data && r.data[0]; if (!row) return { f: null, p: null }; const p = row.produto_id ? (state.catalogo || []).find((x) => String(x.id) === String(row.produto_id)) : null; return { f: { nome: row.ficha_nome }, p: p || null }; }
+    } catch (e) { /* tenta pelo cadastro local */ }
+    let f = (FIC.todas || []).find((x) => String(x.cod).toUpperCase() === cod) || null;
+    if (!f) return { f: null, p: null };
+    const p = (state.catalogo || []).find((x) => x.ficha_id === f.id) || (state.catalogo || []).find((x) => normTxt(x.nome) === normTxt(f.nome)) || null;
+    return { f, p };
+  }
+  $("pScanBtn").addEventListener("click", () => escanear("Escanear produto", async (cod) => {
+    const r = await scanBuscar(cod);
+    if (r.p) { colocarProduto(r.p.nome, Number(r.p.preco) || 0); toast("Entrou no pedido: " + r.p.nome); return; }
+    if (r.f) { toast("A ficha " + cod + " (" + r.f.nome + ") ainda não está ligada a um produto à venda."); return; }
+    toast("Não conheço o código " + cod + ".");
+  }));
+  function estEscanear() {
+    escanear("Escanear etiqueta", async (cod) => {
+      try { await ficCarregar(); } catch (e) { /* segue */ }
+      const f = (FIC.todas || []).find((x) => String(x.cod).toUpperCase() === cod);
+      if (!f) return estVer("Não conheço o código " + esc(cod) + ".");
+      const lotes = (FIC.pronto || []).filter((p) => p.ficha_id === f.id);
+      const tot = lotes.reduce((a, p) => a + Number(p.restante), 0);
+      $("monDet").innerHTML = "<h2>" + esc(f.nome) + "</h2><div class=\"an-card\"><div class=\"an-mu\">Código " + esc(f.cod) + " · prontas em estoque</div><div class=\"an-big\">" + tot + "</div></div>" +
+        (lotes.length ? lotes.map((p) => '<div class="an-row" style="cursor:default"><div class="l"><b>' + Number(p.restante) + " un</b><span class=\"an-mu\">" + (p.validade ? "validade " + dataBR(p.validade) : "sem validade") + '</span></div></div>').join("") : '<div class="an-card an-mu">Nenhuma pronta registrada desta criação.</div>') +
+        '<button class="btn full" type="button" id="esScan2" style="margin-top:8px">📷 Escanear outra</button><button class="btn ghost" type="button" id="esScV" style="width:100%;margin-top:8px">Voltar</button>';
+      $("esScV").onclick = () => estVer(); $("esScan2").onclick = estEscanear;
+    });
+  }
+  $("scVideoBox").hidden = false;
+
   $("pEscBtn").addEventListener("click", () => { const alvo = inputsProduto().find((i) => !i.value.trim()) || addLinhaProduto(""); alvo.focus(); alvo.scrollIntoView({ block: "center", behavior: "smooth" }); });
   $("catBusca").addEventListener("input", desenharCatalogo);
   $("catFechar").addEventListener("click", () => $("dlgCat").close());
